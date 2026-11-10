@@ -4,11 +4,13 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Inbox } from './Inbox';
 import * as push from '../push';
+import { __resetPushKeyCache } from '../push';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const empty = { unread: 0, items: [] };
 
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  __resetPushKeyCache(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Inbox', () => {
   it('lists notifications with links and marks them read', async () => {
@@ -38,7 +40,7 @@ describe('Inbox', () => {
   });
 
   it('shows the install hint and no button when push is unsupported', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(empty)));
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(empty)));
     render(<MemoryRouter><Inbox /></MemoryRouter>);
     expect(await screen.findByText(/no notifications yet/i)).toBeInTheDocument();
     expect(screen.getByText(/add Spark to your Home Screen/i)).toBeInTheDocument();
@@ -46,7 +48,7 @@ describe('Inbox', () => {
   });
 
   it('shows the enable button when push is supported', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(empty)));
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(empty)));
     vi.spyOn(push, 'pushSupported').mockReturnValue(true);
     render(<MemoryRouter><Inbox /></MemoryRouter>);
     expect(await screen.findByRole('button', { name: /enable notifications/i })).toBeInTheDocument();
@@ -55,7 +57,7 @@ describe('Inbox', () => {
   });
 
   async function clickEnable(result: Awaited<ReturnType<typeof push.enablePush>> | Error) {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(empty)));
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(empty)));
     vi.spyOn(push, 'pushSupported').mockReturnValue(true);
     const spy = vi.spyOn(push, 'enablePush');
     if (result instanceof Error) spy.mockRejectedValue(result); else spy.mockResolvedValue(result);
@@ -92,7 +94,7 @@ describe('Inbox', () => {
   });
 
   it('disables the button while enabling', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(empty)));
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(empty)));
     vi.spyOn(push, 'pushSupported').mockReturnValue(true);
     let resolve!: (v: 'enabled') => void;
     vi.spyOn(push, 'enablePush').mockReturnValue(new Promise((r) => { resolve = r; }));
@@ -116,8 +118,25 @@ describe('Inbox', () => {
   });
 
   it('shows an alert when the list fails to load', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ message: 'Server exploded' }, 500)));
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json({ message: 'Server exploded' }, 500)));
     render(<MemoryRouter><Inbox /></MemoryRouter>);
     expect(await screen.findByRole('alert')).toHaveTextContent('Server exploded');
+  });
+
+  const keyRequests = () => (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.filter((c) => c[0] === '/api/push/public-key');
+
+  it('prefetches the VAPID key once on mount when push is supported', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(empty)));
+    vi.spyOn(push, 'pushSupported').mockReturnValue(true);
+    render(<MemoryRouter><Inbox /></MemoryRouter>);
+    await screen.findByText(/no notifications yet/i);
+    await waitFor(() => expect(keyRequests()).toHaveLength(1));
+  });
+
+  it('does not request the VAPID key when push is unsupported', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(empty)));
+    render(<MemoryRouter><Inbox /></MemoryRouter>);
+    await screen.findByText(/no notifications yet/i);
+    expect(keyRequests()).toHaveLength(0);
   });
 });

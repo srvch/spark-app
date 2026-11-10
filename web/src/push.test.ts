@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enablePush, urlBase64ToUint8Array } from './push';
+import { __resetPushKeyCache, enablePush, prefetchPushKey, urlBase64ToUint8Array } from './push';
 
 describe('urlBase64ToUint8Array', () => {
   it('decodes URL-safe base64 with missing padding', () => {
@@ -44,7 +44,7 @@ function setup(opts: {
 const subscribed = (fetchFn: ReturnType<typeof vi.fn>) => fetchFn.mock.calls.filter((c) => c[0] === '/api/push/subscribe');
 
 describe('enablePush', () => {
-  beforeEach(() => { vi.unstubAllGlobals(); });
+  beforeEach(() => { vi.unstubAllGlobals(); __resetPushKeyCache(); });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -126,5 +126,52 @@ describe('enablePush', () => {
     const s = setup({ subJson: { endpoint: 'https://push/e' } });
     await expect(enablePush()).rejects.toThrow();
     expect(subscribed(s.fetchFn)).toHaveLength(0);
+  });
+
+  describe('key prefetch', () => {
+    const keyFetches = (fetchFn: ReturnType<typeof vi.fn>) => fetchFn.mock.calls.filter((c) => c[0] === '/api/push/public-key');
+
+    it('asks for permission without any new network call when the key is prefetched', async () => {
+      const s = setup({ key: 'abc' });
+      const order: string[] = [];
+      s.fetchFn.mockImplementation(async (url: string) => {
+        order.push(`fetch ${url}`);
+        return url === '/api/push/public-key' ? json({ key: 'abc' }) : json({ ok: true });
+      });
+      s.requestPermission.mockImplementation(async () => { order.push('permission'); return 'granted'; });
+      expect(await prefetchPushKey()).toBe('abc');
+      const before = order.length;
+      await enablePush();
+      expect(keyFetches(s.fetchFn)).toHaveLength(1);
+      expect(order[before]).toBe('permission');
+    });
+
+    it('returns unavailable without prompting when the prefetched key is empty', async () => {
+      const s = setup({ key: '' });
+      await prefetchPushKey();
+      expect(await enablePush()).toBe('unavailable');
+      expect(s.requestPermission).not.toHaveBeenCalled();
+    });
+
+    it('fetches the key then requests permission when nothing was prefetched', async () => {
+      const s = setup();
+      expect(await enablePush()).toBe('enabled');
+      expect(keyFetches(s.fetchFn)).toHaveLength(1);
+      expect(s.requestPermission).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears the cache after a failed prefetch so the next call retries', async () => {
+      const s = setup();
+      s.fetchFn.mockRejectedValueOnce(new Error('offline'));
+      await expect(prefetchPushKey()).rejects.toThrow();
+      expect(await prefetchPushKey()).toBe('AQID');
+      expect(keyFetches(s.fetchFn)).toHaveLength(2);
+    });
+
+    it('shares one in-flight fetch between concurrent calls', async () => {
+      const s = setup();
+      await Promise.all([prefetchPushKey(), prefetchPushKey(), enablePush()]);
+      expect(keyFetches(s.fetchFn)).toHaveLength(1);
+    });
   });
 });

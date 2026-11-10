@@ -24,13 +24,34 @@ function whenReady(timeoutMs: number): Promise<ServiceWorkerRegistration> {
   return Promise.race([navigator.serviceWorker.ready, timeout]).finally(() => clearTimeout(timer));
 }
 
-// Order: check support, fetch the VAPID key, and only then ask for permission, so the user
-// is never prompted when push cannot work.
+let keyPromise: Promise<string> | null = null;
+
+function getPushKey(): Promise<string> {
+  if (!keyPromise) {
+    const p = api<{ key: string }>('/push/public-key').then((r) => r.key);
+    keyPromise = p;
+    p.catch(() => { if (keyPromise === p) keyPromise = null; });
+  }
+  return keyPromise;
+}
+
+// Call on mount so the key is already resolved when the user taps "Enable": iOS only honours
+// the permission prompt shortly after the tap, so no network wait may precede it.
+export function prefetchPushKey(): Promise<string> {
+  return getPushKey();
+}
+
+export function __resetPushKeyCache(): void {
+  keyPromise = null;
+}
+
+// Order: check support, get the (usually prefetched) VAPID key, and only then ask for
+// permission, so the user is never prompted when push cannot work.
 export async function enablePush(
   opts: { readyTimeoutMs?: number } = {},
 ): Promise<'enabled' | 'denied' | 'unsupported' | 'unavailable'> {
   if (!pushSupported()) return 'unsupported';
-  const { key } = await api<{ key: string }>('/push/public-key');
+  const key = await getPushKey();
   if (!key) return 'unavailable';
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return 'denied';

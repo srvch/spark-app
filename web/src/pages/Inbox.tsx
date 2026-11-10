@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
-import { enablePush, pushSupported } from '../push';
+import { enablePush, prefetchPushKey, pushSupported } from '../push';
 
 interface Item { id: string; type: string; title: string; sparkId: string | null; read: boolean; createdAt: string }
 
@@ -23,6 +23,10 @@ export function Inbox() {
       setPushBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (pushSupported()) prefetchPushKey().catch(() => {});
+  }, []);
 
   useEffect(() => {
     api<{ items: Item[] }>('/notifications')
