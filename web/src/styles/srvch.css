@@ -131,3 +131,38 @@ button.sp-chip:hover { transform: none; background: var(--surface-2); color: var
 .sp-row__side .sp-badge--muted { color: var(--muted); }
 .sp-cap--compact .sp-cap__segs i { height: 3px; width: 8px; }
 .sp-cap__segs i.is-filled { background: var(--primary); }
+
+/* ================= Spark detail: minimal ================= */
+.sp-detail { gap: 18px; padding-bottom: 8px; }
+.sp-detail__head { gap: 14px; }
+.sp-detail__head > .sp-btn { justify-self: start; min-height: 30px; padding: 0 10px 0 4px; margin-left: -4px; color: var(--muted); font-weight: 400; font-size: 13px; }
+.sp-detail__head > .sp-btn:hover { color: var(--text); background: transparent; }
+.sp-detail__chips { justify-content: space-between; flex-wrap: nowrap; }
+.sp-detail__chips .sp-chip--cat { padding: 0; min-height: 0; border: 0; background: none; font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); }
+.sp-detail__chips .sp-chip--cat svg { color: var(--cat); }
+.sp-detail__chips .sp-badge { border: 0; padding: 0; background: none; color: var(--accent-text); font-size: 12px; }
+.sp-detail__title { font-size: 30px; line-height: 1.1; letter-spacing: -0.03em; }
+
+.sp-detail__facts { gap: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.sp-detail__facts li { padding: 12px 14px; color: var(--text); font-size: 14px; }
+.sp-detail__facts li + li { border-top: 1px solid var(--border); }
+.sp-detail__facts svg { color: var(--muted); flex: none; }
+.sp-detail__desc { color: var(--muted); font-size: 15px; line-height: 1.6; }
+
+.sp-detail__capacity { padding: 2px 0; }
+.sp-cap__label { font-family: var(--font-mono); font-size: 12px; }
+.sp-cap__segs i { height: 4px; }
+
+.sp-venue { padding: 14px; border-radius: 14px; font-size: 14px; }
+.sp-venue--locked { background: transparent; border: 1px dashed var(--border); }
+.sp-venue--open { background: var(--surface); border: 1px solid color-mix(in srgb, var(--primary) 50%, var(--border)); }
+.sp-venue__label { font-family: var(--font-mono); font-weight: 500; color: var(--accent-text); }
+
+.sp-joinbar .sp-btn--lg { min-height: 50px; }
+.sp-detail__footer { margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--border); justify-content: center; gap: 4px; }
+.sp-detail__footer .sp-btn { color: var(--muted); font-weight: 400; font-size: 13px; }
+.sp-detail__footer .sp-btn:hover { color: var(--text); }
+
+/* host panel */
+.sp-person { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.sp-section-title { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
