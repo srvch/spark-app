@@ -9,12 +9,15 @@ import './styles/base.css';
 import './styles/motion.css';
 import { AuthProvider } from './auth';
 import { AppRoutes } from './App';
+import { MotionRoot } from './lib/MotionRoot';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <MotionRoot>
+          <AppRoutes />
+        </MotionRoot>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
