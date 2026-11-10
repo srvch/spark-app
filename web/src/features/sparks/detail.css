@@ -24,7 +24,9 @@
 .sp-joinbar .sp-btn--lg { flex: 1; }
 .sp-shell[data-bp='phone'] .sp-joinbar {
   position: sticky;
-  bottom: calc(76px + env(safe-area-inset-bottom));
+  /* The sheet body already pads its bottom to clear the tab bar, and sticky offsets start at that padding-free edge:
+     adding the tab bar height here again floated the bar mid-page on short screens. */
+  bottom: 0;
   z-index: 2;
   padding: 10px;
   margin: 0 -6px;
