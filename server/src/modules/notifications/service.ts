@@ -49,25 +49,41 @@ export async function withNotifications<T>(
   return result;
 }
 
+const DEFAULT_PUSH_TIMEOUT_MS = 5000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('push timed out')), ms);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+}
+
 async function sendPushes(deps: Deps, items: NotificationInput[]): Promise<void> {
+  const timeoutMs = deps.pushTimeoutMs ?? DEFAULT_PUSH_TIMEOUT_MS;
   for (const n of items) {
     try {
       const { rows } = await deps.db.query(
         'SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1',
         [n.userId],
       );
-      for (const sub of rows) {
-        try {
-          await deps.push.send(sub, { type: n.type, sparkId: n.sparkId, title: titleFor(n.type) });
-        } catch (err) {
-          const status = (err as { statusCode?: number }).statusCode;
-          if (status === 404 || status === 410) {
-            await deps.db.query('DELETE FROM push_subscriptions WHERE endpoint = $1', [sub.endpoint]);
-          } else {
-            console.warn('push failed', status ?? err);
+      await Promise.allSettled(
+        rows.map(async (sub) => {
+          try {
+            await withTimeout(
+              deps.push.send(sub, { type: n.type, sparkId: n.sparkId, title: titleFor(n.type) }),
+              timeoutMs,
+            );
+          } catch (err) {
+            const status = (err as { statusCode?: number }).statusCode;
+            if (status === 404 || status === 410) {
+              await deps.db.query('DELETE FROM push_subscriptions WHERE endpoint = $1', [sub.endpoint]);
+            } else {
+              console.warn('push failed', status ?? err);
+            }
           }
-        }
-      }
+        }),
+      );
     } catch (err) {
       console.warn('push dispatch failed', err);
     }

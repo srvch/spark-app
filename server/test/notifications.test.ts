@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildTestApp, insertSpark, type TestCtx } from './helpers';
+import type { PushSender } from '../src/lib/push';
 import { withNotifications } from '../src/modules/notifications/service';
 
 let t: TestCtx;
@@ -78,5 +79,62 @@ describe('notifications', () => {
     await subscribe(a.cookie);
     const subs = await t.deps.db.query('SELECT 1 FROM push_subscriptions');
     expect(subs.rowCount).toBe(1);
+  });
+
+  it('bounds push latency: a hanging send times out, inbox row stays, subscription kept', async () => {
+    const { a, sparkId } = await setup();
+    await subscribe(a.cookie);
+    const hangingPush: PushSender = { send: () => new Promise<void>(() => {}) };
+    const deps = { ...t.deps, push: hangingPush, pushTimeoutMs: 50 };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const started = Date.now();
+    await withNotifications(deps, async (_c, notify) => {
+      notify({ userId: a.userId, type: 'member_joined', sparkId });
+    });
+    expect(Date.now() - started).toBeLessThan(1000);
+    warn.mockRestore();
+    expect((await t.deps.db.query('SELECT 1 FROM notifications')).rowCount).toBe(1);
+    expect((await t.deps.db.query('SELECT 1 FROM push_subscriptions')).rowCount).toBe(1);
+  });
+
+  it('delivers to other subscriptions while one hangs', async () => {
+    const { a, sparkId } = await setup();
+    await subscribe(a.cookie, 'https://push.example/hang');
+    await subscribe(a.cookie, 'https://push.example/ok');
+    const delivered: string[] = [];
+    const firstHangsPush: PushSender = {
+      send: (sub) => {
+        if (sub.endpoint.endsWith('/hang')) return new Promise<void>(() => {});
+        delivered.push(sub.endpoint);
+        return Promise.resolve();
+      },
+    };
+    const deps = { ...t.deps, push: firstHangsPush, pushTimeoutMs: 50 };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const started = Date.now();
+    await withNotifications(deps, async (_c, notify) => {
+      notify({ userId: a.userId, type: 'member_joined', sparkId });
+    });
+    expect(Date.now() - started).toBeLessThan(1000);
+    warn.mockRestore();
+    expect(delivered).toEqual(['https://push.example/ok']);
+  });
+
+  it('reassigns an endpoint to the most recent subscriber', async () => {
+    const { a, sparkId } = await setup();
+    const b = await t.login('+919876543211', 'Bala');
+    await subscribe(a.cookie, 'https://push.example/shared');
+    await subscribe(b.cookie, 'https://push.example/shared');
+    const subs = await t.deps.db.query('SELECT user_id FROM push_subscriptions');
+    expect(subs.rowCount).toBe(1);
+    expect(subs.rows[0].user_id).toBe(b.userId);
+    await withNotifications(t.deps, async (_c, notify) => {
+      notify({ userId: a.userId, type: 'member_joined', sparkId });
+    });
+    expect(t.push.sent).toHaveLength(0);
+    await withNotifications(t.deps, async (_c, notify) => {
+      notify({ userId: b.userId, type: 'member_joined', sparkId });
+    });
+    expect(t.push.sent).toHaveLength(1);
   });
 });

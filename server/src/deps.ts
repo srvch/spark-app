@@ -8,4 +8,5 @@ export interface Deps {
   redis: Redis;
   sms: SmsSender;
   push: PushSender;
+  pushTimeoutMs?: number;
 }
