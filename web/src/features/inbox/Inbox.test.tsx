@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Inbox } from './Inbox';
-import * as push from '../push';
-import { __resetPushKeyCache } from '../push';
+import * as push from '../../push';
+import { __resetPushKeyCache } from '../../push';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const empty = { unread: 0, items: [] };
