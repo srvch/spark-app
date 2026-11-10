@@ -33,4 +33,14 @@ describe('phone Join bar', () => {
     expect(pad).not.toBeNull();
     expect(Number(pad![1])).toBeGreaterThanOrEqual(84); // tab bar is 76px tall including its margin
   });
+
+  describe('always at the end of the panel', () => {
+    it('the detail column fills the available height, so a short page still reaches the bottom', () => {
+      expect(declarationsFor(css, '.sp-detail')).toMatch(/min-height:\s*100%/);
+    });
+
+    it('the bar is pushed to the end of that column (auto top margin), not left mid-page', () => {
+      expect(declarationsFor(css, '.sp-joinbar')).toMatch(/margin-top:\s*auto/);
+    });
+  });
 });

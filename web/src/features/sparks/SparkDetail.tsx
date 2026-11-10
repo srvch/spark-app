@@ -202,6 +202,19 @@ export function SparkDetail() {
         </p>
       )}
 
+      {!isHost && (
+        <div className="sp-detail__footer">
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void report(s.id)}>
+            Report
+          </Button>
+          {!blocked && (
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => void blockHost(s.hostId)}>
+              Block host
+            </Button>
+          )}
+        </div>
+      )}
+
       {panelOpen && !isHost && (
         <JoinBar spark={s} busy={busy} onJoin={() => void act('/join')} onLeave={() => void act('/leave')} />
       )}
@@ -219,19 +232,6 @@ export function SparkDetail() {
           onDecline={(uid) => void act(`/requests/${uid}/decline`)}
           onRemove={(uid) => void act(`/members/${uid}`, 'DELETE')}
         />
-      )}
-
-      {!isHost && (
-        <div className="sp-detail__footer">
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void report(s.id)}>
-            Report
-          </Button>
-          {!blocked && (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => void blockHost(s.hostId)}>
-              Block host
-            </Button>
-          )}
-        </div>
       )}
     </article>
   );

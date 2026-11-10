@@ -211,4 +211,15 @@ describe('SparkDetail', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Spark not found');
     await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
   });
+
+  it('puts the Join button last in the panel, after Report and Block, so it can rest at the very bottom', async () => {
+    route(() => json(spark()));
+    renderAt();
+    const join = await screen.findByRole('button', { name: 'Join Spark' });
+    const report = screen.getByRole('button', { name: 'Report' });
+    const block = screen.getByRole('button', { name: 'Block host' });
+    // DOCUMENT_POSITION_FOLLOWING (4): `join` comes after the other node
+    expect(report.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(block.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
