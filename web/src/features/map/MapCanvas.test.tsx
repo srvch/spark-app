@@ -1,0 +1,54 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
+import type { SparkSummary } from '../../format';
+
+vi.mock('react-leaflet', () => ({
+  MapContainer: ({ children }: { children: React.ReactNode }) => <div data-testid="leaflet">{children}</div>,
+  TileLayer: (p: { url: string }) => <div data-testid="tiles" data-url={p.url} />,
+  AttributionControl: () => <div data-testid="attribution" />,
+  Marker: (p: { position: [number, number]; eventHandlers?: { click?: () => void } }) => (
+    <button data-testid="marker" data-lat={p.position[0]} onClick={p.eventHandlers?.click}>
+      pin
+    </button>
+  ),
+  Circle: (p: { radius: number }) => <div data-testid="circle" data-radius={p.radius} />,
+  useMap: () => ({ flyTo: vi.fn(), setView: vi.fn(), getZoom: () => 13 }),
+}));
+
+import { MapCanvas } from './MapCanvas';
+
+const spark = (id: string, lat: number): SparkSummary => ({
+  id, title: id, category: 'study', areaLabel: 'X', startsAt: '2026-11-10T12:00:00Z', endsAt: '2026-11-10T13:00:00Z',
+  capacity: 6, joinMode: 'instant', joinedCount: 1, lat, lng: 77.6, distanceM: 100,
+});
+
+describe('MapCanvas', () => {
+  it('renders a pin per Spark at its fuzzed coordinates and reports selection', async () => {
+    const onSelect = vi.fn();
+    render(<MapCanvas sparks={[spark('a', 12.97), spark('b', 12.98)]} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={onSelect} />);
+    const markers = screen.getAllByTestId('marker');
+    expect(markers).toHaveLength(2);
+    expect(markers[0]).toHaveAttribute('data-lat', '12.97');
+    await userEvent.click(markers[1]);
+    expect(onSelect).toHaveBeenCalledWith('b');
+  });
+
+  it('draws the 500 m approximate-area circle only for the selected Spark', () => {
+    const { rerender } = render(<MapCanvas sparks={[spark('a', 12.97)]} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={() => {}} />);
+    expect(screen.queryByTestId('circle')).not.toBeInTheDocument();
+    rerender(<MapCanvas sparks={[spark('a', 12.97)]} selectedId="a" center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={() => {}} />);
+    expect(screen.getByTestId('circle')).toHaveAttribute('data-radius', '500');
+  });
+
+  it('adds a marker for the user location', () => {
+    render(<MapCanvas sparks={[]} center={{ lat: 12.97, lng: 77.59 }} userLocation={{ lat: 12.9, lng: 77.6 }} onSelect={() => {}} />);
+    expect(screen.getAllByTestId('marker')).toHaveLength(1);
+  });
+
+  it('renders tiles and attribution in development', () => {
+    render(<MapCanvas sparks={[]} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={() => {}} />);
+    expect(screen.getByTestId('tiles')).toBeInTheDocument();
+    expect(screen.getByTestId('attribution')).toBeInTheDocument();
+  });
+});
