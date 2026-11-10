@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
+import { Button } from './design';
 import { api, ApiError } from './api';
 
 export interface User {
@@ -62,15 +63,24 @@ export const useAuth = () => useContext(Ctx);
 
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading, error, refresh } = useAuth();
-  if (loading) return <p className="page muted">Loading…</p>;
+  const location = useLocation();
+  if (loading) {
+    return (
+      <p className="sp-center sp-muted" role="status">
+        Loading…
+      </p>
+    );
+  }
   if (error) {
     return (
-      <div className="page">
-        <p className="error" role="alert">{error}</p>
-        <button onClick={() => void refresh()}>Try again</button>
+      <div className="sp-center">
+        <p className="sp-banner sp-banner--danger" role="alert">
+          {error}
+        </p>
+        <Button onClick={() => void refresh()}>Try again</Button>
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   return <>{children}</>;
 }

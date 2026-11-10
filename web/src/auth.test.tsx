@@ -1,6 +1,6 @@
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import { ApiError } from './api';
 import { AuthProvider, RequireAuth, useAuth } from './auth';
@@ -108,5 +108,24 @@ describe('RequireAuth', () => {
     await userEvent.click(screen.getByRole('button', { name: /try again/i }));
     expect(await screen.findByText('Secret')).toBeInTheDocument();
     expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('remembers where the user was going when it redirects to /login', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(401, { code: 'unauthorized', message: 'no' })));
+    function LoginProbe() {
+      const l = useLocation();
+      return <h1>Login from {(l.state as { from?: string } | null)?.from ?? 'nowhere'}</h1>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/sparks/s1?x=1']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<LoginProbe />} />
+            <Route path="/sparks/:id" element={<RequireAuth><h1>Secret</h1></RequireAuth>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Login from /sparks/s1?x=1')).toBeInTheDocument();
   });
 });

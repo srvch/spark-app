@@ -31,4 +31,10 @@ describe('Field', () => {
     expect(screen.getByLabelText('Area').tagName).toBe('SELECT');
     expect(screen.getByLabelText(/description/i).tagName).toBe('TEXTAREA');
   });
+
+  it('renders a visible prefix next to the control', () => {
+    render(<Field label="Mobile number" prefix="+91"><input className="sp-input" /></Field>);
+    expect(screen.getByText('+91')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mobile number').tagName).toBe('INPUT');
+  });
 });

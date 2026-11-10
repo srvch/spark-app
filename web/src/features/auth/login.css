@@ -1,0 +1,33 @@
+.sp-signin { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow: auto; background: var(--bg); }
+.sp-signin::before {
+  content: '';
+  position: fixed;
+  inset: -20px;
+  background:
+    linear-gradient(100deg, transparent 38%, var(--surface) 38%, var(--surface) 39.2%, transparent 39.2%),
+    linear-gradient(-75deg, transparent 62%, var(--surface) 62%, var(--surface) 63%, transparent 63%),
+    linear-gradient(8deg, transparent 47%, var(--surface) 47%, var(--surface) 48.4%, transparent 48.4%),
+    radial-gradient(260px 140px at 82% 22%, color-mix(in srgb, #7aaed0 30%, var(--bg)), transparent 70%),
+    radial-gradient(220px 120px at 22% 78%, color-mix(in srgb, #8bb88f 35%, var(--bg)), transparent 70%);
+}
+.sp-signin::after { content: ''; position: fixed; inset: 0; z-index: 1; background: var(--scrim); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.sp-signin__card {
+  position: relative;
+  z-index: 2;
+  width: min(400px, 100%);
+  display: grid;
+  gap: 14px;
+  padding: 28px 24px;
+  border-radius: var(--r-lg);
+  background: var(--glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-overlay);
+  text-align: center;
+  animation: sp-rise var(--dur-slow) var(--ease-out) both;
+}
+.sp-signin__logo { justify-self: center; width: 44px; height: 44px; border-radius: 14px; }
+.sp-signin__title { margin: 0; font-size: 24px; font-weight: 800; }
+.sp-signin__form { display: grid; gap: 14px; text-align: left; margin-top: 6px; }
+.sp-otp { text-align: center; letter-spacing: 0.5em; font-size: 20px; font-weight: 800; padding-left: 0.5em; }

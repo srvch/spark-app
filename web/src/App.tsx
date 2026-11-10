@@ -6,7 +6,7 @@ import { BrowsePanel } from './features/sparks/BrowsePanel';
 import { AdminReports } from './pages/AdminReports';
 import { CreateSpark } from './features/sparks/CreateSpark';
 import { Inbox } from './pages/Inbox';
-import { Login } from './pages/Login';
+import { Login } from './features/auth/Login';
 import { SparkDetail } from './features/sparks/SparkDetail';
 
 const legacy = (el: JSX.Element) => <LegacyPanel>{el}</LegacyPanel>;

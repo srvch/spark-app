@@ -19,3 +19,8 @@ textarea.sp-input { padding: 12px 14px; resize: vertical; min-height: 88px; }
 .sp-input:hover { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); }
 .sp-input:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
 .sp-input[aria-invalid='true'] { border-color: var(--danger); }
+
+.sp-field__group { display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out); }
+.sp-field__group:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
+.sp-field__prefix { padding: 0 4px 0 14px; font-weight: 700; color: var(--muted); }
+.sp-field__group .sp-input { border: 0; box-shadow: none; background: transparent; padding-left: 8px; }
