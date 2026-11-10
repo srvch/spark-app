@@ -350,3 +350,8 @@ html, .sp-panel__scroll, .sp-list, .sp-sheet__body, .sp-modal__scroll, .sp-place
 .sp-form__row { align-items: start; }
 .sp-form__row .sp-input { height: 46px; min-height: 46px; }
 .sp-form__row input[type='datetime-local'] { padding-block: 0; }
+
+/* Scroll containers clip overflow, which cut hover borders, lifts and glows: give them room (offset by negative margins). */
+.sp-chips { padding: 5px 3px; margin: -5px -3px; }
+.sp-list { padding: 6px 4px; margin: -6px -4px; }
+.sp-places__list { padding: 3px; margin: -3px; }
