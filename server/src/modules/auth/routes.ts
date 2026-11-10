@@ -1,0 +1,81 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { AppError } from '../../errors';
+import { config } from '../../config';
+import { ConsoleSms } from '../../lib/sms';
+import { SESSION_COOKIE, requireAuth, signSession } from '../../lib/auth';
+import type { Deps } from '../../deps';
+import { requestOtp, verifyOtp } from './otp';
+
+const requestSchema = z.object({ phone: z.string() });
+const verifySchema = z.object({
+  phone: z.string(),
+  code: z.string(),
+  displayName: z.string().trim().min(1).max(40).optional(),
+});
+const patchSchema = z.object({ displayName: z.string().trim().min(1).max(40) });
+
+export function registerAuthRoutes(app: FastifyInstance, deps: Deps): void {
+  app.post('/auth/otp/request', async (req) => {
+    const { phone } = requestSchema.parse(req.body);
+    await requestOtp(deps, phone, req.ip);
+    return { ok: true };
+  });
+
+  app.post('/auth/otp/verify', async (req, reply) => {
+    const { phone, code, displayName } = verifySchema.parse(req.body);
+    await verifyOtp(deps, phone, code);
+
+    const existing = await deps.db.query('SELECT id, display_name FROM users WHERE phone = $1', [phone]);
+    let userId: string;
+    if (existing.rows[0]) {
+      userId = existing.rows[0].id;
+      if (displayName && !existing.rows[0].display_name) {
+        await deps.db.query('UPDATE users SET display_name = $1 WHERE id = $2', [displayName, userId]);
+      }
+    } else {
+      if (!displayName) throw new AppError(400, 'name_required', 'Choose a display name to continue');
+      const created = await deps.db.query(
+        'INSERT INTO users (phone, display_name) VALUES ($1, $2) RETURNING id',
+        [phone, displayName],
+      );
+      userId = created.rows[0].id;
+    }
+
+    reply.setCookie(SESSION_COOKIE, signSession(userId), {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: config.isProd,
+      path: '/',
+      maxAge: 30 * 24 * 3600,
+    });
+    return { userId };
+  });
+
+  app.post('/auth/logout', { preHandler: requireAuth }, async (_req, reply) => {
+    reply.clearCookie(SESSION_COOKIE, { path: '/' });
+    return { ok: true };
+  });
+
+  app.get('/me', { preHandler: requireAuth }, async (req) => {
+    const { rows } = await deps.db.query('SELECT id, phone, display_name FROM users WHERE id = $1', [req.userId]);
+    if (!rows[0]) throw new AppError(401, 'unauthenticated', 'Sign in required');
+    return {
+      userId: rows[0].id,
+      phone: rows[0].phone,
+      displayName: rows[0].display_name,
+      isAdmin: config.adminPhones.includes(rows[0].phone),
+    };
+  });
+
+  app.patch('/me', { preHandler: requireAuth }, async (req) => {
+    const { displayName } = patchSchema.parse(req.body);
+    await deps.db.query('UPDATE users SET display_name = $1 WHERE id = $2', [displayName, req.userId]);
+    return { displayName };
+  });
+
+  if (config.smsDriver === 'console' && !config.isProd && deps.sms instanceof ConsoleSms) {
+    const sms = deps.sms;
+    app.get('/dev/otp/:phone', async (req) => ({ code: sms.lastCode((req.params as { phone: string }).phone) }));
+  }
+}

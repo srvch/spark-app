@@ -2,7 +2,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cookie from '@fastify/cookie';
 import { ZodError } from 'zod';
 import { AppError } from './errors';
-import { requireAuth } from './lib/auth';
+import { registerAuthRoutes } from './modules/auth/routes';
 import type { Deps } from './deps';
 
 export function errorHandler(err: Error, _req: FastifyRequest, reply: FastifyReply) {
@@ -29,11 +29,10 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   await app.register(
     async (api) => {
       api.get('/health', async () => ({ ok: true }));
-      api.get('/me', { preHandler: requireAuth }, async (req) => ({ userId: req.userId }));
+      registerAuthRoutes(api, deps);
     },
     { prefix: '/api' },
   );
 
-  void deps;
   return app;
 }
