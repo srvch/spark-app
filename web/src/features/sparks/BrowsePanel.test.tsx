@@ -1,0 +1,85 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
+import type { SparkSummary } from '../../format';
+import { setViewport } from '../../test/matchMedia';
+import { ShellContext } from '../shell/ShellContext';
+import type { BrowseState } from './useBrowseState';
+import { BrowsePanel } from './BrowsePanel';
+
+const spark = (id: string, title: string): SparkSummary => ({
+  id, title, category: 'study', areaLabel: 'Indiranagar', startsAt: new Date(Date.now() + 3_600_000).toISOString(),
+  endsAt: new Date(Date.now() + 7_200_000).toISOString(), capacity: 6, joinMode: 'instant', joinedCount: 1, lat: 12.97, lng: 77.6, distanceM: 500,
+});
+
+function state(over: Partial<BrowseState> = {}): BrowseState {
+  return {
+    center: { lat: 12.97, lng: 77.59 }, areaName: 'MG Road / Cubbon Park', pickArea: vi.fn(), userLocation: null,
+    locationDenied: false, outsideBengaluru: false, category: '', setCategory: vi.fn(), query: '', setQuery: vi.fn(),
+    sparks: [], visibleSparks: [], loading: false, error: '', ...over,
+  };
+}
+
+function panel(s: BrowseState) {
+  return (
+    <MemoryRouter>
+      <ShellContext.Provider value={s}>
+        <BrowsePanel />
+      </ShellContext.Provider>
+    </MemoryRouter>
+  );
+}
+
+afterEach(() => {
+  act(() => setViewport({ width: 1280 }));
+});
+
+describe('BrowsePanel (desktop)', () => {
+  it('lists Sparks and shows the heading', () => {
+    render(panel(state({ sparks: [spark('a', 'Morning yoga')], visibleSparks: [spark('a', 'Morning yoga')] })));
+    expect(screen.getByRole('heading', { name: 'Sparks near you' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Morning yoga/ })).toBeInTheDocument();
+  });
+
+  it('shows skeleton rows while loading the first time, an empty state otherwise, and errors', () => {
+    const { container, rerender } = render(panel(state({ loading: true })));
+    expect(container.querySelectorAll('.sp-skel').length).toBeGreaterThan(0);
+    rerender(panel(state()));
+    expect(screen.getByText('No Sparks nearby yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Create Spark/ })).toHaveAttribute('href', '/create');
+    rerender(panel(state({ error: 'Network error. Check your connection and try again.' })));
+    expect(screen.getByRole('alert')).toHaveTextContent('Network error');
+  });
+
+  it('filters by category chips and reports the search query', async () => {
+    const s = state();
+    render(panel(s));
+    await userEvent.click(screen.getByRole('button', { name: 'Study' }));
+    expect(s.setCategory).toHaveBeenCalledWith('study');
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(s.setCategory).toHaveBeenCalledWith('');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search Sparks' }), 'y');
+    expect(s.setQuery).toHaveBeenCalledWith('y');
+  });
+
+  it('has a controlled area picker and an outside-Bengaluru note', async () => {
+    const s = state({ areaName: 'MG Road / Cubbon Park', outsideBengaluru: true });
+    render(panel(s));
+    const select = screen.getByRole('combobox', { name: 'Area' });
+    expect(select).toHaveValue('MG Road / Cubbon Park');
+    await userEvent.selectOptions(select, 'Indiranagar');
+    expect(s.pickArea).toHaveBeenCalledWith('Indiranagar');
+    expect(screen.getByText(/outside Bengaluru/i)).toBeInTheDocument();
+  });
+});
+
+describe('BrowsePanel (phone)', () => {
+  it('leaves filters to the floating top bar and only renders the list', () => {
+    setViewport({ width: 390 });
+    render(panel(state({ sparks: [spark('a', 'Morning yoga')], visibleSparks: [spark('a', 'Morning yoga')] })));
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Morning yoga/ })).toBeInTheDocument();
+    expect(screen.getByText('1 Spark near you')).toBeInTheDocument();
+  });
+});

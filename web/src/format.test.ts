@@ -68,3 +68,29 @@ describe('isHostPanelOpen', () => {
     expect(isHostPanelOpen({ status: 'cancelled', endsAt: '2026-11-10T09:30:00Z' }, now)).toBe(false);
   });
 });
+
+import { startLabel } from './format';
+
+describe('startLabel', () => {
+  const now = new Date('2026-11-10T12:00:00Z');
+  const at = (mins: number) => new Date(now.getTime() + mins * 60_000).toISOString();
+
+  it('shows minutes for Sparks starting within the hour', () => {
+    expect(startLabel(at(42), at(102), now)).toEqual({ text: 'in 42 min', tone: 'soon' });
+  });
+
+  it('shows hours (and leftover minutes) up to three hours out', () => {
+    expect(startLabel(at(120), at(180), now)).toEqual({ text: 'in 2 h', tone: 'soon' });
+    expect(startLabel(at(135), at(195), now)).toEqual({ text: 'in 2 h 15 min', tone: 'soon' });
+  });
+
+  it('shows Live now while running', () => {
+    expect(startLabel(at(-10), at(50), now)).toEqual({ text: 'Live now', tone: 'live' });
+  });
+
+  it('falls back to the formatted start time further out', () => {
+    const r = startLabel(at(60 * 30), at(60 * 31), now);
+    expect(r.tone).toBe('muted');
+    expect(r.text.length).toBeGreaterThan(3);
+  });
+});

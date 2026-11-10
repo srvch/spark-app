@@ -65,3 +65,20 @@ export function isJoinOpen(spark: { status: string; startsAt: string }, now = ne
 export function isHostPanelOpen(spark: { status: string; endsAt: string }, now = new Date()): boolean {
   return spark.status === 'active' && now.getTime() < new Date(spark.endsAt).getTime();
 }
+
+export type StartTone = 'soon' | 'live' | 'muted';
+
+export function startLabel(startsAt: string, endsAt: string, now = new Date()): { text: string; tone: StartTone } {
+  const start = new Date(startsAt).getTime();
+  const end = new Date(endsAt).getTime();
+  const n = now.getTime();
+  if (n >= start && n < end) return { text: 'Live now', tone: 'live' };
+  const mins = Math.round((start - n) / 60_000);
+  if (mins > 0 && mins < 60) return { text: `in ${mins} min`, tone: 'soon' };
+  if (mins >= 60 && mins < 180) {
+    const h = Math.floor(mins / 60);
+    const r = mins % 60;
+    return { text: r ? `in ${h} h ${r} min` : `in ${h} h`, tone: 'soon' };
+  }
+  return { text: formatStart(startsAt, now), tone: 'muted' };
+}

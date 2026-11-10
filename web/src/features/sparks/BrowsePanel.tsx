@@ -1,0 +1,35 @@
+import { Icon } from '../../design';
+import { useBreakpoint } from '../../lib/media';
+import { useBrowse } from '../shell/ShellContext';
+import { BrowseFilters } from './BrowseFilters';
+import { SparkList } from './SparkList';
+import './sparks.css';
+
+export function BrowsePanel() {
+  const bp = useBreakpoint();
+  const { visibleSparks, loading } = useBrowse();
+  const count = visibleSparks.length;
+
+  if (bp === 'phone') {
+    return (
+      <div className="sp-browse">
+        <h1 className="sp-sr-only">Sparks near you</h1>
+        <p className="sp-browse__count">{loading && count === 0 ? 'Finding Sparks…' : `${count} Spark${count === 1 ? '' : 's'} near you`}</p>
+        <SparkList />
+      </div>
+    );
+  }
+  return (
+    <div className="sp-browse">
+      <header className="sp-browse__head">
+        <span className="sp-logo" aria-hidden="true">
+          <Icon name="bolt" size={18} strokeWidth={2} />
+        </span>
+        <h1>Sparks near you</h1>
+        <span className="sp-browse__count">{count}</span>
+      </header>
+      <BrowseFilters />
+      <SparkList />
+    </div>
+  );
+}
