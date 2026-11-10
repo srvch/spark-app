@@ -4,7 +4,7 @@ import { AppError } from '../../errors';
 import { fuzzPoint } from '../../lib/fuzz';
 import type { Deps } from '../../deps';
 import { withNotifications } from '../notifications/service';
-import type { SparkInput } from './schema';
+import type { Category, SparkInput } from './schema';
 
 const MAX_ACTIVE_HOSTED = 5;
 const MAX_LEAD_MS = 7 * 24 * 3_600_000;
@@ -131,4 +131,120 @@ export async function cancelSpark(deps: Deps, hostId: string, sparkId: string, n
     );
     for (const r of rows) notify({ userId: r.user_id, type: 'spark_cancelled', sparkId });
   });
+}
+
+export interface NearbyQuery {
+  lat: number;
+  lng: number;
+  radiusM: number;
+  category?: Category;
+}
+
+export interface SparkSummary {
+  id: string;
+  title: string;
+  category: string;
+  areaLabel: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  joinMode: string;
+  joinedCount: number;
+  lat: number;
+  lng: number;
+  distanceM: number;
+}
+
+export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
+  description: string;
+  hostId: string;
+  hostName: string | null;
+  status: string;
+  myStatus: string | null;
+  venueText?: string;
+  exactLat?: number;
+  exactLng?: number;
+  members?: { userId: string; displayName: string | null; status: string }[];
+};
+
+const SUMMARY_COLS = `
+  s.id, s.title, s.category, s.area_label, s.starts_at, s.ends_at, s.capacity, s.join_mode,
+  ST_Y(s.fuzzed_point::geometry) AS lat, ST_X(s.fuzzed_point::geometry) AS lng,
+  (SELECT count(*)::int FROM joins j WHERE j.spark_id = s.id AND j.status = 'joined') AS joined_count`;
+
+/** `viewer` is the SQL placeholder (e.g. '$5') that holds the viewing user's id. */
+const notBlockedSql = (viewer: string) => `NOT EXISTS (
+  SELECT 1 FROM blocks b
+  WHERE (b.blocker_id = ${viewer} AND b.blocked_id = s.host_id) OR (b.blocker_id = s.host_id AND b.blocked_id = ${viewer}))`;
+
+function toDetailBase(r: Record<string, any>): Omit<SparkSummary, 'distanceM'> {
+  return {
+    id: r.id,
+    title: r.title,
+    category: r.category,
+    areaLabel: r.area_label,
+    startsAt: new Date(r.starts_at).toISOString(),
+    endsAt: new Date(r.ends_at).toISOString(),
+    capacity: r.capacity,
+    joinMode: r.join_mode,
+    joinedCount: r.joined_count,
+    lat: r.lat,
+    lng: r.lng,
+  };
+}
+
+export async function listNearby(deps: Deps, viewerId: string, q: NearbyQuery): Promise<SparkSummary[]> {
+  const { rows } = await deps.db.query(
+    `SELECT ${SUMMARY_COLS},
+       ST_Distance(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography) AS distance_m
+     FROM sparks s
+     WHERE s.status = 'active' AND s.ends_at > now()
+       AND ST_DWithin(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)
+       AND ($4::text IS NULL OR s.category = $4)
+       AND ${notBlockedSql('$5')}
+     ORDER BY s.starts_at ASC, distance_m ASC
+     LIMIT 100`,
+    [q.lat, q.lng, q.radiusM, q.category ?? null, viewerId],
+  );
+  return rows.map((r) => ({ ...toDetailBase(r), distanceM: Math.round(r.distance_m) }));
+}
+
+export async function getSpark(deps: Deps, viewerId: string, sparkId: string): Promise<SparkDetail> {
+  const { rows } = await deps.db.query(
+    `SELECT ${SUMMARY_COLS}, s.description, s.host_id, s.status, s.venue_text,
+       ST_Y(s.exact_point::geometry) AS exact_lat, ST_X(s.exact_point::geometry) AS exact_lng,
+       u.display_name AS host_name,
+       (SELECT j.status FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1) AS my_join
+     FROM sparks s JOIN users u ON u.id = s.host_id
+     WHERE s.id = $2 AND ${notBlockedSql('$1')}`,
+    [viewerId, sparkId],
+  );
+  const r = rows[0];
+  if (!r) throw new AppError(404, 'not_found', 'Spark not found');
+
+  const isHost = r.host_id === viewerId;
+  const detail: SparkDetail = {
+    ...toDetailBase(r),
+    description: r.description,
+    hostId: r.host_id,
+    hostName: r.host_name,
+    status: r.status,
+    myStatus: isHost ? 'host' : (r.my_join ?? null),
+  };
+  if (isHost || r.my_join === 'joined') {
+    if (r.venue_text !== null) detail.venueText = r.venue_text;
+    if (r.exact_lat !== null) {
+      detail.exactLat = r.exact_lat;
+      detail.exactLng = r.exact_lng;
+    }
+  }
+  if (isHost) {
+    const m = await deps.db.query(
+      `SELECT j.user_id, u.display_name, j.status FROM joins j JOIN users u ON u.id = j.user_id
+       WHERE j.spark_id = $1 AND j.status IN ('joined','requested') ORDER BY j.created_at`,
+      [sparkId],
+    );
+    detail.members = m.rows.map((x) => ({ userId: x.user_id, displayName: x.display_name, status: x.status }));
+  }
+  return detail;
 }

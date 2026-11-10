@@ -15,6 +15,9 @@ export function errorHandler(err: Error, _req: FastifyRequest, reply: FastifyRep
   if (err instanceof ZodError) {
     return reply.status(400).send({ code: 'invalid_input', message: err.issues.map((i) => i.message).join('; ') });
   }
+  if ((err as { code?: unknown }).code === '22P02') {
+    return reply.status(400).send({ code: 'invalid_input', message: 'Invalid id' });
+  }
   const statusCode = (err as { statusCode?: unknown }).statusCode;
   if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500) {
     return reply.status(statusCode).send({ code: 'bad_request', message: err.message });
