@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Icon, LinkButton, ThemeToggle } from '../../design';
+import { Icon, LinkButton } from '../../design';
 import { useAuth } from '../../auth';
 import { useUnreadCount } from './useUnreadCount';
 
@@ -9,7 +9,6 @@ export function TopActions() {
   const initial = user?.displayName?.trim().charAt(0).toUpperCase();
   return (
     <div className="sp-top">
-      <ThemeToggle />
       <Link to="/inbox" className="sp-top__bell" aria-label={unread > 0 ? `Inbox, ${unread} unread` : 'Inbox'}>
         <Icon name="bell" size={20} />
         {unread > 0 && <span className="sp-top__badge">{unread}</span>}

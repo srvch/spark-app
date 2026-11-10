@@ -1,7 +1,6 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setViewport } from '../test/matchMedia';
-import { ThemeToggle } from '../design/ThemeToggle/ThemeToggle';
 import { useColorScheme } from './media';
 import { setTheme, setThemeWithWipe, storedTheme } from './theme';
 
@@ -32,14 +31,6 @@ describe('theme', () => {
     expect(result.current).toBe('light');
   });
 
-  it('ThemeToggle flips between light and dark and labels the action', async () => {
-    act(() => setViewport({ width: 1280, scheme: 'light' }));
-    render(<ThemeToggle />);
-    await userEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
-    expect(document.documentElement.dataset.theme).toBe('dark');
-    await userEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }));
-    expect(document.documentElement.dataset.theme).toBe('light');
-  });
 
   describe('setThemeWithWipe', () => {
     const origin = { left: 10, top: 20, width: 40, height: 40 } as DOMRect;

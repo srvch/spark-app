@@ -107,6 +107,25 @@ describe('Profile', () => {
     expect(document.documentElement.dataset.theme).toBe('light');
   });
 
+  it('reveals the new theme with the circular wipe when the browser supports it', async () => {
+    const animate = vi.fn();
+    (document.documentElement as any).animate = animate;
+    (document as any).startViewTransition = (cb: () => void) => {
+      cb();
+      return { ready: Promise.resolve() };
+    };
+    try {
+      page();
+      await userEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+      expect(document.documentElement.dataset.theme).toBe('dark');
+      await waitFor(() => expect(animate).toHaveBeenCalled());
+      expect(animate.mock.calls[0][1].pseudoElement).toBe('::view-transition-new(root)');
+    } finally {
+      delete (document as any).startViewTransition;
+      delete (document.documentElement as any).animate;
+    }
+  });
+
   it('links to notifications, and to moderation only for admins', async () => {
     page();
     expect(screen.getByRole('link', { name: /Notifications/ })).toHaveAttribute('href', '/inbox');

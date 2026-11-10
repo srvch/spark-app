@@ -5,7 +5,7 @@ import { useAuth } from '../../auth';
 import { Button, Field, Icon, PillSelect, Segmented } from '../../design';
 import { maskPhone } from '../../format';
 import { useColorScheme } from '../../lib/media';
-import { setTheme } from '../../lib/theme';
+import { setThemeWithWipe } from '../../lib/theme';
 import { useBrowseOptional } from '../shell/ShellContext';
 import { RADIUS_OPTIONS_KM } from '../sparks/useBrowseState';
 import './profile.css';
@@ -14,6 +14,16 @@ interface Stats {
   hosted: number;
   joined: number;
   memberSince: string;
+}
+
+/** Reveal the new theme as a circle growing out of the option that was just pressed. */
+function changeAppearance(next: 'light' | 'dark') {
+  const el = document.activeElement;
+  const origin =
+    el instanceof HTMLElement && el !== document.body
+      ? el.getBoundingClientRect()
+      : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+  setThemeWithWipe(next, origin);
 }
 
 const APPEARANCE = [
@@ -138,7 +148,7 @@ export function Profile() {
         <span className="sp-eyebrow">Preferences</span>
         <div className="sp-field">
           <span className="sp-field__label">Appearance</span>
-          <Segmented label="Appearance" value={scheme} options={APPEARANCE} onChange={setTheme} />
+          <Segmented label="Appearance" value={scheme} options={APPEARANCE} onChange={changeAppearance} />
         </div>
         {browse && (
           <PillSelect

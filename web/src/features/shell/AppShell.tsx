@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { Modal, ThemeToggle } from '../../design';
+import { Modal } from '../../design';
 import { useBreakpoint } from '../../lib/media';
 import { MapCanvas } from '../map/MapCanvas';
 import { BrowseFilters } from '../sparks/BrowseFilters';
@@ -50,7 +50,6 @@ export function AppShell() {
         {bp === 'phone' ? (
           <>
             {isBrowse && <BrowseFilters floating />}
-            {isBrowse && <ThemeToggle floating />}
             <Sheet snap={snap} onSnapChange={setSnap} label="Sparks">
               <Outlet />
             </Sheet>
