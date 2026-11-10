@@ -39,6 +39,12 @@ export function Login() {
     try {
       await api('/auth/otp/request', { body: { phone } });
       setStep('code');
+      if (import.meta.env.DEV && import.meta.env.MODE !== 'test') {
+        // Dev convenience only: the API exposes this route solely with the console SMS driver.
+        api<{ code?: string }>(`/dev/otp/${encodeURIComponent(phone)}`)
+          .then((r) => console.log(`[spark] OTP for ${phone}: ${r.code}`))
+          .catch(() => {});
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not send the code');
     } finally {
