@@ -37,6 +37,12 @@ export interface Place {
 /** Shown only when the user has no remembered place and location is unavailable. */
 export const FALLBACK_PLACE: Place = { name: 'Bengaluru', lat: 12.9716, lng: 77.5946 };
 
+/** "+919876543210" → "+91 ••••••3210": enough to recognise the number, not enough to read it off a screen. */
+export function maskPhone(phone: string): string {
+  if (!/^\+\d{11,15}$/.test(phone)) return phone;
+  return `${phone.slice(0, -10)} ${'•'.repeat(6)}${phone.slice(-4)}`;
+}
+
 export function formatDistance(m: number): string {
   return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
 }

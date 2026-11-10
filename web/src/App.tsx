@@ -5,6 +5,7 @@ import { BrowsePanel } from './features/sparks/BrowsePanel';
 import { AdminReports } from './features/admin/AdminReports';
 import { CreateSpark } from './features/sparks/CreateSpark';
 import { Inbox } from './features/inbox/Inbox';
+import { Profile } from './features/profile/Profile';
 import { Login } from './features/auth/Login';
 import { SparkDetail } from './features/sparks/SparkDetail';
 
@@ -23,6 +24,7 @@ export function AppRoutes() {
         <Route path="create" element={<CreateSpark />} />
         <Route path="sparks/:id" element={<SparkDetail />} />
         <Route path="inbox" element={<Inbox />} />
+        <Route path="profile" element={<Profile />} />
         <Route path="admin" element={<AdminReports />} />
       </Route>
       <Route path="*" element={<p className="sp-center sp-muted">Page not found</p>} />

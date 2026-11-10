@@ -1,4 +1,4 @@
-import { formatDistance, formatStart, isHostPanelOpen, isJoinOpen } from './format';
+import { maskPhone, formatDistance, formatStart, isHostPanelOpen, isJoinOpen } from './format';
 
 describe('formatDistance', () => {
   it('uses metres under 1 km and one-decimal km above', () => {
@@ -61,5 +61,15 @@ describe('startLabel', () => {
     const r = startLabel(at(60 * 30), at(60 * 31), now);
     expect(r.tone).toBe('muted');
     expect(r.text.length).toBeGreaterThan(3);
+  });
+});
+
+describe('maskPhone', () => {
+  it('keeps the country code and the last four digits', () => {
+    expect(maskPhone('+919876543210')).toBe('+91 ••••••3210');
+  });
+  it('copes with short or odd input without throwing', () => {
+    expect(maskPhone('')).toBe('');
+    expect(maskPhone('123')).toBe('123');
   });
 });

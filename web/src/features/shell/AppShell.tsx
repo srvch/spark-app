@@ -18,6 +18,7 @@ import './shell.css';
 const OVERLAYS: Record<string, { title: string; variant: 'dialog' | 'drawer' }> = {
   '/create': { title: 'Create a Spark', variant: 'dialog' },
   '/inbox': { title: 'Inbox', variant: 'drawer' },
+  '/profile': { title: 'My Profile', variant: 'drawer' },
 };
 
 export function AppShell() {

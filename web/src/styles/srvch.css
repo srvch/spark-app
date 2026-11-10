@@ -24,7 +24,7 @@ body::before {
 .sp-panel, .sp-dialog, .sp-drawer { border-radius: 22px; }
 .sp-dialog, .sp-drawer { background: radial-gradient(90% 40% at 50% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%), var(--dots), color-mix(in srgb, var(--surface) 86%, transparent); }
 .sp-overlay { background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.sp-top, .sp-tabbar { background: var(--paper); border: 1px solid var(--border); box-shadow: none; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.sp-top { background: var(--paper); border: 1px solid var(--border); box-shadow: none; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .sp-search { background: var(--surface); box-shadow: none; backdrop-filter: none; }
 .sp-modal__close { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 .sp-modal__close:hover { border-color: var(--primary); background: var(--surface); }
@@ -84,8 +84,6 @@ button.sp-chip:hover { color: var(--primary); border-color: var(--primary); tran
 .sp-signin__card { background: var(--dots), var(--paper); border-radius: 22px; box-shadow: var(--mint-shadow), 0 10px 30px rgba(0, 0, 0, 0.12); }
 .sp-signin::after { background: color-mix(in srgb, var(--bg) 60%, transparent); }
 .sp-otp { font-family: var(--font-mono); font-weight: 500; }
-.sp-tab--active { color: var(--primary); }
-.sp-tab__plus { border-radius: 50%; background: var(--primary); }
 
 /* ================= Browse panel: minimal ================= */
 .sp-panel { background: color-mix(in srgb, var(--surface) 94%, transparent); border-radius: 20px; box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.35); }
@@ -300,7 +298,7 @@ button.sp-chip:hover { border-color: var(--primary); color: var(--primary); back
   border-color: color-mix(in srgb, var(--primary) 38%, var(--border));
   border-radius: 22px;
 }
-.sp-top, .sp-tabbar { border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); }
+.sp-top { border-color: color-mix(in srgb, var(--primary) 30%, var(--border)); }
 .sp-overlay { background: color-mix(in srgb, var(--bg) 62%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 .sp-signin::after { background: color-mix(in srgb, var(--bg) 70%, transparent); }
 
@@ -393,3 +391,83 @@ button.sp-chip:hover { border-color: var(--primary); color: var(--primary); back
 .sp-shell[data-bp='phone'] .sp-mapctl { top: 192px; bottom: auto; transform: none; right: 12px; }
 .sp-shell[data-bp='phone'] .sp-theme--float { top: 140px; }
 .sp-filters--floating .sp-note { padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+
+
+/* ================= Phone tab bar ================= */
+.sp-tabbar {
+  position: fixed;
+  z-index: calc(var(--z-ui) + 1);
+  left: 16px;
+  right: 16px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  padding: 6px;
+  border-radius: 26px;
+  border: 1px solid color-mix(in srgb, var(--primary) 38%, var(--border));
+  background: radial-gradient(70% 140% at 100% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%), var(--surface);
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.45);
+}
+/* One soft mint highlight that glides to the active tab (a quarter of the inner width). */
+.sp-tabbar__ind {
+  position: absolute;
+  z-index: -1;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  width: calc((100% - 12px) / 4);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent);
+  opacity: 0;
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.2s;
+}
+.sp-tabbar__ind[data-pos='explore'] { opacity: 1; transform: translateX(0); }
+.sp-tabbar__ind[data-pos='inbox'] { opacity: 1; transform: translateX(200%); }
+.sp-tabbar__ind[data-pos='profile'] { opacity: 1; transform: translateX(300%); }
+
+.sp-tab {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: 54px;
+  padding: 7px 6px 6px;
+  color: var(--muted);
+  text-decoration: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: color 0.2s;
+}
+.sp-tab--active { color: var(--accent-text); }
+.sp-tab__icon { position: relative; display: grid; }
+
+/* Create: the one solid mint button */
+.sp-tab--create, .sp-tab--create.sp-tab--active {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+.sp-tab--create:active { transform: scale(0.94); }
+.sp-tab--create.sp-tab--active { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 28%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-tabbar__ind, .sp-tab, .sp-tab--create { transition: none; }
+}
+
+
+/* Desktop top bar: avatar button to My Profile */
+.sp-top__avatar { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 60%, var(--accent-2))); color: var(--on-primary); font: 600 15px var(--font-head); text-decoration: none; transition: transform 0.2s; }
+.sp-top__avatar:hover { transform: rotate(-6deg) scale(1.06); }

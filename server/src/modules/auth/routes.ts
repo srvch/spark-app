@@ -77,6 +77,19 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
     };
   });
 
+  app.get('/me/stats', { preHandler: requireAuth }, async (req) => {
+    const { rows } = await deps.db.query(
+      `SELECT u.created_at AS member_since,
+         (SELECT count(*)::int FROM sparks s WHERE s.host_id = u.id AND s.status <> 'cancelled') AS hosted,
+         (SELECT count(*)::int FROM joins j JOIN sparks s ON s.id = j.spark_id
+            WHERE j.user_id = u.id AND j.status = 'joined' AND s.host_id <> u.id AND s.status <> 'cancelled') AS joined
+       FROM users u WHERE u.id = $1`,
+      [req.userId],
+    );
+    if (!rows[0]) throw new AppError(401, 'unauthenticated', 'Sign in required');
+    return { hosted: rows[0].hosted, joined: rows[0].joined, memberSince: new Date(rows[0].member_since).toISOString() };
+  });
+
   app.patch('/me', { preHandler: requireAuth }, async (req) => {
     const { displayName } = patchSchema.parse(req.body);
     await deps.db.query('UPDATE users SET display_name = $1 WHERE id = $2', [displayName, req.userId]);
