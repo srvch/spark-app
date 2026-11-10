@@ -1,0 +1,49 @@
+export interface SparkSummary {
+  id: string;
+  title: string;
+  category: string;
+  areaLabel: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  joinMode: string;
+  joinedCount: number;
+  lat: number;
+  lng: number;
+  distanceM: number;
+}
+
+export const CATEGORY_LABELS: Record<string, string> = {
+  study: 'Study',
+  fitness: 'Fitness',
+  cowork: 'Co-work',
+  hobby: 'Hobby',
+  gaming: 'Gaming',
+  volunteer: 'Volunteer',
+};
+
+export const NEIGHBOURHOODS = [
+  { name: 'Indiranagar', lat: 12.9784, lng: 77.6408 },
+  { name: 'Koramangala', lat: 12.9352, lng: 77.6245 },
+  { name: 'HSR Layout', lat: 12.9116, lng: 77.6474 },
+  { name: 'Jayanagar', lat: 12.925, lng: 77.5938 },
+  { name: 'Whitefield', lat: 12.9698, lng: 77.7499 },
+  { name: 'Malleshwaram', lat: 13.0035, lng: 77.5703 },
+  { name: 'MG Road / Cubbon Park', lat: 12.9716, lng: 77.5946 },
+];
+
+export function formatDistance(m: number): string {
+  return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
+}
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+export function formatStart(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).toUpperCase();
+  const tomorrow = new Date(now.getTime() + 86_400_000);
+  if (dayKey(d) === dayKey(now)) return `Today ${time}`;
+  if (dayKey(d) === dayKey(tomorrow)) return `Tomorrow ${time}`;
+  const date = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+  return `${date}, ${time}`;
+}
