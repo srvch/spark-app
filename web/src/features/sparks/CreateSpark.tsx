@@ -94,7 +94,7 @@ export function CreateSpark() {
       </div>
 
       <div className="sp-form__row">
-        <Field label="Starts at">
+        <Field label="Starts at" hint="Your local time">
           <input className="sp-input" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
         </Field>
         <Field label="Max people" hint="Including you">

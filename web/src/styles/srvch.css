@@ -345,3 +345,8 @@ html, .sp-panel__scroll, .sp-list, .sp-sheet__body, .sp-modal__scroll, .sp-place
 .sp-venue { border-radius: 18px; }
 .sp-person { border-radius: 18px; }
 .sp-sheet .sp-detail, .sp-sheet .sp-inbox, .sp-sheet .sp-admin, .sp-sheet .sp-form { padding-bottom: 12px; }
+
+/* Create: keep paired fields on one baseline regardless of hint length */
+.sp-form__row { align-items: start; }
+.sp-form__row .sp-input { height: 46px; min-height: 46px; }
+.sp-form__row input[type='datetime-local'] { padding-block: 0; }
