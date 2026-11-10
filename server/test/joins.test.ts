@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp, insertSpark, type TestCtx } from './helpers';
-import { joinSpark } from '../src/modules/joins/service';
+import { decideRequest, joinSpark } from '../src/modules/joins/service';
 
 let t: TestCtx;
 beforeAll(async () => (t = await buildTestApp()));
@@ -125,6 +125,66 @@ describe('approval join', () => {
     const id = await insertSpark(t.deps.db, { hostId: h.userId, joinMode: 'approval' });
     const res = await post(h.cookie, `/api/sparks/${id}/requests/${u.userId}/accept`);
     expect(res.statusCode).toBe(404);
+  });
+  describe('guards on decide', () => {
+    const setup = async (extra: { status?: 'active' | 'cancelled'; startsAt?: Date } = {}) => {
+      const h = await t.login('+919876543210', 'Host');
+      const u = await t.login('+919876543211', 'User');
+      const id = await insertSpark(t.deps.db, { hostId: h.userId, joinMode: 'approval', ...extra });
+      await post(u.cookie, `/api/sparks/${id}/join`);
+      return { h, u, id };
+    };
+
+    it('refuses accept on a cancelled Spark', async () => {
+      const { h, u, id } = await setup();
+      await t.deps.db.query(`UPDATE sparks SET status = 'cancelled' WHERE id = $1`, [id]);
+      const res = await post(h.cookie, `/api/sparks/${id}/requests/${u.userId}/accept`);
+      expect(res.statusCode).toBe(410);
+      expect(res.json().code).toBe('join_closed');
+      expect(await statusOf(id, u.userId)).toBe('requested');
+      const n = await t.deps.db.query(`SELECT 1 FROM notifications WHERE type = 'request_accepted'`);
+      expect(n.rowCount).toBe(0);
+    });
+
+    it('refuses decline on a cancelled Spark', async () => {
+      const { h, u, id } = await setup();
+      await t.deps.db.query(`UPDATE sparks SET status = 'cancelled' WHERE id = $1`, [id]);
+      const res = await post(h.cookie, `/api/sparks/${id}/requests/${u.userId}/decline`);
+      expect(res.statusCode).toBe(410);
+      expect(res.json().code).toBe('join_closed');
+    });
+
+    it('refuses accept after the grace window but allows it inside', async () => {
+      const startsAt = new Date(Date.now() + 3_600_000);
+      const { h, u, id } = await setup({ startsAt });
+      await expect(
+        decideRequest(t.deps, h.userId, id, u.userId, true, new Date(startsAt.getTime() + 16 * 60_000)),
+      ).rejects.toMatchObject({ status: 410 });
+      expect(await statusOf(id, u.userId)).toBe('requested');
+      await decideRequest(t.deps, h.userId, id, u.userId, true, new Date(startsAt.getTime() + 14 * 60_000));
+      expect(await statusOf(id, u.userId)).toBe('joined');
+    });
+
+    it('refuses accept when the host blocked the requester', async () => {
+      const { h, u, id } = await setup();
+      await t.deps.db.query('INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)', [h.userId, u.userId]);
+      expect((await post(h.cookie, `/api/sparks/${id}/requests/${u.userId}/accept`)).statusCode).toBe(404);
+      expect(await statusOf(id, u.userId)).toBe('requested');
+    });
+
+    it('refuses accept when the requester blocked the host', async () => {
+      const { h, u, id } = await setup();
+      await t.deps.db.query('INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)', [u.userId, h.userId]);
+      expect((await post(h.cookie, `/api/sparks/${id}/requests/${u.userId}/accept`)).statusCode).toBe(404);
+      expect(await statusOf(id, u.userId)).toBe('requested');
+    });
+
+    it('still allows decline when blocked', async () => {
+      const { h, u, id } = await setup();
+      await t.deps.db.query('INSERT INTO blocks (blocker_id, blocked_id) VALUES ($1, $2)', [u.userId, h.userId]);
+      expect((await post(h.cookie, `/api/sparks/${id}/requests/${u.userId}/decline`)).statusCode).toBe(200);
+      expect(await statusOf(id, u.userId)).toBe('declined');
+    });
   });
 });
 

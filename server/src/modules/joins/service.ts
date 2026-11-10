@@ -80,14 +80,22 @@ export async function decideRequest(
   sparkId: string,
   userId: string,
   accept: boolean,
+  now = new Date(),
 ): Promise<void> {
   await withNotifications(deps, async (c, notify) => {
     const spark = await lockSpark(c, sparkId);
     if (spark.host_id !== hostId) throw new AppError(403, 'forbidden', 'Only the host can do this');
+    if (
+      spark.status !== 'active' ||
+      (accept && now.getTime() > new Date(spark.starts_at).getTime() + JOIN_GRACE_MS)
+    ) {
+      throw new AppError(410, 'join_closed', 'This Spark is no longer open to join');
+    }
     const cur = (await c.query('SELECT status FROM joins WHERE spark_id = $1 AND user_id = $2', [sparkId, userId])).rows[0]?.status;
     if (cur !== 'requested') throw new AppError(404, 'not_found', 'No pending request from this user');
 
     if (accept) {
+      if (await isBlockedEitherWay(c, hostId, userId)) throw new AppError(404, 'not_found', 'No pending request from this user');
       if ((await joinedCount(c, sparkId)) >= spark.capacity) throw new AppError(409, 'spark_full', 'This Spark is full');
       await upsertJoin(c, sparkId, userId, 'joined');
       notify({ userId, type: 'request_accepted', sparkId });
