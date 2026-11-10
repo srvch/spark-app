@@ -1,0 +1,87 @@
+/* srvch skin — airy, hairline-bordered, mono labels, dotted grid, mint accent. Loaded last on purpose. */
+:root {
+  --dots: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1.5px) 0 0 / 18px 18px;
+  --mint-shadow: 0 30px 60px -40px color-mix(in srgb, var(--primary) 55%, transparent);
+  --paper: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+body { font-size: 15px; line-height: 1.6; }
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0.045; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) { body::before { mix-blend-mode: screen; } }
+::selection { background: color-mix(in srgb, var(--primary) 32%, transparent); }
+
+/* ---- Surfaces: translucent paper + dotted grid + mint shadow ---- */
+.sp-panel, .sp-dialog, .sp-drawer, .sp-sheet {
+  background: var(--dots), var(--paper);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid var(--border);
+  box-shadow: var(--mint-shadow), 0 10px 30px rgba(0, 0, 0, 0.12);
+}
+.sp-panel, .sp-dialog, .sp-drawer { border-radius: 22px; }
+.sp-dialog, .sp-drawer { background: radial-gradient(90% 40% at 50% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 70%), var(--dots), color-mix(in srgb, var(--surface) 86%, transparent); }
+.sp-overlay { background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.sp-top, .sp-tabbar { background: var(--paper); border: 1px solid var(--border); box-shadow: none; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.sp-search { background: var(--surface); box-shadow: none; backdrop-filter: none; }
+.sp-modal__close { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.sp-modal__close:hover { border-color: var(--primary); background: var(--surface); }
+
+/* ---- Brand + headings + eyebrows ---- */
+.sp-logo { border-radius: 9px; background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 60%, var(--accent-2))); box-shadow: none; }
+.sp-browse__titles { flex: 1; display: grid; gap: 2px; }
+.sp-browse__head h1 { font-size: 20px; line-height: 1.15; }
+.sp-browse__count { font-family: var(--font-mono); font-size: 12px; font-weight: 500; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.sp-form__head .sp-eyebrow, .sp-eyebrow { display: block; }
+.sp-form__title, .sp-inbox__title, .sp-admin__title, .sp-signin__title { font-weight: 600; }
+
+/* ---- Buttons: pills, flat mint, no shine ---- */
+.sp-btn { border-radius: 999px; font-weight: 500; }
+.sp-btn--lg { border-radius: 999px; }
+.sp-btn--primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); box-shadow: none; }
+.sp-btn--primary::after { display: none; }
+.sp-btn--primary:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -12px var(--primary); }
+.sp-btn--secondary { background: var(--surface); border-color: var(--border); }
+.sp-btn--secondary:hover { border-color: var(--primary); }
+.sp-btn--ghost { color: var(--text); }
+.sp-btn--ghost:hover { background: var(--surface-2); }
+
+/* ---- Chips + tags: hairline pills that lift on hover ---- */
+.sp-chip { background: var(--surface); border: 1px solid var(--border); color: var(--muted); font-weight: 400; border-radius: 999px; }
+button.sp-chip:hover { color: var(--primary); border-color: var(--primary); transform: translateY(-2px); }
+.sp-chip--cat { background: var(--surface); border-color: var(--border); color: var(--muted); }
+.sp-chip--cat .sp-icon, .sp-chip--cat svg { color: var(--cat); }
+.sp-chip--on, button.sp-chip.sp-chip--on { background: var(--surface); color: var(--text); font-weight: 500; border-color: var(--primary); }
+.sp-badge { font-family: var(--font-mono); font-weight: 400; font-size: 11px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); animation: none; }
+.sp-badge--soon, .sp-badge--info { color: var(--accent-text); border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); background: var(--surface); }
+.sp-badge--ok { color: var(--ok); background: var(--surface); border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
+.sp-badge--danger { background: var(--surface); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
+
+/* ---- Spark rows as cards ---- */
+.sp-list { gap: 10px; }
+.sp-row__link { padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); transition: border-color 0.25s, transform 0.25s; }
+.sp-row__link:hover { background: var(--surface); border-color: var(--primary); transform: translateY(-2px); }
+.sp-row__link[aria-current='true'] { background: var(--surface); border-color: var(--primary); box-shadow: inset 3px 0 0 var(--primary); }
+.sp-row__icon { border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+.sp-row__main strong { font-family: var(--font-head); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.sp-row__meta, .sp-row__time { font-family: var(--font-mono); font-size: 11px; font-weight: 400; }
+
+/* ---- Inputs, segmented ---- */
+.sp-input, .sp-area__select { background: var(--surface); border-color: var(--border); border-radius: 12px; }
+.sp-input:hover { background: var(--surface); }
+.sp-input:focus-visible { background: var(--surface); }
+.sp-field__group { background: var(--surface); }
+.sp-form__section { background: transparent; border: 1px dashed var(--border); border-radius: 14px; }
+.sp-seg { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; }
+.sp-seg__opt { border-radius: 999px; font-weight: 400; }
+.sp-seg__opt--on { background: var(--surface-2); color: var(--text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--primary); }
+.sp-form__footer { background: linear-gradient(to top, color-mix(in srgb, var(--surface) 90%, transparent) 55%, transparent); }
+
+/* ---- Inbox / admin / sign-in cards ---- */
+.sp-inbox__item, .sp-admin__card { background: var(--surface); border-radius: 14px; }
+.sp-signin__card { background: var(--dots), var(--paper); border-radius: 22px; box-shadow: var(--mint-shadow), 0 10px 30px rgba(0, 0, 0, 0.12); }
+.sp-signin::after { background: color-mix(in srgb, var(--bg) 60%, transparent); }
+.sp-otp { font-family: var(--font-mono); font-weight: 500; }
+.sp-tab--active { color: var(--primary); }
+.sp-tab__plus { border-radius: 50%; background: var(--primary); }

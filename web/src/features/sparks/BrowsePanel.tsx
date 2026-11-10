@@ -25,7 +25,10 @@ export function BrowsePanel() {
         <span className="sp-logo" aria-hidden="true">
           <Icon name="bolt" size={18} strokeWidth={2} />
         </span>
-        <h1>Sparks near you</h1>
+        <div className="sp-browse__titles">
+          <span className="sp-eyebrow" aria-hidden="true">Live · Bengaluru</span>
+          <h1>Sparks near you</h1>
+        </div>
         <span className="sp-browse__count">{count}</span>
       </header>
       <BrowseFilters />

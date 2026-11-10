@@ -15,4 +15,4 @@
 
 /* Dev fallback only (plain OSM tiles): calm the busy basemap so the UI reads clean. */
 .sp-map--muted .leaflet-tile-pane { filter: grayscale(0.9) contrast(0.82) brightness(1.08); }
-.sp-map--muted[data-scheme='dark'] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(0.9) contrast(0.9) brightness(1.25); }
+.sp-map--muted[data-scheme='dark'] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(0.9) contrast(0.75) brightness(0.9); }

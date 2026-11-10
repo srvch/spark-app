@@ -8,6 +8,7 @@
   --text: #1C1B19;
   --muted: #62605B;
   --primary: #076F51;
+  --accent-2: #0AA5C2;
   --primary-fill: #076F51;
   --on-primary: #FFFFFF;
   --accent-text: #076F51;
@@ -61,6 +62,7 @@
     --text: #EFEDE8;
     --muted: #A5A29A;
     --primary: #3DDC97;
+    --accent-2: #5AD8F0;
     --primary-fill: #3DDC97;
     --on-primary: #06140E;
     --accent-text: #3DDC97;

@@ -32,10 +32,10 @@
 
 .sp-top { position: absolute; top: 12px; right: 12px; z-index: var(--z-ui); display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: var(--r-pill); background: var(--glass); border: 1px solid var(--border); box-shadow: var(--shadow-float); }
 .sp-top__bell { position: relative; display: grid; place-items: center; width: 36px; height: 36px; color: var(--text); border-radius: 50%; }
-.sp-top__badge { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--primary-fill); color: var(--on-primary); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+.sp-top__badge { position: absolute; top: -2px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--primary-fill); color: var(--on-primary); font-size: 11px; font-weight: 600; display: grid; place-items: center; }
 
 .sp-tabbar { position: fixed; z-index: calc(var(--z-ui) + 1); left: 16px; right: 16px; bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; justify-content: space-around; align-items: center; padding: 6px 8px; border-radius: var(--r-pill); background: var(--glass); border: 1px solid var(--border); box-shadow: var(--shadow-float); }
-.sp-tab { display: grid; justify-items: center; gap: 2px; min-width: 64px; min-height: 44px; padding: 4px 8px; color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 700; }
+.sp-tab { display: grid; justify-items: center; gap: 2px; min-width: 64px; min-height: 44px; padding: 4px 8px; color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 600; }
 .sp-tab--active { color: var(--primary); }
 .sp-tab__icon { position: relative; display: grid; }
 .sp-tab__plus { display: grid; place-items: center; width: 40px; height: 40px; margin-top: -14px; border-radius: 50%; background: var(--primary-fill); color: var(--on-primary); }

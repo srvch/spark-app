@@ -28,6 +28,6 @@
   animation: sp-rise var(--dur-slow) var(--ease-out) both;
 }
 .sp-signin__logo { justify-self: center; width: 44px; height: 44px; border-radius: 14px; }
-.sp-signin__title { margin: 0; font-size: 24px; font-weight: 800; }
+.sp-signin__title { margin: 0; font-size: 24px; font-weight: 600; }
 .sp-signin__form { display: grid; gap: 14px; text-align: left; margin-top: 6px; }
-.sp-otp { text-align: center; letter-spacing: 0.5em; font-size: 20px; font-weight: 800; padding-left: 0.5em; }
+.sp-otp { text-align: center; letter-spacing: 0.5em; font-size: 20px; font-weight: 600; padding-left: 0.5em; }
