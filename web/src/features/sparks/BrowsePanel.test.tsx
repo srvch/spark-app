@@ -52,12 +52,16 @@ describe('BrowsePanel (desktop)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Network error');
   });
 
-  it('filters by category chips and reports the search query', async () => {
+  it('filters by category and reports the search query', async () => {
     const s = state();
     render(panel(s));
-    await userEvent.click(screen.getByRole('button', { name: 'Study' }));
+    const category = screen.getByRole('combobox', { name: /Category/ });
+    expect(category).toHaveTextContent('All categories');
+    await userEvent.click(category);
+    await userEvent.click(screen.getByRole('option', { name: 'Study' }));
     expect(s.setCategory).toHaveBeenCalledWith('study');
-    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    await userEvent.click(category);
+    await userEvent.click(screen.getByRole('option', { name: 'All categories' }));
     expect(s.setCategory).toHaveBeenCalledWith('');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search Sparks' }), 'y');
     expect(s.setQuery).toHaveBeenCalledWith('y');
@@ -115,17 +119,20 @@ describe('BrowsePanel empty search', () => {
 });
 
 describe('BrowsePanel radius', () => {
-  it('shows the Within chips for Nearby, marks the current one and reports a change', async () => {
+  it('shows a Distance picker for Nearby with the current value, and reports a change', async () => {
     const setRadiusKm = vi.fn();
     render(panel(state({ setRadiusKm })));
-    expect(screen.getByRole('button', { name: '5 km' })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(screen.getByRole('button', { name: '1 km' }));
+    const distance = screen.getByRole('combobox', { name: /Distance/ });
+    expect(distance).toHaveTextContent('5 km');
+    await userEvent.click(distance);
+    await userEvent.click(screen.getByRole('option', { name: '1 km' }));
     expect(setRadiusKm).toHaveBeenCalledWith(1);
   });
 
-  it('hides the radius chips on My Sparks', () => {
+  it('hides the Distance picker on My Sparks', () => {
     render(panel(state({ scope: 'mine' })));
-    expect(screen.queryByRole('button', { name: '1 km' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /Distance/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /Category/ })).toBeInTheDocument();
   });
 });
 

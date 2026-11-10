@@ -202,7 +202,7 @@ export async function listNearby(deps: Deps, viewerId: string, q: NearbyQuery): 
        AND ST_DWithin(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)
        AND ($4::text IS NULL OR s.category = $4)
        AND ${notBlockedSql('$5')}
-     ORDER BY s.starts_at ASC, distance_m ASC
+     ORDER BY distance_m ASC, s.starts_at ASC
      LIMIT 100`,
     [q.lat, q.lng, q.radiusM, q.category ?? null, viewerId],
   );

@@ -54,3 +54,6 @@
 .sp-picker { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .sp-picker svg { color: var(--primary); flex: none; }
 .sp-picker__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.sp-filterrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; }
+.sp-filters--floating .sp-pillselect__btn, .sp-filters--floating .sp-search { background: var(--surface); }

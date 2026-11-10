@@ -1,5 +1,5 @@
 import { useState, type FocusEvent, type KeyboardEvent } from 'react';
-import { Chip, Icon, Segmented } from '../../design';
+import { Icon, PillSelect, Segmented } from '../../design';
 import type { Place } from '../../format';
 import { CATEGORY_META, CATEGORY_ORDER } from '../../lib/categories';
 import { useBrowse } from '../shell/ShellContext';
@@ -94,26 +94,17 @@ export function BrowseFilters({ floating = false }: { floating?: boolean }) {
           </div>
         )}
       </div>
-      <div className="sp-chips" role="group" aria-label="Category">
-        <Chip selected={b.category === ''} onClick={() => b.setCategory('')}>
-          All
-        </Chip>
-        {CATEGORY_ORDER.map((c) => (
-          <Chip key={c} icon={CATEGORY_META[c].icon} selected={b.category === c} onClick={() => b.setCategory(c)}>
-            {CATEGORY_META[c].label}
-          </Chip>
-        ))}
+      <div className="sp-filterrow">
+        <PillSelect
+          label="Category"
+          value={b.category}
+          options={[{ value: '', label: 'All categories' }, ...CATEGORY_ORDER.map((c) => ({ value: c, label: CATEGORY_META[c].label }))]}
+          onChange={b.setCategory}
+        />
+        {b.scope === 'nearby' && (
+          <PillSelect label="Distance" value={b.radiusKm} options={RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }))} onChange={b.setRadiusKm} />
+        )}
       </div>
-      {b.scope === 'nearby' && (
-        <div className="sp-chips sp-chips--within" role="group" aria-label="Distance">
-          <span className="sp-chips__label">Within</span>
-          {RADIUS_OPTIONS_KM.map((km) => (
-            <Chip key={km} selected={b.radiusKm === km} onClick={() => b.setRadiusKm(km)}>
-              {`${km} km`}
-            </Chip>
-          ))}
-        </div>
-      )}
       {b.locationDenied && (
         <p className="sp-note">Location is off. Search for a place above to explore Sparks there.</p>
       )}
