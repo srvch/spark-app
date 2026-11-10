@@ -28,6 +28,22 @@ export default defineConfig({
   ],
   // The service worker is only requested after page load in dev; pre-bundle its dep so Vite does not re-optimize and hard-reload mid-session.
   optimizeDeps: { include: ['workbox-precaching'] },
-  server: { port: 5173, proxy: { '/api': 'http://localhost:3000' } },
+  server: {
+    port: 5173,
+    // Lets a Cloudflare quick tunnel (testing on a phone) reach the dev server. Other unknown hosts stay blocked.
+    allowedHosts: ['.trycloudflare.com'],
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3000',
+        // The dev-only OTP lookup (/api/dev/otp/:phone) returns sign-in codes, so it must never be reachable through a
+        // public tunnel: answer 404 unless the request came in via localhost.
+        bypass(req) {
+          const host = (req.headers.host ?? '').replace(/:\d+$/, '');
+          const local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+          if (req.url?.startsWith('/api/dev/') && !local) return false;
+        },
+      },
+    },
+  },
   test: { environment: 'jsdom', globals: true, setupFiles: ['./src/test-setup.ts'], globalSetup: ['./vitest.global-setup.ts'], exclude: ['e2e/**', 'node_modules/**'] },
 });
