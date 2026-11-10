@@ -1,0 +1,49 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { config } from '../../config';
+import { requireAuth } from '../../lib/auth';
+import type { Deps } from '../../deps';
+import { titleFor, type NotificationType } from './service';
+
+const subscribeSchema = z.object({
+  endpoint: z.string().url(),
+  keys: z.object({ p256dh: z.string(), auth: z.string() }),
+});
+
+export function registerNotificationRoutes(app: FastifyInstance, deps: Deps): void {
+  app.get('/notifications', { preHandler: requireAuth }, async (req) => {
+    const { rows } = await deps.db.query(
+      `SELECT id, type, spark_id, read_at, created_at FROM notifications
+       WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
+      [req.userId],
+    );
+    const items = rows.map((r) => ({
+      id: r.id,
+      type: r.type as NotificationType,
+      title: titleFor(r.type),
+      sparkId: r.spark_id,
+      read: r.read_at !== null,
+      createdAt: r.created_at,
+    }));
+    return { items, unread: items.filter((i) => !i.read).length };
+  });
+
+  app.post('/notifications/read', { preHandler: requireAuth }, async (req) => {
+    await deps.db.query('UPDATE notifications SET read_at = now() WHERE user_id = $1 AND read_at IS NULL', [
+      req.userId,
+    ]);
+    return { ok: true };
+  });
+
+  app.post('/push/subscribe', { preHandler: requireAuth }, async (req) => {
+    const { endpoint, keys } = subscribeSchema.parse(req.body);
+    await deps.db.query(
+      `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth`,
+      [req.userId, endpoint, keys.p256dh, keys.auth],
+    );
+    return { ok: true };
+  });
+
+  app.get('/push/public-key', async () => ({ key: config.vapidPublicKey }));
+}

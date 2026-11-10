@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import { config } from './config';
 import { AppError } from './errors';
 import { registerAuthRoutes } from './modules/auth/routes';
+import { registerNotificationRoutes } from './modules/notifications/routes';
 import type { Deps } from './deps';
 
 export function errorHandler(err: Error, _req: FastifyRequest, reply: FastifyReply) {
@@ -31,6 +32,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
     async (api) => {
       api.get('/health', async () => ({ ok: true }));
       registerAuthRoutes(api, deps);
+      registerNotificationRoutes(api, deps);
     },
     { prefix: '/api' },
   );
