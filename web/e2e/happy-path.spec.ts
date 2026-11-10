@@ -23,7 +23,7 @@ test('host creates a Spark, another user finds it, joins, and sees the venue', a
   await expect(guestPage.getByTestId('venue')).toContainText('Blue Tokai');
 
   await hostPage.reload();
-  await expect(hostPage.getByText('2/6 joined')).toBeVisible();
+  await expect(hostPage.getByText('2 of 6 joined')).toBeVisible();
   await hostPage.getByRole('link', { name: /Inbox/ }).click();
   await expect(hostPage.getByText('Someone joined your Spark')).toBeVisible();
 });

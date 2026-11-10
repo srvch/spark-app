@@ -1,0 +1,238 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { api, ApiError } from '../../api';
+import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Skeleton } from '../../design';
+import { formatStart, isHostPanelOpen, startLabel } from '../../format';
+import { categoryMeta } from '../../lib/categories';
+import { HostPanel, type HostMember } from './HostPanel';
+import { JoinBar } from './JoinBar';
+import { VenueCard } from './VenueCard';
+import './detail.css';
+
+interface Detail {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  areaLabel: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  joinMode: 'instant' | 'approval';
+  joinedCount: number;
+  hostId: string;
+  hostName: string | null;
+  status: string;
+  myStatus: string | null;
+  venueText?: string;
+  exactLat?: number;
+  exactLng?: number;
+  members?: HostMember[];
+}
+
+export function SparkDetail() {
+  const { id } = useParams();
+  const [s, setS] = useState<Detail | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+
+  const load = useCallback(
+    async (isCurrent: () => boolean = () => true) => {
+      try {
+        const d = await api<Detail>(`/sparks/${id}`);
+        if (!isCurrent()) return;
+        setS(d);
+        setError('');
+      } catch (e) {
+        if (!isCurrent()) return;
+        setError(e instanceof ApiError ? e.message : 'Could not load this Spark');
+      }
+    },
+    [id],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    setS(null);
+    setError('');
+    setNotice('');
+    setBlocked(false);
+    void load(() => !cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+
+  /** Runs one write action. No-op while another is in flight; resolves true on success. */
+  async function act(path: string, method = 'POST', body?: unknown): Promise<boolean> {
+    if (busy) return false;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const payload = body !== undefined ? body : method === 'DELETE' ? undefined : {};
+      await api(`/sparks/${id}${path}`, { method, body: payload });
+      await load();
+      return true;
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Something went wrong');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function blockHost(hostId: string) {
+    if (busy || !window.confirm('Block this host? You will no longer see their Sparks.')) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api('/blocks', { body: { userId: hostId } });
+      setBlocked(true);
+      setNotice('Host blocked.');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not block this host');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function report(targetId: string) {
+    const reason = window.prompt('What is wrong?');
+    if (!reason || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api('/reports', { body: { targetType: 'spark', targetId, reason } });
+      setNotice('Thanks, we will review this.');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not send the report');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error && !s) {
+    return (
+      <div className="sp-detail">
+        <LinkButton to="/" variant="ghost" size="sm">
+          <Icon name="chevron-left" size={16} />
+          Back
+        </LinkButton>
+        <p className="sp-state sp-state--error" role="alert">
+          {error}
+        </p>
+      </div>
+    );
+  }
+  if (!s) {
+    return (
+      <div className="sp-detail" aria-busy="true">
+        <p className="sp-sr-only" role="status">
+          Loading…
+        </p>
+        <Skeleton width={90} height={32} radius={16} />
+        <Skeleton width="70%" height={28} />
+        <Skeleton width="50%" height={16} />
+        <Skeleton height={64} radius={12} />
+      </div>
+    );
+  }
+
+  const meta = categoryMeta(s.category);
+  const when = startLabel(s.startsAt, s.endsAt);
+  const isHost = s.myStatus === 'host';
+  const panelOpen = isHostPanelOpen(s);
+  const full = s.joinedCount >= s.capacity;
+
+  return (
+    <article className="sp-detail">
+      <header className="sp-detail__head">
+        <LinkButton to="/" variant="ghost" size="sm">
+          <Icon name="chevron-left" size={16} />
+          Back
+        </LinkButton>
+        <div className="sp-detail__chips">
+          <Chip category={s.category} icon={meta.icon}>
+            {meta.label}
+          </Chip>
+          {s.status === 'active' && when.tone !== 'muted' && <Badge tone={when.tone === 'live' ? 'ok' : 'soon'}>{when.text}</Badge>}
+        </div>
+        <h1 className="sp-detail__title">{s.title}</h1>
+        <ul className="sp-detail__facts">
+          <li>
+            <Icon name="clock" size={16} />
+            <span>{formatStart(s.startsAt)}</span>
+          </li>
+          <li>
+            <Icon name="map-pin" size={16} />
+            <span>{s.areaLabel}</span>
+          </li>
+          <li>
+            <Icon name="user" size={16} />
+            <span>hosted by {s.hostName ?? 'a neighbour'}</span>
+          </li>
+        </ul>
+      </header>
+
+      {s.status === 'cancelled' && (
+        <p className="sp-banner sp-banner--danger" role="status">
+          This Spark was cancelled.
+        </p>
+      )}
+      {s.description && <p className="sp-detail__desc">{s.description}</p>}
+
+      <div className="sp-detail__capacity">
+        <CapacityBar joined={s.joinedCount} capacity={s.capacity} />
+        {full && <Badge tone="muted">Full</Badge>}
+      </div>
+
+      <VenueCard venueText={s.venueText} />
+
+      {error && (
+        <p className="sp-banner sp-banner--danger" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="sp-banner" role="status">
+          {notice}
+        </p>
+      )}
+
+      {panelOpen && !isHost && (
+        <JoinBar spark={s} busy={busy} onJoin={() => void act('/join')} onLeave={() => void act('/leave')} />
+      )}
+
+      {isHost && panelOpen && (
+        <HostPanel
+          key={s.id}
+          hostId={s.hostId}
+          venueText={s.venueText}
+          members={s.members ?? []}
+          busy={busy}
+          onSaveVenue={(venue) => act('', 'PATCH', { venueText: venue })}
+          onCancelSpark={() => void act('/cancel')}
+          onAccept={(uid) => void act(`/requests/${uid}/accept`)}
+          onDecline={(uid) => void act(`/requests/${uid}/decline`)}
+          onRemove={(uid) => void act(`/members/${uid}`, 'DELETE')}
+        />
+      )}
+
+      {!isHost && (
+        <div className="sp-detail__footer">
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void report(s.id)}>
+            Report
+          </Button>
+          {!blocked && (
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => void blockHost(s.hostId)}>
+              Block host
+            </Button>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}

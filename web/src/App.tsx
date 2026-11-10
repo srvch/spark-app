@@ -7,7 +7,7 @@ import { AdminReports } from './pages/AdminReports';
 import { CreateSpark } from './pages/CreateSpark';
 import { Inbox } from './pages/Inbox';
 import { Login } from './pages/Login';
-import { SparkDetail } from './pages/SparkDetail';
+import { SparkDetail } from './features/sparks/SparkDetail';
 
 const legacy = (el: JSX.Element) => <LegacyPanel>{el}</LegacyPanel>;
 
@@ -24,7 +24,7 @@ export function AppRoutes() {
       >
         <Route index element={<BrowsePanel />} />
         <Route path="create" element={legacy(<CreateSpark />)} />
-        <Route path="sparks/:id" element={legacy(<SparkDetail />)} />
+        <Route path="sparks/:id" element={<SparkDetail />} />
         <Route path="inbox" element={legacy(<Inbox />)} />
         <Route path="admin" element={legacy(<AdminReports />)} />
       </Route>

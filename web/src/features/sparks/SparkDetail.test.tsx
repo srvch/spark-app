@@ -44,7 +44,7 @@ function route(handler: (url: string, init?: RequestInit) => Response | Promise<
 afterEach(() => vi.unstubAllGlobals());
 
 describe('SparkDetail', () => {
-  it('hides the venue from non-members and shows it with a map link to members', async () => {
+  it('hides the venue from non-members and shows the venue text (without a map link) to members', async () => {
     route(() => json(spark()));
     const first = renderAt();
     await screen.findByText('Study jam');
@@ -55,9 +55,88 @@ describe('SparkDetail', () => {
     route(() => json(spark({ myStatus: 'joined', venueText: 'Cafe Blue', exactLat: 12.93, exactLng: 77.62 })));
     renderAt();
     expect(await screen.findByText('Cafe Blue')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /open on map/i })).toHaveAttribute(
-      'href', expect.stringContaining('mlat=12.93&mlon=77.62'),
-    );
+    expect(screen.getByTestId('venue')).toHaveTextContent('Cafe Blue');
+    expect(screen.queryByText('The exact venue is shared once you join.')).not.toBeInTheDocument();
+    // The exact point is only a neighbourhood centroid today, so no precise "Open on map" link is offered.
+    expect(screen.queryByRole('link', { name: /open on map/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the facts, capacity and countdown in the header', async () => {
+    route(() => json(spark({ joinedCount: 3 })));
+    renderAt();
+    expect(await screen.findByRole('heading', { name: 'Study jam' })).toBeInTheDocument();
+    expect(screen.getByText('Study')).toBeInTheDocument();
+    expect(screen.getByText(/Koramangala/)).toBeInTheDocument();
+    expect(screen.getByText(/hosted by Asha/)).toBeInTheDocument();
+    expect(screen.getByText('3 of 6 joined')).toBeInTheDocument();
+    expect(screen.getByText(/in (59|60) min|in 1 h/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /back/i })).toHaveAttribute('href', '/');
+  });
+
+  it('shows the right state for each membership status', async () => {
+    route(() => json(spark({ myStatus: 'requested', joinMode: 'approval' })));
+    const a = renderAt();
+    expect(await screen.findByText('Request sent')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Withdraw request' })).toBeEnabled();
+    a.unmount();
+
+    route(() => json(spark({ myStatus: 'joined', venueText: 'Cafe Blue' })));
+    const b = renderAt();
+    expect(await screen.findByRole('button', { name: 'Leave' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Join Spark' })).not.toBeInTheDocument();
+    b.unmount();
+
+    route(() => json(spark({ myStatus: 'declined' })));
+    const c = renderAt();
+    expect(await screen.findByText('Your request was declined.')).toBeInTheDocument();
+    c.unmount();
+
+    route(() => json(spark({ myStatus: 'removed' })));
+    renderAt();
+    expect(await screen.findByText('You were removed from this Spark.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Join Spark' })).not.toBeInTheDocument();
+  });
+
+  it('asks for approval on approval-mode Sparks and disables joining a full instant Spark', async () => {
+    route(() => json(spark({ joinMode: 'approval' })));
+    const a = renderAt();
+    expect(await screen.findByRole('button', { name: 'Request to join' })).toBeEnabled();
+    a.unmount();
+
+    route(() => json(spark({ joinedCount: 6 })));
+    renderAt();
+    expect(await screen.findByRole('button', { name: 'Spark is full' })).toBeDisabled();
+  });
+
+  it('shows a cancelled banner and no join controls for a cancelled Spark', async () => {
+    route(() => json(spark({ status: 'cancelled' })));
+    renderAt();
+    expect(await screen.findByText('This Spark was cancelled.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Join Spark' })).not.toBeInTheDocument();
+  });
+
+  it('lets the host manage people: accept, decline and remove', async () => {
+    const fetchFn = route((url, init) => {
+      if (init?.method && init.method !== 'GET') return json({ ok: true });
+      return json(spark({
+        myStatus: 'host', venueText: 'Old', hostId: 'h1',
+        members: [
+          { userId: 'h1', displayName: 'Asha', status: 'joined' },
+          { userId: 'u2', displayName: 'Ben', status: 'requested' },
+          { userId: 'u3', displayName: 'Chi', status: 'joined' },
+        ],
+      }));
+    });
+    renderAt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    const calls = fetchFn.mock.calls.filter(([, i]) => i?.method && i.method !== 'GET').map(([u, i]) => `${i?.method} ${u}`);
+    expect(calls).toEqual([
+      'POST /api/sparks/s1/requests/u2/accept',
+      'POST /api/sparks/s1/requests/u2/decline',
+      'DELETE /api/sparks/s1/members/u3',
+    ]);
   });
 
   it('closes joining 15 minutes after the start even though the Spark has not ended', async () => {
