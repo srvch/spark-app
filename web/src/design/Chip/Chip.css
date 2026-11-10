@@ -1,0 +1,21 @@
+.sp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+  margin: 0;
+  width: auto;
+}
+button.sp-chip { cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-base); }
+button.sp-chip:hover { transform: translateY(-1px); }
+button.sp-chip:active { transform: scale(0.96); }
+.sp-chip--cat { color: var(--cat); background: color-mix(in srgb, var(--cat) 16%, var(--surface)); border-color: transparent; }
+.sp-chip--on { background: var(--text); color: var(--bg); border-color: var(--text); }
