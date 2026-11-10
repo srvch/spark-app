@@ -54,3 +54,14 @@ export function formatStart(iso: string, now = new Date()): string {
   const date = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   return `${date}, ${time}`;
 }
+
+// Must match JOIN_GRACE_MS in server/src/modules/joins/service.ts.
+export const JOIN_GRACE_MINUTES = 15;
+
+export function isJoinOpen(spark: { status: string; startsAt: string }, now = new Date()): boolean {
+  return spark.status === 'active' && now.getTime() <= new Date(spark.startsAt).getTime() + JOIN_GRACE_MINUTES * 60_000;
+}
+
+export function isHostPanelOpen(spark: { status: string; endsAt: string }, now = new Date()): boolean {
+  return spark.status === 'active' && now.getTime() < new Date(spark.endsAt).getTime();
+}

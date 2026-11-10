@@ -1,0 +1,135 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { vi } from 'vitest';
+import { SparkDetail } from './SparkDetail';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+const MIN = 60_000;
+function spark(over: Record<string, unknown> = {}) {
+  return {
+    id: 's1', title: 'Study jam', description: '', category: 'study', areaLabel: 'Koramangala',
+    startsAt: new Date(Date.now() + 60 * MIN).toISOString(),
+    endsAt: new Date(Date.now() + 120 * MIN).toISOString(),
+    capacity: 6, joinMode: 'instant', joinedCount: 1, lat: 12.9, lng: 77.6,
+    hostId: 'h1', hostName: 'Asha', status: 'active', myStatus: null, ...over,
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => { resolve = r; });
+  return { promise, resolve };
+}
+
+function renderAt(path = '/sparks/s1') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Link to="/sparks/s2">go2</Link>
+      <Routes>
+        <Route path="/sparks/:id" element={<SparkDetail />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function route(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
+  const fn = vi.fn((url: string, init?: RequestInit) => Promise.resolve(handler(url, init)));
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('SparkDetail', () => {
+  it('hides the venue from non-members and shows it with a map link to members', async () => {
+    route(() => json(spark()));
+    const first = renderAt();
+    await screen.findByText('Study jam');
+    expect(screen.getByText('The exact venue is shared once you join.')).toBeInTheDocument();
+    expect(screen.queryByTestId('venue')).not.toBeInTheDocument();
+    first.unmount();
+
+    route(() => json(spark({ myStatus: 'joined', venueText: 'Cafe Blue', exactLat: 12.93, exactLng: 77.62 })));
+    renderAt();
+    expect(await screen.findByText('Cafe Blue')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /open on map/i })).toHaveAttribute(
+      'href', expect.stringContaining('mlat=12.93&mlon=77.62'),
+    );
+  });
+
+  it('closes joining 15 minutes after the start even though the Spark has not ended', async () => {
+    route(() => json(spark({ startsAt: new Date(Date.now() - 20 * MIN).toISOString() })));
+    const first = renderAt();
+    await screen.findByText('Study jam');
+    expect(screen.queryByRole('button', { name: 'Join Spark' })).not.toBeInTheDocument();
+    expect(screen.getByText('Joining has closed for this Spark.')).toBeInTheDocument();
+    first.unmount();
+
+    route(() => json(spark({ startsAt: new Date(Date.now() - 10 * MIN).toISOString() })));
+    renderAt();
+    expect(await screen.findByRole('button', { name: 'Join Spark' })).toBeEnabled();
+  });
+
+  it('sends one join request on a double click', async () => {
+    const d = deferred<Response>();
+    const fetchFn = route((url, init) => (init?.method === 'POST' ? (d.promise as unknown as Response) : json(spark())));
+    renderAt();
+    const btn = await screen.findByRole('button', { name: 'Join Spark' });
+    await userEvent.dblClick(btn);
+    expect(btn).toBeDisabled();
+    expect(fetchFn.mock.calls.filter(([, i]) => i?.method === 'POST')).toHaveLength(1);
+    await act(async () => { d.resolve(json({ status: 'joined' })); });
+  });
+
+  it('shows block errors, and on success reports it and removes the button', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    let blockOk = false;
+    route((url) => {
+      if (url === '/api/blocks') return blockOk ? json({}, 201) : json({ code: 'x', message: 'Block failed' }, 500);
+      return json(spark());
+    });
+    renderAt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Block host' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Block failed');
+
+    blockOk = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Block host' }));
+    expect(await screen.findByText('Host blocked.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Block host' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the venue editor open when saving fails', async () => {
+    route((url, init) => {
+      if (init?.method === 'PATCH') return json({ code: 'x', message: 'Save failed' }, 500);
+      return json(spark({ myStatus: 'host', venueText: 'Old', members: [] }));
+    });
+    renderAt();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit venue' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Save failed')).toBeInTheDocument();
+    expect(screen.getByLabelText('Exact venue')).toBeInTheDocument();
+  });
+
+  it('never shows Spark 1 under Spark 2 when responses arrive out of order', async () => {
+    const d1 = deferred<Response>();
+    const d2 = deferred<Response>();
+    route((url) => (url === '/api/sparks/s1' ? (d1.promise as unknown as Response) : (d2.promise as unknown as Response)));
+    renderAt();
+    await userEvent.click(screen.getByText('go2'));
+    await act(async () => { d2.resolve(json(spark({ id: 's2', title: 'Second' }))); });
+    expect(await screen.findByText('Second')).toBeInTheDocument();
+    await act(async () => { d1.resolve(json(spark({ id: 's1', title: 'First' }))); });
+    expect(screen.queryByText('First')).not.toBeInTheDocument();
+    expect(screen.getByText('Second')).toBeInTheDocument();
+  });
+
+  it('shows an alert when the first load fails', async () => {
+    route(() => json({ code: 'not_found', message: 'Spark not found' }, 404));
+    renderAt();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Spark not found');
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
+  });
+});

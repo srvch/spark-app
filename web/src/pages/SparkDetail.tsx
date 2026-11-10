@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
-import { CATEGORY_LABELS, formatStart } from '../format';
+import { CATEGORY_LABELS, formatStart, isHostPanelOpen, isJoinOpen } from '../format';
 
 interface Detail {
   id: string; title: string; description: string; category: string; areaLabel: string;
@@ -19,37 +19,75 @@ export function SparkDetail() {
   const [editing, setEditing] = useState(false);
   const [venue, setVenue] = useState('');
 
-  const load = useCallback(async () => {
+  const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+
+  const load = useCallback(async (isCurrent: () => boolean = () => true) => {
     try {
       const d = await api<Detail>(`/sparks/${id}`);
+      if (!isCurrent()) return;
       setS(d);
       setVenue(d.venueText ?? '');
+      setError('');
     } catch (e) {
+      if (!isCurrent()) return;
       setError(e instanceof ApiError ? e.message : 'Could not load this Spark');
     }
   }, [id]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    setS(null);
+    setError('');
+    setNotice('');
+    setEditing(false);
+    setBlocked(false);
+    void load(() => !cancelled);
+    return () => { cancelled = true; };
+  }, [load]);
 
-  async function act(path: string, method = 'POST', body: unknown = {}) {
+  async function act(path: string, method = 'POST', body: unknown = {}): Promise<boolean> {
+    if (busy) return false;
+    setBusy(true);
     setError('');
     setNotice('');
     try {
       await api(`/sparks/${id}${path}`, { method, body });
       await load();
+      return true;
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function blockHost(hostId: string) {
+    if (busy || !window.confirm('Block this host? You will no longer see their Sparks.')) return;
+    setBusy(true);
+    try {
+      await api('/blocks', { body: { userId: hostId } });
+      setBlocked(true);
+      setNotice('Host blocked.');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not block this host');
+    } finally {
+      setBusy(false);
     }
   }
 
   async function report(targetType: 'spark' | 'user', targetId: string) {
     const reason = window.prompt('What is wrong?');
-    if (!reason) return;
+    if (!reason || busy) return;
+    setBusy(true);
     try {
       await api('/reports', { body: { targetType, targetId, reason } });
       setNotice('Thanks, we will review this.');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not send the report');
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -57,7 +95,8 @@ export function SparkDetail() {
   if (!s) return <p className="muted">Loading…</p>;
 
   const isHost = s.myStatus === 'host';
-  const open = s.status === 'active' && new Date(s.endsAt) > new Date();
+  const joinOpen = isJoinOpen(s);
+  const panelOpen = isHostPanelOpen(s);
   const full = s.joinedCount >= s.capacity;
 
   return (
@@ -88,16 +127,19 @@ export function SparkDetail() {
       {error && <p className="error" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
 
-      {open && !isHost && (
+      {panelOpen && !isHost && (
         <div className="row">
-          {(s.myStatus === null || s.myStatus === 'left') && (
-            <button onClick={() => act('/join')} disabled={full && s.joinMode === 'instant'}>
+          {(s.myStatus === null || s.myStatus === 'left') && !joinOpen && (
+            <span className="muted">Joining has closed for this Spark.</span>
+          )}
+          {(s.myStatus === null || s.myStatus === 'left') && joinOpen && (
+            <button onClick={() => act('/join')} disabled={busy || (full && s.joinMode === 'instant')}>
               {s.joinMode === 'approval' ? 'Request to join' : full ? 'Spark is full' : 'Join Spark'}
             </button>
           )}
           {s.myStatus === 'requested' && <span className="chip">Request sent</span>}
           {(s.myStatus === 'joined' || s.myStatus === 'requested') && (
-            <button className="secondary" onClick={() => act('/leave')}>
+            <button className="secondary" disabled={busy} onClick={() => act('/leave')}>
               {s.myStatus === 'joined' ? 'Leave' : 'Withdraw request'}
             </button>
           )}
@@ -106,21 +148,21 @@ export function SparkDetail() {
         </div>
       )}
 
-      {isHost && open && (
+      {isHost && panelOpen && (
         <section>
           <h2>Manage</h2>
           {editing ? (
             <div>
               <label>Exact venue<input value={venue} onChange={(e) => setVenue(e.target.value)} /></label>
               <div className="row">
-                <button onClick={async () => { await act('', 'PATCH', { venueText: venue }); setEditing(false); }}>Save</button>
+                <button disabled={busy} onClick={async () => { if (await act('', 'PATCH', { venueText: venue })) setEditing(false); }}>Save</button>
                 <button className="secondary" onClick={() => setEditing(false)}>Cancel</button>
               </div>
             </div>
           ) : (
             <div className="row">
               <button className="secondary" onClick={() => setEditing(true)}>Edit venue</button>
-              <button className="danger" onClick={() => window.confirm('Cancel this Spark and notify everyone?') && act('/cancel')}>
+              <button className="danger" disabled={busy} onClick={() => window.confirm('Cancel this Spark and notify everyone?') && act('/cancel')}>
                 Cancel Spark
               </button>
             </div>
@@ -133,12 +175,12 @@ export function SparkDetail() {
                 <span className="chip">{m.status}</span>
                 {m.userId !== s.hostId && m.status === 'requested' && (
                   <>
-                    <button onClick={() => act(`/requests/${m.userId}/accept`)}>Accept</button>
-                    <button className="secondary" onClick={() => act(`/requests/${m.userId}/decline`)}>Decline</button>
+                    <button disabled={busy} onClick={() => act(`/requests/${m.userId}/accept`)}>Accept</button>
+                    <button className="secondary" disabled={busy} onClick={() => act(`/requests/${m.userId}/decline`)}>Decline</button>
                   </>
                 )}
                 {m.userId !== s.hostId && m.status === 'joined' && (
-                  <button className="secondary" onClick={() => act(`/members/${m.userId}`, 'DELETE', undefined)}>Remove</button>
+                  <button className="secondary" disabled={busy} onClick={() => act(`/members/${m.userId}`, 'DELETE', undefined)}>Remove</button>
                 )}
               </div>
             </div>
@@ -148,12 +190,10 @@ export function SparkDetail() {
 
       {!isHost && (
         <div className="row" style={{ marginTop: 24 }}>
-          <button className="secondary" onClick={() => report('spark', s.id)}>Report</button>
-          <button className="secondary" onClick={async () => {
-            if (!window.confirm('Block this host? You will no longer see their Sparks.')) return;
-            await api('/blocks', { body: { userId: s.hostId } });
-            setNotice('Host blocked.');
-          }}>Block host</button>
+          <button className="secondary" disabled={busy} onClick={() => report('spark', s.id)}>Report</button>
+          {!blocked && (
+            <button className="secondary" disabled={busy} onClick={() => blockHost(s.hostId)}>Block host</button>
+          )}
         </div>
       )}
     </>
