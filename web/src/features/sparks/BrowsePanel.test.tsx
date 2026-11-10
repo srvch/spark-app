@@ -17,7 +17,7 @@ function state(over: Partial<BrowseState> = {}): BrowseState {
   return {
     center: { lat: 12.97, lng: 77.59 }, areaName: 'MG Road / Cubbon Park', pickArea: vi.fn(), userLocation: null,
     locationDenied: false, outsideBengaluru: false, category: '', setCategory: vi.fn(), query: '', setQuery: vi.fn(),
-    sparks: [], visibleSparks: [], loading: false, error: '', ...over,
+    sparks: [], visibleSparks: [], loading: false, error: '', scope: 'nearby', setScope: vi.fn(), ...over,
   };
 }
 
@@ -71,6 +71,17 @@ describe('BrowsePanel (desktop)', () => {
     await userEvent.selectOptions(select, 'Indiranagar');
     expect(s.pickArea).toHaveBeenCalledWith('Indiranagar');
     expect(screen.getByText(/outside Bengaluru/i)).toBeInTheDocument();
+  });
+});
+
+describe('BrowsePanel scope', () => {
+  it('switches between Nearby and My Sparks and shows a tailored empty state', async () => {
+    const setScope = vi.fn();
+    const { rerender } = render(panel(state({ setScope })));
+    await userEvent.click(screen.getByRole('radio', { name: 'My Sparks' }));
+    expect(setScope).toHaveBeenCalledWith('mine');
+    rerender(panel(state({ scope: 'mine', setScope })));
+    expect(screen.getByText("You haven't joined any Sparks yet")).toBeInTheDocument();
   });
 });
 

@@ -10,7 +10,10 @@ export interface SparkSummary {
   joinedCount: number;
   lat: number;
   lng: number;
-  distanceM: number;
+  /** Present for nearby results; absent on My Sparks. */
+  distanceM?: number;
+  /** Present on My Sparks only. */
+  myStatus?: 'host' | 'joined' | 'requested';
 }
 
 export const CATEGORY_LABELS: Record<string, string> = {

@@ -4,6 +4,8 @@ import { Badge, CapacityBar, Icon } from '../../design';
 import { formatDistance, startLabel, type SparkSummary } from '../../format';
 import { categoryMeta } from '../../lib/categories';
 
+const STATUS_LABEL = { host: 'Hosting', joined: 'Joined', requested: 'Requested' } as const;
+
 export function SparkRow({ spark, index, selected = false }: { spark: SparkSummary; index: number; selected?: boolean }) {
   const meta = categoryMeta(spark.category);
   const when = startLabel(spark.startsAt, spark.endsAt);
@@ -16,7 +18,7 @@ export function SparkRow({ spark, index, selected = false }: { spark: SparkSumma
         </span>
         <span className="sp-row__main">
           <strong>{spark.title}</strong>
-          <span className="sp-row__meta">{`${spark.areaLabel} · ${formatDistance(spark.distanceM)}`}</span>
+          <span className="sp-row__meta">{`${spark.areaLabel} · ${spark.myStatus ? STATUS_LABEL[spark.myStatus] : formatDistance(spark.distanceM ?? 0)}`}</span>
           {spark.joinMode === 'approval' && !full && <span className="sp-row__meta">Host approval</span>}
         </span>
         <span className="sp-row__side">

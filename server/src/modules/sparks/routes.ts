@@ -3,7 +3,7 @@ import { requireAuth } from '../../lib/auth';
 import type { Deps } from '../../deps';
 import { z } from 'zod';
 import { CATEGORIES, createSparkSchema, updateSparkSchema } from './schema';
-import { cancelSpark, createSpark, getSpark, listNearby, updateSpark } from './service';
+import { cancelSpark, createSpark, getSpark, listMine, listNearby, updateSpark } from './service';
 
 const nearbySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -17,6 +17,8 @@ export function registerSparkRoutes(app: FastifyInstance, deps: Deps): void {
     const q = nearbySchema.parse(req.query);
     return listNearby(deps, req.userId, q);
   });
+
+  app.get('/sparks/mine', { preHandler: requireAuth }, async (req) => listMine(deps, req.userId));
 
   app.get('/sparks/:id', { preHandler: requireAuth }, async (req) => {
     return getSpark(deps, req.userId, (req.params as { id: string }).id);

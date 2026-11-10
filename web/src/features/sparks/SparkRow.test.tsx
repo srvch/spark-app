@@ -31,4 +31,10 @@ describe('SparkRow', () => {
     const { container } = render(<MemoryRouter><ul><SparkRow spark={base} index={3} /></ul></MemoryRouter>);
     expect((container.querySelector('li') as HTMLElement).style.getPropertyValue('--i')).toBe('3');
   });
+
+  it('shows my status instead of distance on My Sparks rows', () => {
+    const { distanceM: _d, ...rest } = base;
+    render(<MemoryRouter><ul><SparkRow spark={{ ...rest, myStatus: 'requested' }} index={0} /></ul></MemoryRouter>);
+    expect(screen.getByText('Cubbon Park · Requested')).toBeInTheDocument();
+  });
 });

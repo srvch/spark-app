@@ -110,4 +110,21 @@ describe('useBrowseState', () => {
     act(() => result.current.setCategory('study'));
     await waitFor(() => expect(result.current.error).toBe('Boom'));
   });
+
+  it('switches to My Sparks, fetching /sparks/mine and filtering by category client-side', async () => {
+    const mine = [
+      { ...spark('m1', 'Mine', 'study'), myStatus: 'host' },
+      { ...spark('m2', 'Other', 'fitness'), myStatus: 'joined' },
+    ];
+    const fetchFn = vi.fn().mockImplementation(async (url: string) => (String(url).includes('/sparks/mine') ? json(mine) : json([spark('a')])));
+    vi.stubGlobal('fetch', fetchFn);
+    stubGeolocation(undefined);
+    const { result } = renderHook(() => useBrowseState());
+    await waitFor(() => expect(result.current.sparks).toHaveLength(1));
+    act(() => result.current.setScope('mine'));
+    await waitFor(() => expect(result.current.sparks.map((x) => x.id)).toEqual(['m1', 'm2']));
+    expect(fetchFn.mock.calls.some(([u]) => String(u).endsWith('/api/sparks/mine'))).toBe(true);
+    act(() => result.current.setCategory('fitness'));
+    expect(result.current.visibleSparks.map((x) => x.id)).toEqual(['m2']);
+  });
 });

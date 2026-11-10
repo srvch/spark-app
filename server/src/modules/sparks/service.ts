@@ -209,6 +209,23 @@ export async function listNearby(deps: Deps, viewerId: string, q: NearbyQuery): 
   return rows.map((r) => ({ ...toDetailBase(r), distanceM: Math.round(r.distance_m) }));
 }
 
+export type MineSummary = Omit<SparkSummary, 'distanceM'> & { myStatus: 'host' | 'joined' | 'requested' };
+
+/** Sparks the viewer hosts, has joined, or has asked to join; upcoming plus the last 7 days. */
+export async function listMine(deps: Deps, viewerId: string): Promise<MineSummary[]> {
+  const { rows } = await deps.db.query(
+    `SELECT ${SUMMARY_COLS},
+       CASE WHEN s.host_id = $1 THEN 'host' ELSE (SELECT j.status FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1) END AS my_status
+     FROM sparks s
+     WHERE s.status = 'active' AND s.ends_at > now() - interval '7 days'
+       AND (s.host_id = $1 OR EXISTS (SELECT 1 FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1 AND j.status IN ('joined','requested')))
+     ORDER BY s.starts_at ASC
+     LIMIT 100`,
+    [viewerId],
+  );
+  return rows.map((r) => ({ ...toDetailBase(r), myStatus: r.my_status }));
+}
+
 export async function getSpark(deps: Deps, viewerId: string, sparkId: string): Promise<SparkDetail> {
   const { rows } = await deps.db.query(
     `SELECT ${SUMMARY_COLS}, s.description, s.host_id, s.status, s.venue_text,

@@ -1,12 +1,28 @@
-import { Chip, Icon } from '../../design';
+import { Chip, Icon, Segmented } from '../../design';
 import { NEIGHBOURHOODS } from '../../format';
 import { CATEGORY_META, CATEGORY_ORDER } from '../../lib/categories';
 import { useBrowse } from '../shell/ShellContext';
+
+export function ScopeToggle() {
+  const b = useBrowse();
+  return (
+    <Segmented
+      label="Show"
+      value={b.scope}
+      options={[
+        { value: 'nearby', label: 'Nearby' },
+        { value: 'mine', label: 'My Sparks' },
+      ]}
+      onChange={b.setScope}
+    />
+  );
+}
 
 export function BrowseFilters({ floating = false }: { floating?: boolean }) {
   const b = useBrowse();
   return (
     <div className={`sp-filters${floating ? ' sp-filters--floating' : ''}`}>
+      {!floating && <ScopeToggle />}
       <div className="sp-search">
         <Icon name="search" size={18} />
         <input

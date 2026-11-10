@@ -4,7 +4,7 @@ import { useBrowse } from '../shell/ShellContext';
 import { SparkRow } from './SparkRow';
 
 export function SparkList() {
-  const { visibleSparks, sparks, loading, error } = useBrowse();
+  const { visibleSparks, sparks, loading, error, scope } = useBrowse();
   const selectedId = useMatch('/sparks/:id')?.params.id;
 
   if (error) {
@@ -26,6 +26,15 @@ export function SparkList() {
             </div>
           </div>
         ))}
+      </div>
+    );
+  }
+  if (visibleSparks.length === 0 && scope === 'mine') {
+    return (
+      <div className="sp-state">
+        <Icon name="compass" size={28} />
+        <strong>You haven't joined any Sparks yet</strong>
+        <span>Join one nearby or start your own.</span>
       </div>
     );
   }

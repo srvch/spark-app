@@ -8,6 +8,8 @@ export interface LatLng {
   lng: number;
 }
 
+export type BrowseScope = 'nearby' | 'mine';
+
 export interface BrowseState {
   center: LatLng;
   areaName: string;
@@ -15,6 +17,8 @@ export interface BrowseState {
   userLocation: LatLng | null;
   locationDenied: boolean;
   outsideBengaluru: boolean;
+  scope: BrowseScope;
+  setScope: (s: BrowseScope) => void;
   category: Category | '';
   setCategory: (c: Category | '') => void;
   query: string;
@@ -33,6 +37,7 @@ export function useBrowseState(): BrowseState {
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const [locationDenied, setLocationDenied] = useState(false);
   const [outsideBengaluru, setOutsideBengaluru] = useState(false);
+  const [scope, setScope] = useState<BrowseScope>('nearby');
   const [category, setCategory] = useState<Category | ''>('');
   const [query, setQuery] = useState('');
   const [sparks, setSparks] = useState<SparkSummary[]>([]);
@@ -64,7 +69,7 @@ export function useBrowseState(): BrowseState {
     setLoading(true);
     const q = new URLSearchParams({ lat: String(center.lat), lng: String(center.lng), radiusM: '8000' });
     if (category) q.set('category', category);
-    api<SparkSummary[]>(`/sparks?${q}`)
+    api<SparkSummary[]>(scope === 'mine' ? '/sparks/mine' : `/sparks?${q}`)
       .then((r) => {
         if (cancelled) return;
         setSparks(r);
@@ -79,7 +84,7 @@ export function useBrowseState(): BrowseState {
     return () => {
       cancelled = true;
     };
-  }, [center, category]);
+  }, [center, scope, scope === 'mine' ? '' : category]);
 
   const pickArea = useCallback((name: string) => {
     const n = NEIGHBOURHOODS.find((x) => x.name === name);
@@ -90,14 +95,16 @@ export function useBrowseState(): BrowseState {
 
   const visibleSparks = useMemo(() => {
     const term = query.trim().toLowerCase();
-    if (!term) return sparks;
-    return sparks.filter((s) =>
+    // Nearby filters by category on the server; My Sparks is a small list, so filter here.
+    const byCategory = scope === 'mine' && category ? sparks.filter((s) => s.category === category) : sparks;
+    if (!term) return byCategory;
+    return byCategory.filter((s) =>
       [s.title, s.areaLabel, categoryMeta(s.category).label].some((f) => f.toLowerCase().includes(term)),
     );
-  }, [sparks, query]);
+  }, [sparks, query, scope, category]);
 
   return {
     center, areaName, pickArea, userLocation, locationDenied, outsideBengaluru,
-    category, setCategory, query, setQuery, sparks, visibleSparks, loading, error,
+    scope, setScope, category, setCategory, query, setQuery, sparks, visibleSparks, loading, error,
   };
 }
