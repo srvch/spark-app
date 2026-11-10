@@ -1,4 +1,4 @@
-import { Icon } from '../../design';
+import { Button, Icon } from '../../design';
 import { useBreakpoint } from '../../lib/media';
 import { useCountUp } from '../../lib/useCountUp';
 import { useBrowse } from '../shell/ShellContext';
@@ -8,7 +8,7 @@ import './sparks.css';
 
 export function BrowsePanel() {
   const bp = useBreakpoint();
-  const { visibleSparks, loading, scope, place } = useBrowse();
+  const { visibleSparks, loading, scope, place, locationDenied, centreOnMe } = useBrowse();
   const count = visibleSparks.length;
   const shown = useCountUp(count);
 
@@ -18,6 +18,14 @@ export function BrowsePanel() {
         <h1 className="sp-sr-only">Sparks near you</h1>
         <ScopeToggle />
         <p className="sp-browse__count">{loading && count === 0 ? 'Finding Sparks…' : `${shown} Spark${shown === 1 ? '' : 's'}${scope === 'mine' ? '' : ' near you'}`}</p>
+        {locationDenied && (
+          <div className="sp-locnote">
+            <p className="sp-note">Location is off.</p>
+            <Button variant="secondary" size="sm" onClick={centreOnMe}>
+              Use my location
+            </Button>
+          </div>
+        )}
         <SparkList />
       </div>
     );

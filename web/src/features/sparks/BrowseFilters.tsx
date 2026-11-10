@@ -1,4 +1,4 @@
-import { useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 import { Icon, PillSelect, Segmented } from '../../design';
 import type { Place } from '../../format';
 import { CATEGORY_META, CATEGORY_ORDER } from '../../lib/categories';
@@ -22,11 +22,24 @@ export function ScopeToggle() {
   );
 }
 
-export function BrowseFilters({ floating = false }: { floating?: boolean }) {
+export function BrowseFilters({ floating = false, onBottomChange }: { floating?: boolean; onBottomChange?: (bottom: number) => void }) {
   const b = useBrowse();
   const places = usePlaceSearch();
   const [open, setOpen] = useState(false);
   const term = b.query.trim();
+  const root = useRef<HTMLDivElement>(null);
+
+  // The floating controls cover the top of the map: report where they end so the map can centre below them.
+  useEffect(() => {
+    const el = root.current;
+    if (!floating || !el || !onBottomChange) return;
+    const report = () => onBottomChange(Math.round(el.getBoundingClientRect().bottom));
+    report();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [floating, onBottomChange]);
 
   function close() {
     setOpen(false);
@@ -49,7 +62,7 @@ export function BrowseFilters({ floating = false }: { floating?: boolean }) {
   }
 
   return (
-    <div className={`sp-filters${floating ? ' sp-filters--floating' : ''}`}>
+    <div ref={root} className={`sp-filters${floating ? ' sp-filters--floating' : ''}`}>
       {!floating && <ScopeToggle />}
       <div className="sp-places" onBlur={onBlur} onKeyDown={onKeyDown}>
         <div className="sp-search">
@@ -105,7 +118,7 @@ export function BrowseFilters({ floating = false }: { floating?: boolean }) {
           <PillSelect label="Distance" value={b.radiusKm} options={RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }))} onChange={b.setRadiusKm} />
         )}
       </div>
-      {b.locationDenied && (
+      {b.locationDenied && !floating && (
         <p className="sp-note">Location is off. Search for a place above to explore Sparks there.</p>
       )}
     </div>

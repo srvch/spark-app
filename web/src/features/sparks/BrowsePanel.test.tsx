@@ -145,3 +145,26 @@ describe('BrowsePanel (phone)', () => {
     expect(screen.getByText('1 Spark near you')).toBeInTheDocument();
   });
 });
+
+describe('BrowsePanel location note on phones', () => {
+  beforeEach(() => act(() => setViewport({ width: 390 })));
+
+  it('puts the "Location is off" note in the sheet with a button that uses my location', async () => {
+    const centreOnMe = vi.fn();
+    render(panel(state({ locationDenied: true, centreOnMe })));
+    expect(screen.getByText(/Location is off/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(centreOnMe).toHaveBeenCalled();
+  });
+
+  it('says nothing about location when it is on', () => {
+    render(panel(state({ locationDenied: false })));
+    expect(screen.queryByText(/Location is off/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the floating controls over the map to just search and the two pickers', () => {
+    render(panel(state({ locationDenied: true })));
+    // the floating filters are rendered by AppShell on phones; the panel itself must not duplicate the note there
+    expect(screen.getAllByText(/Location is off/)).toHaveLength(1);
+  });
+});

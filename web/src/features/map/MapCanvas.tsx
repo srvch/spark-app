@@ -4,6 +4,7 @@ import { AttributionControl, Circle, MapContainer, Marker, TileLayer, useMap, us
 import { Icon } from '../../design';
 import type { SparkSummary } from '../../format';
 import { useColorScheme, usePrefersReducedMotion } from '../../lib/media';
+import { fitPadding, NO_INSETS, usableInsets, visibleShift, type Insets } from '../../lib/mapInsets';
 import { clusterPoints } from './cluster';
 import { radiusBounds } from './radius';
 import { resolveTiles } from './mapStyle';
@@ -22,30 +23,42 @@ export interface MapCanvasProps {
   hoveredId?: string | null;
   /** Search radius in metres; draws the area and fits the map to it. Omit on My Sparks. */
   radiusM?: number;
+  /** Parts of the map covered by other UI; the map centres on what is left. */
+  insets?: Insets;
   center: LatLng;
   userLocation: LatLng | null;
   /** Called when the user asks to open a Spark from the map (preview card → View details). */
   onSelect: (id: string) => void;
+  /** Called by the locate button when the user's location is not known yet (should ask for it). */
+  onLocate?: () => void;
 }
 
 const CLUSTER_RADIUS_PX = 38;
 
-function MapController({ center, selected, radiusM }: { center: LatLng; selected?: SparkSummary; radiusM?: number }) {
+function MapController({ center, selected, radiusM, insets }: { center: LatLng; selected?: SparkSummary; radiusM?: number; insets: Insets }) {
   const map = useMap();
   const reduce = usePrefersReducedMotion();
+  const usable = usableInsets(insets, map.getSize());
+
+  /** The map centre that makes `target` appear in the middle of the uncovered part of the map. */
+  const centreFor = (target: LatLng, zoom: number) => {
+    const { dx, dy } = visibleShift(usable);
+    return map.unproject(map.project([target.lat, target.lng], zoom).subtract([dx, dy]), zoom);
+  };
 
   useEffect(() => {
     if (!selected) return;
     const zoom = Math.max(map.getZoom(), 14);
-    if (reduce) map.setView([selected.lat, selected.lng], zoom, { animate: false });
-    else map.flyTo([selected.lat, selected.lng], zoom, { duration: 0.6 });
+    const c = centreFor(selected, zoom);
+    if (reduce) map.setView(c, zoom, { animate: false });
+    else map.flyTo(c, zoom, { duration: 0.6 });
   }, [selected?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (selected) return;
-    if (radiusM) map.fitBounds(radiusBounds(center, radiusM), { padding: [24, 24], animate: !reduce });
-    else map.setView([center.lat, center.lng], map.getZoom(), { animate: !reduce });
-  }, [center.lat, center.lng, radiusM]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (radiusM) map.fitBounds(radiusBounds(center, radiusM), { ...fitPadding(usable), animate: !reduce });
+    else map.setView(centreFor(center, map.getZoom()), map.getZoom(), { animate: !reduce });
+  }, [center.lat, center.lng, radiusM, usable.top, usable.right, usable.bottom, usable.left]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return null;
 }
@@ -98,7 +111,7 @@ function Pins({ sparks, selectedId, hoveredId, onPick }: { sparks: SparkSummary[
   );
 }
 
-function MapControls({ userLocation }: { userLocation: LatLng | null }) {
+function MapControls({ userLocation, onLocate }: { userLocation: LatLng | null; onLocate?: () => void }) {
   const map = useMap();
   const ref = useRef<HTMLDivElement>(null);
   // Keep drags and double-clicks on the buttons from reaching the map. Not `click`: React listens for it at the root,
@@ -119,16 +132,18 @@ function MapControls({ userLocation }: { userLocation: LatLng | null }) {
       <button type="button" aria-label="Zoom out" onClick={() => map.zoomOut()}>
         <Icon name="minus" size={18} />
       </button>
-      {userLocation && (
-        <button type="button" aria-label="Centre on my location" onClick={() => map.flyTo([userLocation.lat, userLocation.lng], Math.max(map.getZoom(), 15))}>
-          <Icon name="locate" size={18} />
-        </button>
-      )}
+      <button
+        type="button"
+        aria-label="Centre on my location"
+        onClick={() => (userLocation ? map.flyTo([userLocation.lat, userLocation.lng], Math.max(map.getZoom(), 15)) : onLocate?.())}
+      >
+        <Icon name="locate" size={18} />
+      </button>
     </div>
   );
 }
 
-export function MapCanvas({ sparks, selectedId = null, hoveredId = null, radiusM, center, userLocation, onSelect }: MapCanvasProps) {
+export function MapCanvas({ sparks, selectedId = null, hoveredId = null, radiusM, insets = NO_INSETS, center, userLocation, onSelect, onLocate }: MapCanvasProps) {
   const scheme = useColorScheme();
   const tiles = useMemo(() => resolveTiles(scheme), [scheme]);
   const selected = sparks.find((s) => s.id === selectedId);
@@ -140,12 +155,12 @@ export function MapCanvas({ sparks, selectedId = null, hoveredId = null, radiusM
       <MapContainer center={[center.lat, center.lng]} zoom={13} zoomControl={false} attributionControl={false} className="sp-map__leaflet">
         {tiles && <TileLayer key={scheme} url={tiles.url} attribution={tiles.attribution} />}
         <AttributionControl position="bottomleft" prefix={false} />
-        <MapController center={center} selected={selected} radiusM={radiusM} />
+        <MapController center={center} selected={selected} radiusM={radiusM} insets={insets} />
         {userLocation && <Marker position={[userLocation.lat, userLocation.lng]} icon={userIcon} interactive={false} />}
         <Pins sparks={sparks} selectedId={selectedId} hoveredId={hoveredId} onPick={setPreviewId} />
         {radiusM && <Circle center={[center.lat, center.lng]} radius={radiusM} interactive={false} pathOptions={{ className: 'sp-radius-area', weight: 1.5, dashArray: '6 6' }} />}
         {selected && <Circle center={[selected.lat, selected.lng]} radius={500} pathOptions={{ className: 'sp-radius', weight: 1.5 }} />}
-        <MapControls userLocation={userLocation} />
+        <MapControls userLocation={userLocation} onLocate={onLocate} />
       </MapContainer>
       {preview && selectedId !== preview.id && (
         <PinPreview

@@ -7,10 +7,14 @@ const mapApi = vi.hoisted(() => ({
   flyTo: vi.fn(),
   setView: vi.fn(),
   getZoom: () => 13,
+  getSize: () => ({ x: 1200, y: 900 }),
   zoomIn: vi.fn(),
   zoomOut: vi.fn(),
   fitBounds: vi.fn(),
   // 1 degree = 10 000 px, so test Sparks 0.01° apart are 100 px apart (never clustered) and 0.0001° apart always are.
+  // Plain-array stand-ins for Leaflet's Point maths, enough for shifting the centre by a pixel offset.
+  project: ([lat, lng]: [number, number]) => ({ x: lng * 10_000, y: lat * 10_000, subtract([dx, dy]: [number, number]) { return { x: this.x - dx, y: this.y - dy }; } }),
+  unproject: (p: { x: number; y: number }) => [p.y / 10_000, p.x / 10_000],
   latLngToContainerPoint: ([lat, lng]: [number, number]) => ({ x: lng * 10_000, y: lat * 10_000 }),
 }));
 
@@ -65,16 +69,30 @@ describe('MapCanvas', () => {
     expect(mapApi.fitBounds).toHaveBeenCalled();
   });
 
-  it('has zoom controls, and a locate button only when the location is known', async () => {
-    const { rerender } = render(<MapCanvas sparks={[]} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={() => {}} />);
+  it('has zoom controls, and a locate button that flies to me when known or asks for my location when not', async () => {
+    const onLocate = vi.fn();
+    const { rerender } = render(<MapCanvas sparks={[]} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={() => {}} onLocate={onLocate} />);
     await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
     await userEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
     expect(mapApi.zoomIn).toHaveBeenCalled();
     expect(mapApi.zoomOut).toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Centre on my location' })).not.toBeInTheDocument();
-    rerender(<MapCanvas sparks={[]} center={{ lat: 12.97, lng: 77.59 }} userLocation={{ lat: 12.9, lng: 77.6 }} onSelect={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Centre on my location' }));
+    expect(onLocate).toHaveBeenCalledTimes(1);
+    expect(mapApi.flyTo).not.toHaveBeenCalled();
+    rerender(<MapCanvas sparks={[]} center={{ lat: 12.97, lng: 77.59 }} userLocation={{ lat: 12.9, lng: 77.6 }} onSelect={() => {}} onLocate={onLocate} />);
     await userEvent.click(screen.getByRole('button', { name: 'Centre on my location' }));
     expect(mapApi.flyTo).toHaveBeenCalled();
+    expect(onLocate).toHaveBeenCalledTimes(1);
+  });
+
+  it('fits the search area into the part of the map that is not covered, using the insets', () => {
+    mapApi.fitBounds.mockClear();
+    render(
+      <MapCanvas sparks={[]} radiusM={3000} insets={{ top: 200, right: 0, bottom: 300, left: 0 }} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={() => {}} />,
+    );
+    const [, options] = mapApi.fitBounds.mock.calls[0];
+    expect(options.paddingTopLeft).toEqual([24, 224]);
+    expect(options.paddingBottomRight).toEqual([24, 324]);
   });
 
   it('draws the 500 m approximate-area circle only for the selected Spark', () => {

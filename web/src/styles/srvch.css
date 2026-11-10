@@ -388,7 +388,7 @@ button.sp-chip:hover { border-color: var(--primary); color: var(--primary); back
   padding-bottom: calc(96px + var(--sheet-hidden, 0px) + env(safe-area-inset-bottom));
 }
 /* Map buttons: park them under the theme button instead of mid-screen, where the list sheet hid zoom-out. */
-.sp-shell[data-bp='phone'] .sp-mapctl { top: 192px; bottom: auto; transform: none; right: 12px; }
+.sp-shell[data-bp='phone'] .sp-mapctl { top: 128px; bottom: auto; transform: none; right: 12px; }
 .sp-filters--floating .sp-note { padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 
 
