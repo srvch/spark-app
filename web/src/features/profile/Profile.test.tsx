@@ -125,4 +125,30 @@ describe('Profile', () => {
     await waitFor(() => expect(auth.logout).toHaveBeenCalled());
     expect(await screen.findByText('login page')).toBeInTheDocument();
   });
+
+  describe('as a guest', () => {
+    beforeEach(() => {
+      auth.user = { userId: 'g1', phone: null, displayName: 'Guest 4821', isAdmin: false, isGuest: true };
+    });
+
+    it('says so instead of showing a phone number, and explains what a guest account is', async () => {
+      page();
+      expect(screen.getByText('Guest 4821')).toBeInTheDocument();
+      expect(screen.getByText('Guest account')).toBeInTheDocument();
+      expect(screen.getByText(/can't get back into this account/i)).toBeInTheDocument();
+    });
+
+    it('offers to sign in with a number, which leaves the guest session', async () => {
+      page();
+      await userEvent.click(screen.getByRole('button', { name: 'Sign in with your number' }));
+      await waitFor(() => expect(auth.logout).toHaveBeenCalled());
+      expect(await screen.findByText('login page')).toBeInTheDocument();
+    });
+
+    it('can still edit the guest name', async () => {
+      page();
+      await userEvent.click(screen.getByRole('button', { name: 'Edit name' }));
+      expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveValue('Guest 4821');
+    });
+  });
 });

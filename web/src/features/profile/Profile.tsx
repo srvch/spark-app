@@ -110,7 +110,7 @@ export function Profile() {
         ) : (
           <div className="sp-profile__who">
             <strong className="sp-profile__name">{name || 'Add your name'}</strong>
-            <span className="sp-profile__phone">{maskPhone(user.phone)}</span>
+            <span className="sp-profile__phone">{user.phone ? maskPhone(user.phone) : 'Guest account'}</span>
             <Button variant="secondary" size="sm" onClick={startEdit} aria-label="Edit name">
               Edit name
             </Button>
@@ -165,8 +165,17 @@ export function Profile() {
         )}
       </nav>
 
+      {user.isGuest && (
+        <div className="sp-profile__guest">
+          <p className="sp-muted">
+            You're using Spark as a guest. If you sign out you can't get back into this account, so your hosted Sparks and joins stay behind. Sign in with your number to
+            keep them on any device.
+          </p>
+          <Button onClick={() => void signOut()}>Sign in with your number</Button>
+        </div>
+      )}
       <Button variant="danger" onClick={() => void signOut()}>
-        Sign out
+        {user.isGuest ? 'Leave guest session' : 'Sign out'}
       </Button>
     </section>
   );

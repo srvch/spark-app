@@ -22,3 +22,5 @@
 .sp-profile__row span { flex: 1; }
 .sp-profile__row svg:first-child { color: var(--primary); }
 .sp-profile__row svg:last-child { color: var(--muted); transform: rotate(180deg); }
+.sp-profile__guest { display: grid; gap: 12px; padding: 16px; border: 1px dashed color-mix(in srgb, var(--primary) 40%, var(--border)); border-radius: 18px; }
+.sp-profile__guest .sp-muted { font-size: 14px; line-height: 1.55; }

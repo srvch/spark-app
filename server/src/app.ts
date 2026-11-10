@@ -31,6 +31,7 @@ export function errorHandler(err: Error, _req: FastifyRequest, reply: FastifyRep
 
 export interface AppOptions {
   exposeDevOtp?: boolean;
+  allowGuests?: boolean;
 }
 
 export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<FastifyInstance> {
@@ -42,7 +43,7 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
   await app.register(
     async (api) => {
       api.get('/health', async () => ({ ok: true }));
-      registerAuthRoutes(api, deps, { exposeDevOtp: opts.exposeDevOtp });
+      registerAuthRoutes(api, deps, { exposeDevOtp: opts.exposeDevOtp, allowGuests: opts.allowGuests });
       registerNotificationRoutes(api, deps);
       registerSparkRoutes(api, deps);
       registerJoinRoutes(api, deps);

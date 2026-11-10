@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors';
 import { config } from '../../config';
@@ -17,10 +17,24 @@ const patchSchema = z.object({ displayName: z.string().trim().min(1).max(40) });
 
 export interface AuthRouteOptions {
   exposeDevOtp?: boolean;
+  allowGuests?: boolean;
 }
+
+const GUESTS_PER_HOUR_PER_IP = 10;
 
 export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthRouteOptions = {}): void {
   const exposeDevOtp = opts.exposeDevOtp ?? (config.isDevLike && config.smsDriver === 'console');
+  const allowGuests = opts.allowGuests ?? config.allowGuests;
+
+  const startSession = (reply: FastifyReply, userId: string) =>
+    reply.setCookie(SESSION_COOKIE, signSession(userId), {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: config.isProd,
+      path: '/',
+      maxAge: 30 * 24 * 3600,
+    });
+
   app.post('/auth/otp/request', async (req) => {
     const { phone } = requestSchema.parse(req.body);
     await requestOtp(deps, phone, req.ip);
@@ -51,13 +65,24 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       userId = created.rows[0].id;
     }
 
-    reply.setCookie(SESSION_COOKIE, signSession(userId), {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: config.isProd,
-      path: '/',
-      maxAge: 30 * 24 * 3600,
-    });
+    startSession(reply, userId);
+    return { userId };
+  });
+
+  app.post('/auth/guest', async (req, reply) => {
+    if (!allowGuests) throw new AppError(404, 'not_found', 'Guest mode is not available');
+    const key = `guest:rl:ip:${req.ip}`;
+    const res = await deps.redis.multi().incr(key).expire(key, 3600, 'NX').exec();
+    if (Number(res?.[0]?.[1] ?? 0) > GUESTS_PER_HOUR_PER_IP) {
+      throw new AppError(429, 'rate_limited', 'Too many guest sessions from this network. Try again later.');
+    }
+    const name = `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
+    const created = await deps.db.query(
+      'INSERT INTO users (phone, display_name, is_guest) VALUES (NULL, $1, true) RETURNING id',
+      [name],
+    );
+    const userId = created.rows[0].id as string;
+    startSession(reply, userId);
     return { userId };
   });
 
@@ -67,13 +92,14 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.get('/me', { preHandler: requireAuth }, async (req) => {
-    const { rows } = await deps.db.query('SELECT id, phone, display_name FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest FROM users WHERE id = $1', [req.userId]);
     if (!rows[0]) throw new AppError(401, 'unauthenticated', 'Sign in required');
     return {
       userId: rows[0].id,
       phone: rows[0].phone,
       displayName: rows[0].display_name,
-      isAdmin: config.adminPhones.includes(rows[0].phone),
+      isGuest: rows[0].is_guest,
+      isAdmin: rows[0].phone !== null && config.adminPhones.includes(rows[0].phone),
     };
   });
 

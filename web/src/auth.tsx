@@ -5,9 +5,11 @@ import { api, ApiError } from './api';
 
 export interface User {
   userId: string;
-  phone: string;
+  /** null for guests */
+  phone: string | null;
   displayName: string | null;
   isAdmin: boolean;
+  isGuest: boolean;
 }
 
 interface AuthState {

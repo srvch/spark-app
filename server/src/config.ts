@@ -48,6 +48,8 @@ export const config = {
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   isDevLike,
   isProd: !isDevLike,
+  // Guest sessions need no phone number. On by default only for local work; production must opt in (ALLOW_GUESTS=true).
+  allowGuests: process.env.ALLOW_GUESTS ? process.env.ALLOW_GUESTS === 'true' : isDevLike,
   adminPhones: (process.env.ADMIN_PHONES ?? '')
     .split(',')
     .map((s) => s.trim())

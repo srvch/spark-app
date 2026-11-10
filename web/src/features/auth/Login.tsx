@@ -69,6 +69,21 @@ export function Login() {
     }
   }
 
+  async function continueAsGuest() {
+    setError('');
+    setBusy(true);
+    try {
+      await api('/auth/guest', { method: 'POST', body: {} });
+      const me = await refresh();
+      if (me) navigate(returnTo, { replace: true });
+      else setError('Your guest session could not start. Check that cookies are enabled and try again.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not start a guest session');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function changeNumber() {
     setStep('phone');
     setCode('');
@@ -129,6 +144,16 @@ export function Login() {
               Change number
             </Button>
           </form>
+        )}
+
+        {step === 'phone' && (
+          <div className="sp-signin__guest">
+            <span className="sp-signin__or">or</span>
+            <Button variant="secondary" size="lg" onClick={() => void continueAsGuest()} disabled={busy}>
+              Continue as guest
+            </Button>
+            <p className="sp-muted">Browse, host and join without a number. Guest accounts can't be recovered on another device.</p>
+          </div>
         )}
 
         {error && (

@@ -156,4 +156,31 @@ describe('Login', () => {
     resolve(new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } }));
     await screen.findByLabelText(/6-digit code/i);
   });
+
+  describe('guest mode', () => {
+    it('continues as a guest: starts a guest session, refreshes the user and goes home', async () => {
+      refresh.mockClear();
+      const fetchFn = mockFetch([{ status: 200, body: { userId: 'g1' } }]);
+      render(
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/" element={<p>home page</p>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Continue as guest' }));
+      expect(await screen.findByText('home page')).toBeInTheDocument();
+      expect(String(fetchFn.mock.calls[0][0])).toContain('/api/auth/guest');
+      expect(fetchFn.mock.calls[0][1].method).toBe('POST');
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it('shows why a guest session could not start', async () => {
+      mockFetch([{ status: 429, body: { code: 'rate_limited', message: 'Too many guest sessions from this network. Try again later.' } }]);
+      render(<MemoryRouter><Login /></MemoryRouter>);
+      await userEvent.click(screen.getByRole('button', { name: 'Continue as guest' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Too many guest sessions');
+    });
+  });
 });
