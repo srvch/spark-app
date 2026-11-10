@@ -32,6 +32,13 @@ export const NEIGHBOURHOODS = [
   { name: 'MG Road / Cubbon Park', lat: 12.9716, lng: 77.5946 },
 ];
 
+export const BENGALURU_BOUNDS = { minLat: 12.7, maxLat: 13.25, minLng: 77.35, maxLng: 77.85 };
+
+export function isInBengaluru(lat: number, lng: number): boolean {
+  const b = BENGALURU_BOUNDS;
+  return lat >= b.minLat && lat <= b.maxLat && lng >= b.minLng && lng <= b.maxLng;
+}
+
 export function formatDistance(m: number): string {
   return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
 }

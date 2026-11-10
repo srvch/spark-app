@@ -1,4 +1,4 @@
-import { formatDistance, formatStart, NEIGHBOURHOODS } from './format';
+import { BENGALURU_BOUNDS, formatDistance, formatStart, isInBengaluru, NEIGHBOURHOODS } from './format';
 
 describe('formatDistance', () => {
   it('uses metres under 1 km and one-decimal km above', () => {
@@ -25,5 +25,25 @@ describe('NEIGHBOURHOODS', () => {
       expect(n.lng).toBeGreaterThanOrEqual(77.35);
       expect(n.lng).toBeLessThanOrEqual(77.85);
     }
+  });
+});
+
+describe('isInBengaluru', () => {
+  const { minLat, maxLat, minLng, maxLng } = BENGALURU_BOUNDS;
+  it('accepts MG Road and rejects Delhi', () => {
+    expect(isInBengaluru(12.9716, 77.5946)).toBe(true);
+    expect(isInBengaluru(28.6, 77.2)).toBe(false);
+  });
+  it('is inclusive on every edge', () => {
+    expect(isInBengaluru(minLat, 77.6)).toBe(true);
+    expect(isInBengaluru(maxLat, 77.6)).toBe(true);
+    expect(isInBengaluru(13, minLng)).toBe(true);
+    expect(isInBengaluru(13, maxLng)).toBe(true);
+  });
+  it('rejects points just outside each edge', () => {
+    expect(isInBengaluru(minLat - 0.001, 77.6)).toBe(false);
+    expect(isInBengaluru(maxLat + 0.001, 77.6)).toBe(false);
+    expect(isInBengaluru(13, minLng - 0.001)).toBe(false);
+    expect(isInBengaluru(13, maxLng + 0.001)).toBe(false);
   });
 });
