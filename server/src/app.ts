@@ -6,6 +6,7 @@ import { AppError } from './errors';
 import { registerAuthRoutes } from './modules/auth/routes';
 import { registerNotificationRoutes } from './modules/notifications/routes';
 import { registerSparkRoutes } from './modules/sparks/routes';
+import { registerJoinRoutes } from './modules/joins/routes';
 import type { Deps } from './deps';
 
 export function errorHandler(err: Error, _req: FastifyRequest, reply: FastifyReply) {
@@ -38,6 +39,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       registerAuthRoutes(api, deps);
       registerNotificationRoutes(api, deps);
       registerSparkRoutes(api, deps);
+      registerJoinRoutes(api, deps);
     },
     { prefix: '/api' },
   );

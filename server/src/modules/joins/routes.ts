@@ -1,0 +1,31 @@
+import type { FastifyInstance } from 'fastify';
+import { requireAuth } from '../../lib/auth';
+import type { Deps } from '../../deps';
+import { decideRequest, joinSpark, leaveSpark, removeMember } from './service';
+
+type P = { id: string; userId?: string };
+
+export function registerJoinRoutes(app: FastifyInstance, deps: Deps): void {
+  app.post('/sparks/:id/join', { preHandler: requireAuth }, async (req) =>
+    joinSpark(deps, req.userId, (req.params as P).id),
+  );
+  app.post('/sparks/:id/leave', { preHandler: requireAuth }, async (req) => {
+    await leaveSpark(deps, req.userId, (req.params as P).id);
+    return { ok: true };
+  });
+  app.post('/sparks/:id/requests/:userId/accept', { preHandler: requireAuth }, async (req) => {
+    const p = req.params as Required<P>;
+    await decideRequest(deps, req.userId, p.id, p.userId, true);
+    return { ok: true };
+  });
+  app.post('/sparks/:id/requests/:userId/decline', { preHandler: requireAuth }, async (req) => {
+    const p = req.params as Required<P>;
+    await decideRequest(deps, req.userId, p.id, p.userId, false);
+    return { ok: true };
+  });
+  app.delete('/sparks/:id/members/:userId', { preHandler: requireAuth }, async (req) => {
+    const p = req.params as Required<P>;
+    await removeMember(deps, req.userId, p.id, p.userId);
+    return { ok: true };
+  });
+}
