@@ -38,7 +38,7 @@ export function Sheet({ snap, onSnapChange, label, header, children }: SheetProp
       className="sp-sheet"
       data-snap={snap}
       aria-label={label}
-      style={{ y, height: heights.full }}
+      style={{ y, height: heights.full, ['--sheet-hidden' as string]: `${offsetFor(snap)}px` }}
       drag="y"
       dragControls={controls}
       dragListener={false}

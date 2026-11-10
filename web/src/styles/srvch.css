@@ -375,3 +375,21 @@ button.sp-chip:hover { border-color: var(--primary); color: var(--primary); back
   * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--primary) 50%, transparent) transparent; }
 }
 .sp-modal__scroll { scrollbar-gutter: stable; }
+
+/* ================= Phone usability ================= */
+@media (max-width: 719px) {
+  /* iOS Safari zooms the page when focusing an input whose text is under 16px. */
+  input, select, textarea { font-size: 16px; }
+}
+/* The list scrolls at half height too. The sheet is a full-height panel slid down by `--sheet-hidden` px, so pad
+   the bottom by that amount: scrolling then ends with the last row above the tab bar instead of off-screen. */
+.sp-sheet[data-snap='half'] .sp-sheet__body,
+.sp-sheet[data-snap='full'] .sp-sheet__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: calc(96px + var(--sheet-hidden, 0px) + env(safe-area-inset-bottom));
+}
+/* Map buttons: park them under the theme button instead of mid-screen, where the list sheet hid zoom-out. */
+.sp-shell[data-bp='phone'] .sp-mapctl { top: 192px; bottom: auto; transform: none; right: 12px; }
+.sp-shell[data-bp='phone'] .sp-theme--float { top: 140px; }
+.sp-filters--floating .sp-note { padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
