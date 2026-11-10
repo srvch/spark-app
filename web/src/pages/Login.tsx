@@ -40,8 +40,9 @@ export function Login() {
     setBusy(true);
     try {
       await api('/auth/otp/verify', { body: { phone, code, ...(name ? { displayName: name } : {}) } });
-      await refresh();
-      navigate('/', { replace: true });
+      const me = await refresh();
+      if (me) navigate('/', { replace: true });
+      else setError('You are signed in, but your session could not start. Check that cookies are enabled and try again.');
     } catch (err) {
       if (err instanceof ApiError && err.code === 'name_required') setNeedsName(true);
       else setError(err instanceof ApiError ? err.message : 'Could not verify the code');

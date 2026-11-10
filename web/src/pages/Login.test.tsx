@@ -1,12 +1,13 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi } from 'vitest';
 import { Login } from './Login';
 import * as authModule from '../auth';
 
-const refresh = vi.fn().mockResolvedValue(undefined);
-vi.spyOn(authModule, 'useAuth').mockReturnValue({ user: null, loading: false, refresh, logout: vi.fn() });
+const SIGNED_IN = { userId: 'u1', phone: '+919876543210', displayName: 'Asha', isAdmin: false };
+const refresh = vi.fn().mockResolvedValue(SIGNED_IN);
+vi.spyOn(authModule, 'useAuth').mockReturnValue({ user: null, loading: false, error: null, refresh, logout: vi.fn() });
 
 function mockFetch(responses: Array<{ status: number; body: unknown }>) {
   const fn = vi.fn();
@@ -61,5 +62,28 @@ describe('Login', () => {
     await userEvent.click(screen.getByRole('button', { name: /send code/i }));
     expect(await screen.findByText(/valid 10-digit/i)).toBeInTheDocument();
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('shows a session error and does not navigate when refresh returns null after verify', async () => {
+    mockFetch([
+      { status: 200, body: { ok: true } },
+      { status: 200, body: { userId: 'u1' } },
+    ]);
+    refresh.mockResolvedValueOnce(null);
+    render(
+      <MemoryRouter initialEntries={['/login']}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/" element={<p>Home page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.type(screen.getByLabelText(/mobile number/i), '9876543210');
+    await userEvent.click(screen.getByRole('button', { name: /send code/i }));
+    await userEvent.type(await screen.findByLabelText(/6-digit code/i), '123456');
+    await userEvent.click(screen.getByRole('button', { name: /verify/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/signed in, but your session could not start/i);
+    expect(screen.queryByText('Home page')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /sign in/i })).toBeInTheDocument();
   });
 });
