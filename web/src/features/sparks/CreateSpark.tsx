@@ -2,8 +2,10 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { Button, Chip, Field, Segmented } from '../../design';
-import { NEIGHBOURHOODS } from '../../format';
+import { FALLBACK_PLACE, type Place } from '../../format';
 import { CATEGORY_META, CATEGORY_ORDER, type Category } from '../../lib/categories';
+import { useBrowseOptional } from '../shell/ShellContext';
+import { PlacePicker } from './PlacePicker';
 import './create.css';
 
 function defaultStart(): string {
@@ -30,7 +32,8 @@ export function CreateSpark() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<Category>('study');
-  const [area, setArea] = useState(NEIGHBOURHOODS[0].name);
+  const browse = useBrowseOptional();
+  const [place, setPlace] = useState<Place>(browse?.place ?? FALLBACK_PLACE);
   const [venue, setVenue] = useState('');
   const [startsAt, setStartsAt] = useState(defaultStart());
   const [durationMin, setDurationMin] = useState(60);
@@ -44,11 +47,10 @@ export function CreateSpark() {
     setError('');
     setBusy(true);
     try {
-      const n = NEIGHBOURHOODS.find((x) => x.name === area)!;
       const { id } = await api<{ id: string }>('/sparks', {
         body: {
-          title, description, category, areaLabel: n.name, venueText: venue,
-          lat: n.lat, lng: n.lng, startsAt: new Date(startsAt).toISOString(),
+          title, description, category, areaLabel: place.name, venueText: venue,
+          lat: place.lat, lng: place.lng, startsAt: new Date(startsAt).toISOString(),
           durationMin, capacity, joinMode,
         },
       });
@@ -84,13 +86,7 @@ export function CreateSpark() {
       </div>
 
       <div className="sp-form__section">
-      <Field label="Area" hint="Shown on the map as an approximate area">
-        <select className="sp-input" value={area} onChange={(e) => setArea(e.target.value)}>
-          {NEIGHBOURHOODS.map((n) => (
-            <option key={n.name}>{n.name}</option>
-          ))}
-        </select>
-      </Field>
+      <PlacePicker value={place} onChange={setPlace} />
 
       <Field label="Exact venue" hint="Shown only to people who join">
         <input className="sp-input" value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={200} required placeholder="Table by the window, Blue Tokai" />

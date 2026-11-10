@@ -7,6 +7,7 @@ import { registerAuthRoutes } from './modules/auth/routes';
 import { registerNotificationRoutes } from './modules/notifications/routes';
 import { registerSparkRoutes } from './modules/sparks/routes';
 import { registerJoinRoutes } from './modules/joins/routes';
+import { registerGeoRoutes } from './modules/geo/routes';
 import { registerSafetyRoutes } from './modules/safety/routes';
 import type { Deps } from './deps';
 
@@ -46,6 +47,7 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
       registerSparkRoutes(api, deps);
       registerJoinRoutes(api, deps);
       registerSafetyRoutes(api, deps);
+      registerGeoRoutes(api, deps);
     },
     { prefix: '/api' },
   );

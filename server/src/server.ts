@@ -4,6 +4,7 @@ import { createPool } from './db';
 import { createRedis } from './redis';
 import { ConsoleSms, Msg91Sms } from './lib/sms';
 import { WebPushSender } from './lib/push';
+import { NominatimGeocoder } from './lib/geocoder';
 import { startRetentionJob } from './jobs/retention';
 
 assertProductionConfig(config);
@@ -13,6 +14,7 @@ const deps = {
   redis: createRedis(config.redisUrl),
   sms: config.smsDriver === 'msg91' ? new Msg91Sms() : new ConsoleSms(),
   push: new WebPushSender(),
+  geocoder: new NominatimGeocoder({ baseUrl: config.geocoderUrl, userAgent: config.geocoderUserAgent }),
 };
 
 const app = await buildApp(deps);

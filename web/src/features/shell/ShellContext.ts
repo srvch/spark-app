@@ -8,3 +8,8 @@ export function useBrowse(): BrowseState {
   if (!v) throw new Error('useBrowse must be used inside AppShell');
   return v;
 }
+
+/** For screens that can also render outside the shell (e.g. in tests); null when there is no shell. */
+export function useBrowseOptional(): BrowseState | null {
+  return useContext(ShellContext);
+}

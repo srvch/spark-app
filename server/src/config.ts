@@ -55,6 +55,8 @@ export const config = {
   smsDriver: process.env.SMS_DRIVER ?? 'console',
   msg91AuthKey: process.env.MSG91_AUTH_KEY ?? '',
   msg91TemplateId: process.env.MSG91_TEMPLATE_ID ?? '',
+  geocoderUrl: process.env.GEOCODER_URL ?? 'https://nominatim.openstreetmap.org',
+  geocoderUserAgent: process.env.GEOCODER_USER_AGENT ?? 'Spark/1.0 (set GEOCODER_USER_AGENT with a contact)',
   vapidPublicKey: process.env.VAPID_PUBLIC_KEY ?? '',
   vapidPrivateKey: process.env.VAPID_PRIVATE_KEY ?? '',
   vapidSubject: process.env.VAPID_SUBJECT ?? 'mailto:admin@example.com',

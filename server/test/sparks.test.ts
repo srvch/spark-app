@@ -64,12 +64,25 @@ describe('create Spark', () => {
     ['capacity 1', { capacity: 1 }],
     ['capacity 21', { capacity: 21 }],
     ['bad category', { category: 'karaoke' }],
-    ['outside Bengaluru', { lat: 28.6, lng: 77.2 }],
+    ['latitude off the globe', { lat: 91, lng: 77.2 }],
+    ['longitude off the globe', { lat: 28.6, lng: 181 }],
     ['empty title', { title: '' }],
   ])('rejects invalid input: %s', async (_n, over) => {
     const a = await t.login('+919876543210', 'Asha');
     const res = await create(a.cookie, over);
     expect(res.statusCode).toBe(400);
+  });
+
+  it.each([
+    ['Delhi', 28.6139, 77.209],
+    ['New York', 40.7128, -74.006],
+    ['Sydney', -33.8688, 151.2093],
+  ])('accepts a Spark in %s and finds it nearby there', async (_n, lat, lng) => {
+    const a = await t.login('+919876543210', 'Asha');
+    const res = await create(a.cookie, { lat, lng });
+    expect(res.statusCode).toBe(201);
+    const near = await t.app.inject({ method: 'GET', url: `/api/sparks?lat=${lat}&lng=${lng}&radiusM=2000`, headers: { cookie: a.cookie } });
+    expect(near.json().map((s: { id: string }) => s.id)).toEqual([res.json().id]);
   });
 
   it('defaults capacity to 6', async () => {

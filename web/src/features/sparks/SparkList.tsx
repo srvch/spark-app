@@ -4,7 +4,7 @@ import { useBrowse } from '../shell/ShellContext';
 import { SparkRow } from './SparkRow';
 
 export function SparkList() {
-  const { visibleSparks, sparks, loading, error, scope, setHoveredId } = useBrowse();
+  const { visibleSparks, sparks, loading, error, scope, setHoveredId, query } = useBrowse();
   const selectedId = useMatch('/sparks/:id')?.params.id;
 
   if (error) {
@@ -26,6 +26,15 @@ export function SparkList() {
             </div>
           </div>
         ))}
+      </div>
+    );
+  }
+  if (visibleSparks.length === 0 && query.trim()) {
+    return (
+      <div className="sp-state">
+        <Icon name="search" size={28} />
+        <strong>{`No Sparks match “${query.trim()}”`}</strong>
+        <span>Press Enter to look for a place with that name.</span>
       </div>
     );
   }

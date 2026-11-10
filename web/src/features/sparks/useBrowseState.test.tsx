@@ -27,13 +27,13 @@ function stubGeolocation(impl?: (ok: PositionCallback, err: PositionErrorCallbac
 afterEach(() => vi.unstubAllGlobals());
 
 describe('useBrowseState', () => {
-  it('loads Sparks around the default centre and offers the area picker when location is denied', async () => {
+  it('loads Sparks around the fallback place when location is denied', async () => {
     const fetchFn = vi.fn().mockResolvedValue(json([spark('a')]));
     vi.stubGlobal('fetch', fetchFn);
     stubGeolocation((_ok, err) => err({ code: 1, message: 'denied' } as GeolocationPositionError));
     const { result } = renderHook(() => useBrowseState());
     await waitFor(() => expect(result.current.sparks).toHaveLength(1));
-    expect(result.current.areaName).toBe('MG Road / Cubbon Park');
+    expect(result.current.place.name).toBe('Bengaluru');
     expect(result.current.locationDenied).toBe(true);
     expect(String(fetchFn.mock.calls[0][0])).toContain('/api/sparks?lat=12.9716');
   });
@@ -41,11 +41,11 @@ describe('useBrowseState', () => {
   it('ignores a stale default-centre response that arrives after the geolocation response', async () => {
     const first = deferred();
     const second = deferred();
-    const fetchFn = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const fetchFn = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise).mockResolvedValue(json(null)); // 3rd call: reverse-geocoding the GPS fix
     vi.stubGlobal('fetch', fetchFn);
     stubGeolocation((ok) => ok({ coords: { latitude: 12.9352, longitude: 77.6245 } } as GeolocationPosition));
     const { result } = renderHook(() => useBrowseState());
-    await waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fetchFn.mock.calls.length).toBeGreaterThanOrEqual(2));
     await act(async () => second.resolve(json([spark('near-me')])));
     await waitFor(() => expect(result.current.sparks.map((s) => s.id)).toEqual(['near-me']));
     await act(async () => first.resolve(json([spark('old-centre')])));
@@ -54,15 +54,65 @@ describe('useBrowseState', () => {
     expect(result.current.userLocation).toEqual({ lat: 12.9352, lng: 77.6245 });
   });
 
-  it('keeps the default centre and never requests Sparks for a location outside Bengaluru', async () => {
-    const fetchFn = vi.fn().mockResolvedValue(json([]));
-    vi.stubGlobal('fetch', fetchFn);
-    stubGeolocation((ok) => ok({ coords: { latitude: 28.6, longitude: 77.2 } } as GeolocationPosition));
-    const { result } = renderHook(() => useBrowseState());
-    await waitFor(() => expect(result.current.outsideBengaluru).toBe(true));
-    expect(result.current.userLocation).toBeNull();
-    for (const call of fetchFn.mock.calls) expect(String(call[0])).not.toContain('lat=28.6');
-    expect(fetchFn).toHaveBeenCalledTimes(1);
+  describe('place', () => {
+    beforeEach(() => localStorage.clear());
+    const route = (over: Record<string, unknown> = {}) =>
+      vi.fn().mockImplementation(async (url: string) => {
+        const u = String(url);
+        if (u.includes('/geocode/reverse')) return json(over.reverse ?? { name: 'Westminster', label: 'Westminster, London, UK', lat: 51.5074, lng: -0.1278 });
+        return json([]);
+      });
+
+    it('centres on the user location anywhere in the world, then names it by reverse geocoding', async () => {
+      const fetchFn = route();
+      vi.stubGlobal('fetch', fetchFn);
+      stubGeolocation((ok) => ok({ coords: { latitude: 51.5074, longitude: -0.1278 } } as GeolocationPosition));
+      const { result } = renderHook(() => useBrowseState());
+      await waitFor(() => expect(result.current.place.name).toBe('Westminster'));
+      expect(result.current.center).toEqual({ lat: 51.5074, lng: -0.1278 });
+      expect(result.current.userLocation).toEqual({ lat: 51.5074, lng: -0.1278 });
+      expect(fetchFn.mock.calls.some(([u]) => String(u).includes('/api/sparks?lat=51.5074'))).toBe(true);
+    });
+
+    it('moves to a picked place and remembers it', async () => {
+      const fetchFn = route();
+      vi.stubGlobal('fetch', fetchFn);
+      stubGeolocation();
+      const { result } = renderHook(() => useBrowseState());
+      await waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(1));
+      act(() => result.current.setPlace({ name: 'Paris', lat: 48.8566, lng: 2.3522 }));
+      expect(result.current.place.name).toBe('Paris');
+      await waitFor(() => expect(fetchFn.mock.calls.some(([u]) => String(u).includes('lat=48.8566'))).toBe(true));
+      expect(JSON.parse(localStorage.getItem('spark-place')!)).toMatchObject({ name: 'Paris', lat: 48.8566 });
+    });
+
+    it('prefers a remembered place over the GPS position but still reports the user location', async () => {
+      localStorage.setItem('spark-place', JSON.stringify({ name: 'Paris', lat: 48.8566, lng: 2.3522 }));
+      vi.stubGlobal('fetch', route());
+      stubGeolocation((ok) => ok({ coords: { latitude: 51.5074, longitude: -0.1278 } } as GeolocationPosition));
+      const { result } = renderHook(() => useBrowseState());
+      await waitFor(() => expect(result.current.userLocation).toEqual({ lat: 51.5074, lng: -0.1278 }));
+      expect(result.current.place.name).toBe('Paris');
+    });
+
+    it('centreOnMe forgets the remembered place and returns to the user', async () => {
+      localStorage.setItem('spark-place', JSON.stringify({ name: 'Paris', lat: 48.8566, lng: 2.3522 }));
+      vi.stubGlobal('fetch', route());
+      stubGeolocation((ok) => ok({ coords: { latitude: 51.5074, longitude: -0.1278 } } as GeolocationPosition));
+      const { result } = renderHook(() => useBrowseState());
+      await waitFor(() => expect(result.current.userLocation).not.toBeNull());
+      act(() => result.current.centreOnMe());
+      await waitFor(() => expect(result.current.place.name).toBe('Westminster'));
+      expect(localStorage.getItem('spark-place')).toBeNull();
+    });
+
+    it('ignores a corrupt remembered place', async () => {
+      localStorage.setItem('spark-place', '{"name":5}');
+      vi.stubGlobal('fetch', route());
+      stubGeolocation();
+      const { result } = renderHook(() => useBrowseState());
+      expect(result.current.place.name).toBe('Bengaluru');
+    });
   });
 
   it('uses only the latest category response when categories change quickly', async () => {
@@ -80,17 +130,6 @@ describe('useBrowseState', () => {
     await act(async () => study.resolve(json([spark('s', 'Study jam')])));
     expect(result.current.sparks.map((s) => s.id)).toEqual(['g']);
     expect(String(fetchFn.mock.calls[2][0])).toContain('category=gaming');
-  });
-
-  it('moves the centre when an area is picked', async () => {
-    const fetchFn = vi.fn().mockResolvedValue(json([]));
-    vi.stubGlobal('fetch', fetchFn);
-    stubGeolocation();
-    const { result } = renderHook(() => useBrowseState());
-    await waitFor(() => expect(fetchFn).toHaveBeenCalledTimes(1));
-    act(() => result.current.pickArea('Indiranagar'));
-    expect(result.current.areaName).toBe('Indiranagar');
-    await waitFor(() => expect(String(fetchFn.mock.calls[1][0])).toContain('lat=12.9784'));
   });
 
   it('surfaces load errors and filters visible Sparks by the search query', async () => {

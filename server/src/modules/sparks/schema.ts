@@ -3,8 +3,6 @@ import { z } from 'zod';
 export const CATEGORIES = ['study', 'fitness', 'cowork', 'hobby', 'gaming', 'volunteer'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-export const BENGALURU_BOUNDS = { minLat: 12.7, maxLat: 13.25, minLng: 77.35, maxLng: 77.85 };
-
 export interface SparkInput {
   title: string;
   description: string;
@@ -19,8 +17,9 @@ export interface SparkInput {
   joinMode: 'instant' | 'approval';
 }
 
-const lat = z.number().min(BENGALURU_BOUNDS.minLat).max(BENGALURU_BOUNDS.maxLat);
-const lng = z.number().min(BENGALURU_BOUNDS.minLng).max(BENGALURU_BOUNDS.maxLng);
+// Sparks can be anywhere on Earth; only reject coordinates that are not on it.
+const lat = z.number().min(-90).max(90);
+const lng = z.number().min(-180).max(180);
 
 export const createSparkSchema = z.object({
   title: z.string().trim().min(3).max(80),

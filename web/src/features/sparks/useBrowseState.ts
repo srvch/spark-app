@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api';
-import { isInBengaluru, NEIGHBOURHOODS, type SparkSummary } from '../../format';
+import { FALLBACK_PLACE, type Place, type SparkSummary } from '../../format';
 import { categoryMeta, type Category } from '../../lib/categories';
 
 export interface LatLng {
@@ -24,12 +24,16 @@ function storedRadius(): number {
 export type BrowseScope = 'nearby' | 'mine';
 
 export interface BrowseState {
+  /** The coordinates being browsed (the place's). */
   center: LatLng;
-  areaName: string;
-  pickArea: (name: string) => void;
+  /** The place being browsed: the user's location, a place they searched for, or the fallback. */
+  place: Place;
+  /** Browse somewhere else; remembered across visits. */
+  setPlace: (p: Place) => void;
+  /** Return to the user's own location (asks for it again if needed). */
+  centreOnMe: () => void;
   userLocation: LatLng | null;
   locationDenied: boolean;
-  outsideBengaluru: boolean;
   radiusKm: number;
   setRadiusKm: (km: number) => void;
   hoveredId: string | null;
@@ -46,14 +50,38 @@ export interface BrowseState {
   error: string;
 }
 
-const DEFAULT_AREA = NEIGHBOURHOODS[NEIGHBOURHOODS.length - 1];
+const PLACE_KEY = 'spark-place';
+
+function storedPlace(): Place | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(PLACE_KEY) ?? 'null');
+    if (v && typeof v.name === 'string' && Number.isFinite(v.lat) && Number.isFinite(v.lng) && Math.abs(v.lat) <= 90 && Math.abs(v.lng) <= 180) {
+      return { name: v.name, label: typeof v.label === 'string' ? v.label : undefined, lat: v.lat, lng: v.lng };
+    }
+  } catch {
+    /* corrupt or unavailable storage: fall through */
+  }
+  return null;
+}
+
+function rememberPlace(p: Place | null): void {
+  try {
+    if (p) localStorage.setItem(PLACE_KEY, JSON.stringify(p));
+    else localStorage.removeItem(PLACE_KEY);
+  } catch {
+    /* not persisted */
+  }
+}
 
 export function useBrowseState(): BrowseState {
-  const [center, setCenter] = useState<LatLng>({ lat: DEFAULT_AREA.lat, lng: DEFAULT_AREA.lng });
-  const [areaName, setAreaName] = useState(DEFAULT_AREA.name);
+  const [initialStored] = useState(storedPlace);
+  const [place, setPlaceState] = useState<Place>(initialStored ?? FALLBACK_PLACE);
+  const center = useMemo(() => ({ lat: place.lat, lng: place.lng }), [place.lat, place.lng]);
+  /** GPS coordinates whose name we are still fetching (the place shows "Your location" meanwhile). */
+  const [naming, setNaming] = useState<LatLng | null>(null);
+  const picked = useRef(false);
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const [locationDenied, setLocationDenied] = useState(false);
-  const [outsideBengaluru, setOutsideBengaluru] = useState(false);
   const [radiusKm, setRadiusKmState] = useState(storedRadius);
   const setRadiusKm = useCallback((km: number) => {
     setRadiusKmState(km);
@@ -71,25 +99,38 @@ export function useBrowseState(): BrowseState {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!('geolocation' in navigator) || !navigator.geolocation) {
-      setLocationDenied(true);
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        const { latitude, longitude } = p.coords;
-        if (isInBengaluru(latitude, longitude)) {
-          setUserLocation({ lat: latitude, lng: longitude });
-          setCenter({ lat: latitude, lng: longitude });
-        } else {
-          setOutsideBengaluru(true);
-        }
-      },
-      () => setLocationDenied(true),
-      { timeout: 8000 },
-    );
+  const goToGps = useCallback((loc: LatLng) => {
+    rememberPlace(null);
+    setPlaceState({ name: 'Your location', lat: loc.lat, lng: loc.lng });
+    setNaming(loc);
   }, []);
+
+  /** `recentre`: 'auto' follows the GPS only if the user has not chosen a place; 'force' always does. */
+  const locate = useCallback(
+    (recentre: 'auto' | 'force') => {
+      if (!('geolocation' in navigator) || !navigator.geolocation) {
+        setLocationDenied(true);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (p) => {
+          const loc = { lat: p.coords.latitude, lng: p.coords.longitude };
+          setUserLocation(loc);
+          setLocationDenied(false);
+          if (recentre === 'force' || !picked.current) goToGps(loc);
+        },
+        () => setLocationDenied(true),
+        { timeout: 8000 },
+      );
+    },
+    [goToGps],
+  );
+
+  useEffect(() => {
+    // A remembered place is the user's explicit choice; GPS then only provides the "me" marker.
+    if (initialStored) picked.current = true;
+    locate('auto');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let cancelled = false;
@@ -113,12 +154,36 @@ export function useBrowseState(): BrowseState {
     };
   }, [center, scope, scope === 'mine' ? '' : category, scope === 'mine' ? 0 : radiusKm]);
 
-  const pickArea = useCallback((name: string) => {
-    const n = NEIGHBOURHOODS.find((x) => x.name === name);
-    if (!n) return;
-    setAreaName(n.name);
-    setCenter({ lat: n.lat, lng: n.lng });
+  // Name the GPS position ("Your location" → "Indiranagar"). Declared after the Sparks fetch so it never delays it.
+  useEffect(() => {
+    if (!naming) return;
+    let cancelled = false;
+    api<Place | null>(`/geocode/reverse?lat=${naming.lat}&lng=${naming.lng}`)
+      .then((r) => {
+        if (cancelled || !r) return;
+        setPlaceState((p) => (p.lat === naming.lat && p.lng === naming.lng ? { ...p, name: r.name, label: r.label } : p));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [naming]);
+
+  const setPlace = useCallback((p: Place) => {
+    picked.current = true;
+    setNaming(null);
+    setPlaceState(p);
+    rememberPlace(p);
   }, []);
+
+  const centreOnMe = useCallback(() => {
+    if (userLocation) {
+      picked.current = false;
+      goToGps(userLocation);
+    } else {
+      locate('force');
+    }
+  }, [userLocation, goToGps, locate]);
 
   const visibleSparks = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -131,7 +196,7 @@ export function useBrowseState(): BrowseState {
   }, [sparks, query, scope, category]);
 
   return {
-    center, areaName, pickArea, userLocation, locationDenied, outsideBengaluru,
+    center, place, setPlace, centreOnMe, userLocation, locationDenied,
     radiusKm, setRadiusKm, hoveredId, setHoveredId, scope, setScope, category, setCategory, query, setQuery, sparks, visibleSparks, loading, error,
   };
 }

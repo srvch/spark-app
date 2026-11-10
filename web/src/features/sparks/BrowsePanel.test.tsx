@@ -15,8 +15,8 @@ const spark = (id: string, title: string): SparkSummary => ({
 
 function state(over: Partial<BrowseState> = {}): BrowseState {
   return {
-    center: { lat: 12.97, lng: 77.59 }, areaName: 'MG Road / Cubbon Park', pickArea: vi.fn(), userLocation: null,
-    locationDenied: false, outsideBengaluru: false, category: '', setCategory: vi.fn(), query: '', setQuery: vi.fn(),
+    center: { lat: 12.97, lng: 77.59 }, place: { name: 'Bengaluru', lat: 12.97, lng: 77.59 }, setPlace: vi.fn(), centreOnMe: vi.fn(), userLocation: null,
+    locationDenied: false, category: '', setCategory: vi.fn(), query: '', setQuery: vi.fn(),
     sparks: [], visibleSparks: [], loading: false, error: '', radiusKm: 5, setRadiusKm: vi.fn(), hoveredId: null, setHoveredId: vi.fn(), scope: 'nearby', setScope: vi.fn(), ...over,
   };
 }
@@ -63,14 +63,35 @@ describe('BrowsePanel (desktop)', () => {
     expect(s.setQuery).toHaveBeenCalledWith('y');
   });
 
-  it('has a controlled area picker and an outside-Bengaluru note', async () => {
-    const s = state({ areaName: 'MG Road / Cubbon Park', outsideBengaluru: true });
-    render(panel(s));
-    const select = screen.getByRole('combobox', { name: 'Area' });
-    expect(select).toHaveValue('MG Road / Cubbon Park');
-    await userEvent.selectOptions(select, 'Indiranagar');
-    expect(s.pickArea).toHaveBeenCalledWith('Indiranagar');
-    expect(screen.getByText(/outside Bengaluru/i)).toBeInTheDocument();
+  it('shows the current place in the header', () => {
+    render(panel(state({ place: { name: 'Paris', lat: 48.85, lng: 2.35 } })));
+    expect(screen.getByText(/Live · Paris/)).toBeInTheDocument();
+  });
+
+  it('finds a place from the search bar and moves the map there', async () => {
+    const f = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify([{ name: 'Paris', label: 'Paris, Île-de-France, France', lat: 48.8566, lng: 2.3522 }]), { status: 200, headers: { 'content-type': 'application/json' } }),
+    );
+    vi.stubGlobal('fetch', f);
+    const setPlace = vi.fn();
+    const setQuery = vi.fn();
+    render(panel(state({ setPlace, setQuery, query: 'paris' })));
+    await userEvent.click(screen.getByRole('searchbox', { name: 'Search Sparks' }));
+    await userEvent.click(screen.getByRole('button', { name: /Find a place called “paris”/ }));
+    expect(String(f.mock.calls[0][0])).toContain('/api/geocode/search?q=paris');
+    await userEvent.click(await screen.findByRole('option', { name: /Paris, Île-de-France, France/ }));
+    expect(setPlace).toHaveBeenCalledWith({ name: 'Paris', label: 'Paris, Île-de-France, France', lat: 48.8566, lng: 2.3522 });
+    expect(setQuery).toHaveBeenCalledWith('');
+  });
+
+  it('offers Use my location, and explains when location is off', async () => {
+    const centreOnMe = vi.fn();
+    const { rerender } = render(panel(state({ centreOnMe })));
+    await userEvent.click(screen.getByRole('searchbox', { name: 'Search Sparks' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(centreOnMe).toHaveBeenCalled();
+    rerender(panel(state({ locationDenied: true })));
+    expect(screen.getByText(/Location is off/)).toBeInTheDocument();
   });
 });
 
@@ -82,6 +103,14 @@ describe('BrowsePanel scope', () => {
     expect(setScope).toHaveBeenCalledWith('mine');
     rerender(panel(state({ scope: 'mine', setScope })));
     expect(screen.getByText("You haven't joined any Sparks yet")).toBeInTheDocument();
+  });
+});
+
+describe('BrowsePanel empty search', () => {
+  it('explains a text search with no matches instead of claiming nothing is nearby', () => {
+    render(panel(state({ query: 'london' })));
+    expect(screen.getByText('No Sparks match “london”')).toBeInTheDocument();
+    expect(screen.queryByText('No Sparks nearby yet')).not.toBeInTheDocument();
   });
 });
 

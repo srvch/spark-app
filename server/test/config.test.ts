@@ -1,3 +1,4 @@
+import { StaticGeocoder } from '../src/lib/geocoder';
 import { describe, expect, it } from 'vitest';
 import { assertProductionConfig, computeIsDevLike, config, parseTrustProxy } from '../src/config';
 import { buildApp } from '../src/app';
@@ -78,7 +79,7 @@ describe('assertProductionConfig', () => {
 describe('dev OTP route', () => {
   async function build(exposeDevOtp?: boolean) {
     const sms = new ConsoleSms();
-    const deps: Deps = { db: createPool(config.databaseUrl), redis: createRedis(config.redisUrl), sms, push: new FakePush() };
+    const deps: Deps = { db: createPool(config.databaseUrl), redis: createRedis(config.redisUrl), sms, push: new FakePush(), geocoder: new StaticGeocoder() };
     const app = await buildApp(deps, exposeDevOtp === undefined ? undefined : { exposeDevOtp });
     return { app, deps };
   }

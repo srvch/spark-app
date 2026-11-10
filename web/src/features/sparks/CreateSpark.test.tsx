@@ -17,20 +17,24 @@ function renderPage() {
 
 describe('CreateSpark', () => {
   it('submits the form and navigates to the new Spark', async () => {
-    const fetchFn = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ id: 'new-id' }), { status: 201, headers: { 'content-type': 'application/json' } }),
+    const fetchFn = vi.fn().mockImplementation(async (url: string) =>
+      String(url).includes('/geocode/search')
+        ? new Response(JSON.stringify([{ name: 'Koramangala', label: 'Koramangala, Bengaluru, India', lat: 12.9352, lng: 77.6245 }]), { status: 200, headers: { 'content-type': 'application/json' } })
+        : new Response(JSON.stringify({ id: 'new-id' }), { status: 201, headers: { 'content-type': 'application/json' } }),
     );
     vi.stubGlobal('fetch', fetchFn);
     renderPage();
 
     await userEvent.type(screen.getByLabelText(/title/i), 'Morning yoga');
     await userEvent.click(screen.getByRole('button', { name: 'Fitness' }));
-    await userEvent.selectOptions(screen.getByLabelText(/area/i), 'Koramangala');
+    await userEvent.click(screen.getByRole('button', { name: 'Change area' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search for a place' }), 'koramangala{Enter}');
+    await userEvent.click(await screen.findByRole('option', { name: /Koramangala, Bengaluru/ }));
     await userEvent.type(screen.getByLabelText(/exact venue/i), 'Sony World Signal park');
     await userEvent.click(screen.getByRole('button', { name: /create spark/i }));
 
     await screen.findByText('detail page');
-    const body = JSON.parse(fetchFn.mock.calls[0][1].body);
+    const body = JSON.parse(fetchFn.mock.calls.find(([u]) => String(u).endsWith('/api/sparks'))![1].body);
     expect(body).toMatchObject({
       title: 'Morning yoga', category: 'fitness', areaLabel: 'Koramangala',
       venueText: 'Sony World Signal park', durationMin: 60, capacity: 6, joinMode: 'instant',

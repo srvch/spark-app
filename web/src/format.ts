@@ -25,22 +25,17 @@ export const CATEGORY_LABELS: Record<string, string> = {
   volunteer: 'Volunteer',
 };
 
-export const NEIGHBOURHOODS = [
-  { name: 'Indiranagar', lat: 12.9784, lng: 77.6408 },
-  { name: 'Koramangala', lat: 12.9352, lng: 77.6245 },
-  { name: 'HSR Layout', lat: 12.9116, lng: 77.6474 },
-  { name: 'Jayanagar', lat: 12.925, lng: 77.5938 },
-  { name: 'Whitefield', lat: 12.9698, lng: 77.7499 },
-  { name: 'Malleshwaram', lat: 13.0035, lng: 77.5703 },
-  { name: 'MG Road / Cubbon Park', lat: 12.9716, lng: 77.5946 },
-];
-
-export const BENGALURU_BOUNDS = { minLat: 12.7, maxLat: 13.25, minLng: 77.35, maxLng: 77.85 };
-
-export function isInBengaluru(lat: number, lng: number): boolean {
-  const b = BENGALURU_BOUNDS;
-  return lat >= b.minLat && lat <= b.maxLat && lng >= b.minLng && lng <= b.maxLng;
+export interface Place {
+  /** Short name for headers and area labels, e.g. "Indiranagar". */
+  name: string;
+  /** Full description for result lists, e.g. "Indiranagar, Bengaluru, Karnataka, India". */
+  label?: string;
+  lat: number;
+  lng: number;
 }
+
+/** Shown only when the user has no remembered place and location is unavailable. */
+export const FALLBACK_PLACE: Place = { name: 'Bengaluru', lat: 12.9716, lng: 77.5946 };
 
 export function formatDistance(m: number): string {
   return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;

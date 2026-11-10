@@ -7,7 +7,7 @@ import './sparks.css';
 
 export function BrowsePanel() {
   const bp = useBreakpoint();
-  const { visibleSparks, loading, scope } = useBrowse();
+  const { visibleSparks, loading, scope, place } = useBrowse();
   const count = visibleSparks.length;
 
   if (bp === 'phone') {
@@ -27,7 +27,7 @@ export function BrowsePanel() {
           <Icon name="bolt" size={18} strokeWidth={2} />
         </span>
         <div className="sp-browse__titles">
-          <span className="sp-eyebrow" aria-hidden="true">Live · Bengaluru</span>
+          <span className="sp-eyebrow" aria-hidden="true">Live · {place.name}</span>
           <h1>Sparks near you</h1>
         </div>
         <span className="sp-browse__count">{count}</span>

@@ -5,6 +5,7 @@ import { createPool } from '../src/db';
 import { createRedis } from '../src/redis';
 import { ConsoleSms } from '../src/lib/sms';
 import { FakePush } from '../src/lib/push';
+import { StaticGeocoder } from '../src/lib/geocoder';
 import type { Deps } from '../src/deps';
 import type { Db } from '../src/db';
 
@@ -21,7 +22,7 @@ export interface TestCtx {
 export async function buildTestApp(): Promise<TestCtx> {
   const sms = new ConsoleSms();
   const push = new FakePush();
-  const deps: Deps = { db: createPool(config.databaseUrl), redis: createRedis(config.redisUrl), sms, push };
+  const deps: Deps = { db: createPool(config.databaseUrl), redis: createRedis(config.redisUrl), sms, push, geocoder: new StaticGeocoder() };
   const app = await buildApp(deps);
 
   return {
