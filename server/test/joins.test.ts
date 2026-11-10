@@ -217,3 +217,38 @@ describe('leave and remove', () => {
     expect((await post(u.cookie, `/api/sparks/${id}/join`)).statusCode).toBe(403);
   });
 });
+
+describe('accept concurrency', () => {
+  it('accepts exactly capacity-1 requests when all five are accepted in parallel', async () => {
+    const h = await t.login('+919876543210', 'Host');
+    const id = await insertSpark(t.deps.db, { hostId: h.userId, joinMode: 'approval', capacity: 2 });
+    const users = await Promise.all(Array.from({ length: 5 }, (_, i) => t.login(`+9198765432${20 + i}`, `U${i}`)));
+    for (const u of users) await joinSpark(t.deps, u.userId, id);
+    const results = await Promise.allSettled(users.map((u) => decideRequest(t.deps, h.userId, id, u.userId, true)));
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    expect(rejected).toHaveLength(4);
+    for (const r of rejected) expect(r.reason).toMatchObject({ status: 409, code: 'spark_full' });
+    const { rows } = await t.deps.db.query(`SELECT count(*)::int AS n FROM joins WHERE spark_id = $1 AND status = 'joined'`, [id]);
+    expect(rows[0].n).toBe(2);
+  });
+
+  it('lets exactly one of an accept and an instant join take the last slot', async () => {
+    const h = await t.login('+919876543210', 'Host');
+    const requester = await t.login('+919876543211', 'Requester');
+    const joiner = await t.login('+919876543212', 'Joiner');
+    const id = await insertSpark(t.deps.db, { hostId: h.userId, joinMode: 'approval', capacity: 2 });
+    await joinSpark(t.deps, requester.userId, id); // pending request
+    // flip to instant so the second user can join directly while the request is still pending
+    await t.deps.db.query(`UPDATE sparks SET join_mode = 'instant' WHERE id = $1`, [id]);
+    const results = await Promise.allSettled([
+      decideRequest(t.deps, h.userId, id, requester.userId, true),
+      joinSpark(t.deps, joiner.userId, id),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')!;
+    expect(rejected.reason).toMatchObject({ status: 409, code: 'spark_full' });
+    const { rows } = await t.deps.db.query(`SELECT count(*)::int AS n FROM joins WHERE spark_id = $1 AND status = 'joined'`, [id]);
+    expect(rows[0].n).toBe(2);
+  });
+});
