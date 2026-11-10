@@ -1,9 +1,14 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Inbox } from './Inbox';
+import * as push from '../push';
 
-const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const empty = { unread: 0, items: [] };
+
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Inbox', () => {
   it('lists notifications with links and marks them read', async () => {
@@ -26,9 +31,93 @@ describe('Inbox', () => {
 
   it('shows an empty state', async () => {
     vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(json({ unread: 0, items: [] }))
+      .mockResolvedValueOnce(json(empty))
       .mockResolvedValueOnce(json({ ok: true })));
     render(<MemoryRouter><Inbox /></MemoryRouter>);
     expect(await screen.findByText(/no notifications yet/i)).toBeInTheDocument();
+  });
+
+  it('shows the install hint and no button when push is unsupported', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(empty)));
+    render(<MemoryRouter><Inbox /></MemoryRouter>);
+    expect(await screen.findByText(/no notifications yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/add Spark to your Home Screen/i)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /enable notifications/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the enable button when push is supported', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(empty)));
+    vi.spyOn(push, 'pushSupported').mockReturnValue(true);
+    render(<MemoryRouter><Inbox /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: /enable notifications/i })).toBeInTheDocument();
+    expect(screen.queryByText(/add Spark to your Home Screen/i)).not.toBeInTheDocument();
+    await screen.findByText(/no notifications yet/i);
+  });
+
+  async function clickEnable(result: Awaited<ReturnType<typeof push.enablePush>> | Error) {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(empty)));
+    vi.spyOn(push, 'pushSupported').mockReturnValue(true);
+    const spy = vi.spyOn(push, 'enablePush');
+    if (result instanceof Error) spy.mockRejectedValue(result); else spy.mockResolvedValue(result);
+    render(<MemoryRouter><Inbox /></MemoryRouter>);
+    await screen.findByText(/no notifications yet/i);
+    await userEvent.click(screen.getByRole('button', { name: /enable notifications/i }));
+  }
+
+  it('shows an alert when enabling fails', async () => {
+    await clickEnable(new Error('boom'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not turn on notifications. Please try again.');
+    expect(screen.getByRole('button', { name: /enable notifications/i })).toBeEnabled();
+  });
+
+  it('shows the denied message', async () => {
+    await clickEnable('denied');
+    expect(await screen.findByText('Notifications are blocked in your browser settings.')).toBeInTheDocument();
+  });
+
+  it('shows the unavailable message', async () => {
+    await clickEnable('unavailable');
+    expect(await screen.findByText("Notifications aren't available right now.")).toBeInTheDocument();
+  });
+
+  it('shows the install hint when enabling reports unsupported', async () => {
+    await clickEnable('unsupported');
+    expect(await screen.findByText(/add Spark to your Home Screen/i)).toBeInTheDocument();
+  });
+
+  it('hides the button and confirms once enabled', async () => {
+    await clickEnable('enabled');
+    expect(await screen.findByRole('status')).toHaveTextContent('Notifications are on.');
+    expect(screen.queryByRole('button', { name: /enable notifications/i })).not.toBeInTheDocument();
+  });
+
+  it('disables the button while enabling', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(empty)));
+    vi.spyOn(push, 'pushSupported').mockReturnValue(true);
+    let resolve!: (v: 'enabled') => void;
+    vi.spyOn(push, 'enablePush').mockReturnValue(new Promise((r) => { resolve = r; }));
+    render(<MemoryRouter><Inbox /></MemoryRouter>);
+    await screen.findByText(/no notifications yet/i);
+    await userEvent.click(screen.getByRole('button', { name: /enable notifications/i }));
+    expect(screen.getByRole('button', { name: /enable notifications/i })).toBeDisabled();
+    resolve('enabled');
+    await screen.findByRole('status');
+  });
+
+  it('still shows the list with no alert when mark-read fails', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(json({ unread: 1, items: [{ id: 'n1', type: 't', title: 'Hello there', sparkId: null, read: false, createdAt: new Date().toISOString() }] }))
+      .mockResolvedValueOnce(json({ message: 'nope' }, 500)));
+    render(<MemoryRouter><Inbox /></MemoryRouter>);
+    expect(await screen.findByText('Hello there')).toBeInTheDocument();
+    await waitFor(() => expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows an alert when the list fails to load', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ message: 'Server exploded' }, 500)));
+    render(<MemoryRouter><Inbox /></MemoryRouter>);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server exploded');
   });
 });

@@ -5,16 +5,31 @@ import { enablePush, pushSupported } from '../push';
 
 interface Item { id: string; type: string; title: string; sparkId: string | null; read: boolean; createdAt: string }
 
+const INSTALL_HINT = 'To get notifications on iPhone, add Spark to your Home Screen (Share → Add to Home Screen) and open it from there.';
+
 export function Inbox() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState('');
   const [pushState, setPushState] = useState('');
+  const [pushBusy, setPushBusy] = useState(false);
+
+  async function enable() {
+    setPushBusy(true);
+    try {
+      setPushState(await enablePush());
+    } catch {
+      setPushState('failed');
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   useEffect(() => {
     api<{ items: Item[] }>('/notifications')
       .then((r) => {
         setItems(r.items);
-        return api('/notifications/read', { body: {} });
+        // Mark-read is best-effort: a failure must not alarm the user about a list that loaded.
+        api('/notifications/read', { body: {} }).catch(() => {});
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -22,11 +37,16 @@ export function Inbox() {
   return (
     <>
       <h1>Inbox</h1>
-      {pushSupported() && pushState !== 'enabled' && (
+      {pushState === 'enabled' ? (
+        <p className="muted" role="status">Notifications are on.</p>
+      ) : !pushSupported() || pushState === 'unsupported' ? (
+        <p className="muted">{INSTALL_HINT}</p>
+      ) : (
         <p>
-          <button className="secondary" onClick={async () => setPushState(await enablePush())}>Enable notifications</button>
+          <button className="secondary" disabled={pushBusy} onClick={enable}>Enable notifications</button>
           {pushState === 'denied' && <span className="muted"> Notifications are blocked in your browser settings.</span>}
-          {pushState === 'unsupported' && <span className="muted"> Install Spark to your home screen to enable notifications.</span>}
+          {pushState === 'unavailable' && <span className="muted"> Notifications aren't available right now.</span>}
+          {pushState === 'failed' && <span className="error" role="alert"> Could not turn on notifications. Please try again.</span>}
         </p>
       )}
       {error && <p className="error" role="alert">{error}</p>}

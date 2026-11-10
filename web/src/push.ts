@@ -10,17 +10,40 @@ export function urlBase64ToUint8Array(b64: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-export async function enablePush(): Promise<'enabled' | 'denied' | 'unsupported'> {
+function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array): boolean {
+  if (!a || a.byteLength !== b.length) return false;
+  const bytes = new Uint8Array(a);
+  return bytes.every((v, i) => v === b[i]);
+}
+
+function whenReady(timeoutMs: number): Promise<ServiceWorkerRegistration> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Service worker is not ready')), timeoutMs);
+  });
+  return Promise.race([navigator.serviceWorker.ready, timeout]).finally(() => clearTimeout(timer));
+}
+
+// Order: check support, fetch the VAPID key, and only then ask for permission, so the user
+// is never prompted when push cannot work.
+export async function enablePush(
+  opts: { readyTimeoutMs?: number } = {},
+): Promise<'enabled' | 'denied' | 'unsupported' | 'unavailable'> {
   if (!pushSupported()) return 'unsupported';
+  const { key } = await api<{ key: string }>('/push/public-key');
+  if (!key) return 'unavailable';
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return 'denied';
-  const { key } = await api<{ key: string }>('/push/public-key');
-  if (!key) return 'unsupported';
-  const reg = await navigator.serviceWorker.ready;
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key) }));
+  const reg = await whenReady(opts.readyTimeoutMs ?? 10000);
+  const appKey = urlBase64ToUint8Array(key);
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !sameKey(sub.options.applicationServerKey, appKey)) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appKey });
   const json = sub.toJSON();
-  await api('/push/subscribe', { body: { endpoint: json.endpoint, keys: json.keys } });
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('Invalid push subscription');
+  await api('/push/subscribe', { body: { endpoint: json.endpoint, keys: { p256dh: json.keys.p256dh, auth: json.keys.auth } } });
   return 'enabled';
 }
