@@ -5,7 +5,7 @@ import { config } from '../../config';
 import { ConsoleSms } from '../../lib/sms';
 import { SESSION_COOKIE, requireAuth, signSession } from '../../lib/auth';
 import type { Deps } from '../../deps';
-import { requestOtp, verifyOtp } from './otp';
+import { checkOtp, consumeOtp, requestOtp } from './otp';
 
 const requestSchema = z.object({ phone: z.string() });
 const verifySchema = z.object({
@@ -24,9 +24,14 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps): void {
 
   app.post('/auth/otp/verify', async (req, reply) => {
     const { phone, code, displayName } = verifySchema.parse(req.body);
-    await verifyOtp(deps, phone, code);
+    await checkOtp(deps, phone, code);
 
     const existing = await deps.db.query('SELECT id, display_name FROM users WHERE phone = $1', [phone]);
+    if (!existing.rows[0] && !displayName) {
+      throw new AppError(400, 'name_required', 'Choose a display name to continue');
+    }
+    await consumeOtp(deps, phone);
+
     let userId: string;
     if (existing.rows[0]) {
       userId = existing.rows[0].id;
@@ -34,7 +39,6 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps): void {
         await deps.db.query('UPDATE users SET display_name = $1 WHERE id = $2', [displayName, userId]);
       }
     } else {
-      if (!displayName) throw new AppError(400, 'name_required', 'Choose a display name to continue');
       const created = await deps.db.query(
         'INSERT INTO users (phone, display_name) VALUES ($1, $2) RETURNING id',
         [phone, displayName],

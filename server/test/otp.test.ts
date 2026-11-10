@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp, type TestCtx } from './helpers';
-import { requestOtp, verifyOtp } from '../src/modules/auth/otp';
+import { checkOtp, consumeOtp, requestOtp, verifyOtp } from '../src/modules/auth/otp';
 
 let t: TestCtx;
 const phone = '+919876543210';
@@ -40,5 +40,30 @@ describe('otp', () => {
   it('rejects non-Indian or malformed numbers', async () => {
     await expect(requestOtp(t.deps, '+14155550123', '1.1.1.1')).rejects.toMatchObject({ code: 'invalid_phone' });
     await expect(requestOtp(t.deps, '9876543210', '1.1.1.1')).rejects.toMatchObject({ code: 'invalid_phone' });
+  });
+
+  it('repairs a rate-limit key that has no TTL', async () => {
+    const key = `otp:rl:phone:${phone}`;
+    await t.deps.redis.set(key, '5');
+    expect(await t.deps.redis.ttl(key)).toBe(-1);
+    await expect(requestOtp(t.deps, phone, '4.4.4.4')).rejects.toMatchObject({ status: 429 });
+    expect(await t.deps.redis.ttl(key)).toBeGreaterThan(0);
+  });
+
+  it('repairs an attempts key that has no TTL', async () => {
+    await requestOtp(t.deps, phone, '1.1.1.1');
+    const key = `otp:attempts:${phone}`;
+    await t.deps.redis.set(key, '1');
+    await expect(verifyOtp(t.deps, phone, '000000' === t.sms.lastCode(phone) ? '111111' : '000000')).rejects.toMatchObject({ code: 'otp_invalid' });
+    expect(await t.deps.redis.ttl(key)).toBeGreaterThan(0);
+  });
+
+  it('checkOtp does not consume; consumeOtp is single-use', async () => {
+    await requestOtp(t.deps, phone, '1.1.1.1');
+    const code = t.sms.lastCode(phone)!;
+    await expect(checkOtp(t.deps, phone, code)).resolves.toBeUndefined();
+    await expect(checkOtp(t.deps, phone, code)).resolves.toBeUndefined();
+    await expect(consumeOtp(t.deps, phone)).resolves.toBeUndefined();
+    await expect(consumeOtp(t.deps, phone)).rejects.toMatchObject({ code: 'otp_invalid' });
   });
 });

@@ -15,9 +15,16 @@ export function assertValidPhone(phone: string): void {
   if (!PHONE_RE.test(phone)) throw new AppError(400, 'invalid_phone', 'Enter a valid Indian mobile number');
 }
 
+/** Atomically INCR and ensure a TTL (EXPIRE NX also repairs keys that lost theirs). */
+async function incrWithTtl(deps: Deps, key: string, ttlS: number): Promise<number> {
+  const res = await deps.redis.multi().incr(key).expire(key, ttlS, 'NX').exec();
+  if (!res) throw new Error('redis transaction aborted');
+  for (const [err] of res) if (err) throw err;
+  return res[0][1] as number;
+}
+
 async function hit(deps: Deps, key: string, limit: number): Promise<void> {
-  const n = await deps.redis.incr(key);
-  if (n === 1) await deps.redis.expire(key, WINDOW_S);
+  const n = await incrWithTtl(deps, key, WINDOW_S);
   if (n > limit) throw new AppError(429, 'rate_limited', 'Too many requests. Try again later.');
 }
 
@@ -36,14 +43,14 @@ export async function requestOtp(deps: Deps, phone: string, ip: string): Promise
   }
 }
 
-export async function verifyOtp(deps: Deps, phone: string, code: string): Promise<void> {
+/** Validates the code and counts the attempt, but leaves a correct code valid. */
+export async function checkOtp(deps: Deps, phone: string, code: string): Promise<void> {
   assertValidPhone(phone);
   const invalid = new AppError(400, 'otp_invalid', 'That code is not valid');
   const stored = await deps.redis.get(`otp:code:${phone}`);
   if (!stored) throw invalid;
 
-  const attempts = await deps.redis.incr(`otp:attempts:${phone}`);
-  if (attempts === 1) await deps.redis.expire(`otp:attempts:${phone}`, OTP_TTL_S);
+  const attempts = await incrWithTtl(deps, `otp:attempts:${phone}`, OTP_TTL_S);
   if (attempts > MAX_ATTEMPTS) {
     await deps.redis.del(`otp:code:${phone}`);
     throw invalid;
@@ -52,6 +59,16 @@ export async function verifyOtp(deps: Deps, phone: string, code: string): Promis
   const ok =
     /^\d{6}$/.test(code) && timingSafeEqual(Buffer.from(stored, 'hex'), hash(code));
   if (!ok) throw invalid;
+}
 
-  await deps.redis.del(`otp:code:${phone}`, `otp:attempts:${phone}`);
+/** Atomic single-use consumption of the code. */
+export async function consumeOtp(deps: Deps, phone: string): Promise<void> {
+  const n = await deps.redis.del(`otp:code:${phone}`);
+  await deps.redis.del(`otp:attempts:${phone}`);
+  if (n === 0) throw new AppError(400, 'otp_invalid', 'That code is not valid');
+}
+
+export async function verifyOtp(deps: Deps, phone: string, code: string): Promise<void> {
+  await checkOtp(deps, phone, code);
+  await consumeOtp(deps, phone);
 }

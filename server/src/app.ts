@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import { ZodError } from 'zod';
+import { config } from './config';
 import { AppError } from './errors';
 import { registerAuthRoutes } from './modules/auth/routes';
 import type { Deps } from './deps';
@@ -21,7 +22,7 @@ export function errorHandler(err: Error, _req: FastifyRequest, reply: FastifyRep
 }
 
 export async function buildApp(deps: Deps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, trustProxy: config.trustProxy });
   await app.register(cookie);
 
   app.setErrorHandler(errorHandler);

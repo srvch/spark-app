@@ -25,6 +25,16 @@ describe('auth routes', () => {
     });
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe('name_required');
+
+    const retry = await t.app.inject({
+      method: 'POST',
+      url: '/api/auth/otp/verify',
+      payload: { phone, code: t.sms.lastCode(phone), displayName: 'Asha' },
+    });
+    expect(retry.statusCode).toBe(200);
+    expect(String(retry.headers['set-cookie'])).toContain('spark_session=');
+    const { rows } = await t.deps.db.query('SELECT display_name FROM users WHERE phone = $1', [phone]);
+    expect(rows[0].display_name).toBe('Asha');
   });
 
   it('keeps the same user on a second login', async () => {
