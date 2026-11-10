@@ -216,3 +216,71 @@ button.sp-chip:hover { border-color: var(--primary); color: var(--primary); back
 .sp-row__icon { background: transparent; border: 1px solid var(--border); }
 .sp-state { padding: 36px 12px; }
 .sp-chips__label, .sp-note { font-family: var(--font-mono); }
+
+/* ================= Portfolio effects ================= */
+@property --sp { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+/* tinted cards + hover shadow (portfolio .skill-group) */
+.sp-row__link, .sp-inbox__item, .sp-admin__card, .sp-preview, .sp-person {
+  position: relative;
+  background: color-mix(in srgb, var(--primary) 4%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 16%, var(--border));
+  transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+}
+.sp-row__link:hover, a.sp-inbox__item:hover { box-shadow: 0 10px 30px -18px var(--primary); }
+
+/* tinted icon tile that tilts when its card is hovered */
+.sp-row__icon { border: 0; border-radius: 12px; background: color-mix(in srgb, var(--cat, var(--primary)) 14%, transparent); transition: transform 0.3s; }
+.sp-row__link:hover .sp-row__icon { transform: rotate(-6deg) scale(1.06); }
+
+/* cursor spotlight: a soft mint pool under the mouse (vars set by lib/effects.ts) */
+.sp-row__link::after, .sp-inbox__item::after, .sp-admin__card::after, .sp-detail__facts::after, .sp-preview::after, .sp-person::after, .sp-venue::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--primary) calc(var(--sp) * 14%), transparent), transparent 70%);
+  transition: --sp 0.35s ease;
+}
+.sp-detail__facts, .sp-venue { position: relative; }
+
+/* edge glow: a light that travels around the border on hover (hover-capable devices only) */
+@media (hover: hover) {
+  .sp-row__link::before, .sp-preview::before, .sp-inbox__item::before, .sp-admin__card::before {
+    content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    background: conic-gradient(from var(--ang), transparent 0 62%, var(--primary) 80%, var(--accent-2) 92%, transparent 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: 0; transition: opacity 0.3s; animation: sp-ring-spin 3.2s linear infinite;
+  }
+  .sp-row__link:hover::before, .sp-preview:hover::before, a.sp-inbox__item:hover::before, .sp-admin__card:hover::before { opacity: 1; }
+}
+@keyframes sp-ring-spin { to { --ang: 360deg; } }
+
+/* magnetic primary buttons (offsets set by lib/effects.ts) */
+.sp-btn--primary { transform: translate(var(--tx, 0px), var(--ty, 0px)); will-change: transform; }
+.sp-btn--primary:hover { transform: translate(var(--tx, 0px), calc(var(--ty, 0px) - 1px)); }
+.sp-btn--primary:active { transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(0.97); }
+
+/* pulsing live dot on the eyebrow */
+.sp-eyebrow--live { display: inline-flex; align-items: center; gap: 8px; }
+.sp-eyebrow--live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); animation: sp-ping 2s ease-out infinite; }
+@keyframes sp-ping {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent); }
+  80%, 100% { box-shadow: 0 0 0 9px transparent; }
+}
+
+/* circular theme wipe (View Transitions) */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+/* finishing touches */
+html, .sp-panel__scroll, .sp-list, .sp-sheet__body, .sp-modal__scroll, .sp-places__list { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 25%, transparent); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-eyebrow--live::before, .sp-row__link::before, .sp-preview::before { animation: none; }
+  .sp-row__link::after, .sp-inbox__item::after, .sp-admin__card::after, .sp-detail__facts::after, .sp-preview::after, .sp-person::after, .sp-venue::after { display: none; }
+  .sp-row__link:hover .sp-row__icon { transform: none; }
+  .sp-btn--primary, .sp-btn--primary:hover { transform: none; }
+}

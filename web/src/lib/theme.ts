@@ -24,6 +24,31 @@ export function setTheme(t: Theme): void {
   window.dispatchEvent(new Event(EVENT));
 }
 
+/**
+ * Like setTheme, but reveals the new theme as a circle growing out of the toggle button (View Transitions API).
+ * Falls back to an instant change where unsupported or when the user prefers reduced motion.
+ */
+export function setThemeWithWipe(next: Theme, origin: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>): void {
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<unknown> } };
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!doc.startViewTransition || calm) {
+    setTheme(next);
+    return;
+  }
+  const x = origin.left + origin.width / 2;
+  const y = origin.top + origin.height / 2;
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+  const vt = doc.startViewTransition(() => setTheme(next));
+  vt.ready
+    .then(() =>
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 650, easing: 'cubic-bezier(.2,.7,.2,1)', pseudoElement: '::view-transition-new(root)' },
+      ),
+    )
+    .catch(() => {});
+}
+
 /** Restores a stored choice at startup (index.html also does this before first paint). */
 export function initTheme(): void {
   const t = storedTheme();
