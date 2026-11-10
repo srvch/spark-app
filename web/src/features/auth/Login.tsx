@@ -82,7 +82,8 @@ export function Login() {
         <span className="sp-logo sp-signin__logo" aria-hidden="true">
           <Icon name="bolt" size={20} strokeWidth={2} />
         </span>
-        <h1 className="sp-signin__title">Sign in to Spark</h1>
+        <span className="sp-eyebrow">Welcome</span>
+        <h1 className="sp-signin__title sp-title">Sign in to Spark</h1>
         <p className="sp-muted">Find and host small Sparks near you.</p>
 
         {step === 'phone' ? (

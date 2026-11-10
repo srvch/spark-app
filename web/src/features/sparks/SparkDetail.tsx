@@ -160,7 +160,7 @@ export function SparkDetail() {
           </Chip>
           {s.status === 'active' && when.tone !== 'muted' && <Badge tone={when.tone === 'live' ? 'ok' : 'soon'}>{when.text}</Badge>}
         </div>
-        <h1 className="sp-detail__title">{s.title}</h1>
+        <h1 className="sp-detail__title sp-title">{s.title}</h1>
         <ul className="sp-detail__facts">
           <li>
             <Icon name="clock" size={16} />

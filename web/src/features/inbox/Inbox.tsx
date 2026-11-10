@@ -42,7 +42,11 @@ export function Inbox() {
 
   return (
     <section className="sp-inbox">
-      <h1 className="sp-inbox__title">Inbox</h1>
+      <header className="sp-pagehead">
+        <span className="sp-eyebrow">Updates</span>
+        <h1 className="sp-inbox__title sp-title">Inbox</h1>
+        <p className="sp-pagehead__sub">News about the Sparks you host or join.</p>
+      </header>
       <div className="sp-inbox__push">
         {pushState === 'enabled' ? (
           <p className="sp-muted" role="status">Notifications are on.</p>

@@ -66,7 +66,7 @@ export function CreateSpark() {
     <form className="sp-form" onSubmit={submit}>
       <header className="sp-form__head">
         <span className="sp-eyebrow">New Spark</span>
-        <h2 className="sp-form__title">Create a Spark</h2>
+        <h2 className="sp-form__title sp-title">Create a Spark</h2>
         <p className="sp-muted">Pick a place and time. People nearby can join.</p>
       </header>
 

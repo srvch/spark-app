@@ -26,7 +26,11 @@ export function AdminReports() {
 
   return (
     <section className="sp-admin">
-      <h1 className="sp-admin__title">Open reports</h1>
+      <header className="sp-pagehead">
+        <span className="sp-eyebrow">Moderation</span>
+        <h1 className="sp-admin__title sp-title">Open reports</h1>
+        <p className="sp-pagehead__sub">Reports waiting for a decision.</p>
+      </header>
       {error && <p className="sp-banner sp-banner--danger" role="alert">{error}</p>}
       {reports.length === 0 && !error && <p className="sp-muted">Nothing to review.</p>}
       <ul className="sp-admin__list">
