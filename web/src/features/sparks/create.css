@@ -1,0 +1,5 @@
+.sp-form { display: grid; gap: 16px; animation: sp-rise var(--dur-slow) var(--ease-out) both; }
+.sp-form__title { margin: 0; font-size: 22px; font-weight: 800; padding-right: 40px; }
+.sp-form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sp-chips--wrap { flex-wrap: wrap; overflow: visible; }
+@media (max-width: 420px) { .sp-form__row { grid-template-columns: 1fr; } }

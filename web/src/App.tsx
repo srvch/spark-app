@@ -4,7 +4,7 @@ import { AppShell } from './features/shell/AppShell';
 import { LegacyPanel } from './features/shell/LegacyPanel';
 import { BrowsePanel } from './features/sparks/BrowsePanel';
 import { AdminReports } from './pages/AdminReports';
-import { CreateSpark } from './pages/CreateSpark';
+import { CreateSpark } from './features/sparks/CreateSpark';
 import { Inbox } from './pages/Inbox';
 import { Login } from './pages/Login';
 import { SparkDetail } from './features/sparks/SparkDetail';
@@ -23,7 +23,7 @@ export function AppRoutes() {
         }
       >
         <Route index element={<BrowsePanel />} />
-        <Route path="create" element={legacy(<CreateSpark />)} />
+        <Route path="create" element={<CreateSpark />} />
         <Route path="sparks/:id" element={<SparkDetail />} />
         <Route path="inbox" element={legacy(<Inbox />)} />
         <Route path="admin" element={legacy(<AdminReports />)} />

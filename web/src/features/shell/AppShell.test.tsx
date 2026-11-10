@@ -30,6 +30,7 @@ function renderShell(path = '/') {
           <Route element={<AppShell />}>
             <Route index element={<p>browse outlet</p>} />
             <Route path="create" element={<p>create outlet</p>} />
+            <Route path="inbox" element={<p>inbox outlet</p>} />
             <Route path="sparks/:id" element={<p>detail outlet</p>} />
           </Route>
         </Routes>
@@ -78,5 +79,27 @@ describe('AppShell', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'pin a' }));
     await waitFor(() => expect(screen.getByRole('complementary', { name: 'Sparks' })).toHaveTextContent('detail outlet'));
     expect(screen.getByTestId('map')).toHaveAttribute('data-selected', 'a');
+  });
+
+  it('desktop: /create opens a dialog over the still-visible browse panel, and closing returns to the list', async () => {
+    renderShell('/create');
+    const dialog = await screen.findByRole('dialog', { name: 'Create a Spark' });
+    expect(dialog).toHaveTextContent('create outlet');
+    expect(screen.getByText('Sparks near you')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('complementary', { name: 'Sparks' })).toHaveTextContent('browse outlet');
+  });
+
+  it('desktop: /inbox opens as a drawer', async () => {
+    renderShell('/inbox');
+    expect(await screen.findByRole('dialog', { name: 'Inbox' })).toHaveClass('sp-drawer');
+  });
+
+  it('phone: create stays inside the full sheet instead of a dialog', () => {
+    setViewport({ width: 390 });
+    renderShell('/create');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Sparks' })).toHaveTextContent('create outlet');
   });
 });

@@ -1,0 +1,127 @@
+import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api, ApiError } from '../../api';
+import { Button, Chip, Field, Segmented } from '../../design';
+import { NEIGHBOURHOODS } from '../../format';
+import { CATEGORY_META, CATEGORY_ORDER, type Category } from '../../lib/categories';
+import './create.css';
+
+function defaultStart(): string {
+  const d = new Date(Date.now() + 2 * 3_600_000);
+  d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const DURATIONS = [
+  { value: 30, label: '30 min' },
+  { value: 45, label: '45 min' },
+  { value: 60, label: '60 min' },
+  { value: 90, label: '90 min' },
+];
+
+const JOIN_MODES = [
+  { value: 'instant' as const, label: 'Anyone joins' },
+  { value: 'approval' as const, label: 'I approve' },
+];
+
+export function CreateSpark() {
+  const navigate = useNavigate();
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState<Category>('study');
+  const [area, setArea] = useState(NEIGHBOURHOODS[0].name);
+  const [venue, setVenue] = useState('');
+  const [startsAt, setStartsAt] = useState(defaultStart());
+  const [durationMin, setDurationMin] = useState(60);
+  const [capacity, setCapacity] = useState(6);
+  const [joinMode, setJoinMode] = useState<'instant' | 'approval'>('instant');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      const n = NEIGHBOURHOODS.find((x) => x.name === area)!;
+      const { id } = await api<{ id: string }>('/sparks', {
+        body: {
+          title, description, category, areaLabel: n.name, venueText: venue,
+          lat: n.lat, lng: n.lng, startsAt: new Date(startsAt).toISOString(),
+          durationMin, capacity, joinMode,
+        },
+      });
+      navigate(`/sparks/${id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not create the Spark');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="sp-form" onSubmit={submit}>
+      <h2 className="sp-form__title">Create a Spark</h2>
+
+      <Field label="Title">
+        <input className="sp-input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} required placeholder="Morning yoga" />
+      </Field>
+
+      <div className="sp-field">
+        <span className="sp-field__label">Category</span>
+        <div className="sp-chips sp-chips--wrap" role="group" aria-label="Category">
+          {CATEGORY_ORDER.map((c) => (
+            <Chip key={c} icon={CATEGORY_META[c].icon} selected={category === c} onClick={() => setCategory(c)}>
+              {CATEGORY_META[c].label}
+            </Chip>
+          ))}
+        </div>
+      </div>
+
+      <Field label="Area" hint="Shown on the map as an approximate area">
+        <select className="sp-input" value={area} onChange={(e) => setArea(e.target.value)}>
+          {NEIGHBOURHOODS.map((n) => (
+            <option key={n.name}>{n.name}</option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label="Exact venue" hint="Shown only to people who join">
+        <input className="sp-input" value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={200} required placeholder="Table by the window, Blue Tokai" />
+      </Field>
+
+      <div className="sp-form__row">
+        <Field label="Starts at">
+          <input className="sp-input" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
+        </Field>
+        <Field label="Max people (including you)">
+          <input className="sp-input" type="number" min={2} max={20} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
+        </Field>
+      </div>
+
+      <div className="sp-field">
+        <span className="sp-field__label">Duration</span>
+        <Segmented label="Duration" value={durationMin} options={DURATIONS} onChange={setDurationMin} />
+      </div>
+
+      <div className="sp-field">
+        <span className="sp-field__label">Joining</span>
+        <Segmented label="Joining" value={joinMode} options={JOIN_MODES} onChange={setJoinMode} />
+      </div>
+
+      <Field label="Description (optional)">
+        <textarea className="sp-input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
+      </Field>
+
+      {error && (
+        <p className="sp-banner sp-banner--danger" role="alert">
+          {error}
+        </p>
+      )}
+      <Button type="submit" size="lg" loading={busy}>
+        Create Spark
+      </Button>
+    </form>
+  );
+}

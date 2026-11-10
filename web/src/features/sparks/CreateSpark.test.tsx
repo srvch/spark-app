@@ -24,7 +24,7 @@ describe('CreateSpark', () => {
     renderPage();
 
     await userEvent.type(screen.getByLabelText(/title/i), 'Morning yoga');
-    await userEvent.selectOptions(screen.getByLabelText(/category/i), 'fitness');
+    await userEvent.click(screen.getByRole('button', { name: 'Fitness' }));
     await userEvent.selectOptions(screen.getByLabelText(/area/i), 'Koramangala');
     await userEvent.type(screen.getByLabelText(/exact venue/i), 'Sony World Signal park');
     await userEvent.click(screen.getByRole('button', { name: /create spark/i }));
@@ -51,5 +51,40 @@ describe('CreateSpark', () => {
     await userEvent.click(screen.getByRole('button', { name: /create spark/i }));
     expect(await screen.findByText(/up to 5 active Sparks/)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('detail page')).not.toBeInTheDocument());
+  });
+
+  it('sends the chosen join mode and duration from the segmented controls', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ id: 'new-id' }), { status: 201, headers: { 'content-type': 'application/json' } }),
+    );
+    vi.stubGlobal('fetch', fetchFn);
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/title/i), 'Chess');
+    await userEvent.type(screen.getByLabelText(/exact venue/i), 'Cafe');
+    await userEvent.click(screen.getByRole('radio', { name: 'I approve' }));
+    await userEvent.click(screen.getByRole('radio', { name: '90 min' }));
+    await userEvent.click(screen.getByRole('button', { name: /create spark/i }));
+    await screen.findByText('detail page');
+    expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toMatchObject({ joinMode: 'approval', durationMin: 90 });
+  });
+
+  it('marks the selected category and starts with Study', async () => {
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Study' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Gaming' }));
+    expect(screen.getByRole('button', { name: 'Gaming' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Study' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('disables the submit button while creating', async () => {
+    let resolve!: (r: Response) => void;
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise<Response>((r) => { resolve = r; })));
+    renderPage();
+    await userEvent.type(screen.getByLabelText(/title/i), 'Slow one');
+    await userEvent.type(screen.getByLabelText(/exact venue/i), 'Somewhere');
+    await userEvent.click(screen.getByRole('button', { name: /create spark/i }));
+    expect(screen.getByRole('button', { name: /create spark/i })).toBeDisabled();
+    resolve(new Response(JSON.stringify({ id: 'x' }), { status: 201, headers: { 'content-type': 'application/json' } }));
+    await screen.findByText('detail page');
   });
 });

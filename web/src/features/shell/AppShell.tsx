@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { Modal } from '../../design';
 import { useBreakpoint } from '../../lib/media';
 import { MapCanvas } from '../map/MapCanvas';
 import { BrowseFilters } from '../sparks/BrowseFilters';
+import { BrowsePanel } from '../sparks/BrowsePanel';
 import { useBrowseState } from '../sparks/useBrowseState';
 import { ShellContext } from './ShellContext';
 import { Sheet } from './Sheet';
@@ -12,6 +14,12 @@ import { TabBar } from './TabBar';
 import { TopActions } from './TopActions';
 import './shell.css';
 
+/** Routes that open over the map as a dialog/drawer on tablet and desktop (a full sheet on phones). */
+const OVERLAYS: Record<string, { title: string; variant: 'dialog' | 'drawer' }> = {
+  '/create': { title: 'Create a Spark', variant: 'dialog' },
+  '/inbox': { title: 'Inbox', variant: 'drawer' },
+};
+
 export function AppShell() {
   const bp = useBreakpoint();
   const browse = useBrowseState();
@@ -19,6 +27,7 @@ export function AppShell() {
   const { pathname } = useLocation();
   const selectedId = useMatch('/sparks/:id')?.params.id ?? null;
   const isBrowse = pathname === '/';
+  const overlay = bp !== 'phone' ? OVERLAYS[pathname] : undefined;
   const [snap, setSnap] = useState<Snap>('half');
 
   useEffect(() => {
@@ -46,9 +55,19 @@ export function AppShell() {
         ) : (
           <>
             <TopActions />
-            <SidePanel label="Sparks">
-              <Outlet />
-            </SidePanel>
+            <SidePanel label="Sparks">{overlay ? <BrowsePanel /> : <Outlet />}</SidePanel>
+            {overlay && (
+              <Modal
+                open
+                onOpenChange={(open) => {
+                  if (!open) navigate('/');
+                }}
+                title={overlay.title}
+                variant={overlay.variant}
+              >
+                <Outlet />
+              </Modal>
+            )}
           </>
         )}
       </div>
