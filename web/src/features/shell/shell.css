@@ -1,0 +1,22 @@
+/* ---------- Phone sheet ---------- */
+.sp-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-ui);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  box-shadow: var(--shadow-overlay);
+}
+.sp-sheet__grab { touch-action: none; padding: 6px 16px 8px; cursor: grab; }
+.sp-sheet__handle { display: block; width: 100%; height: 28px; padding: 0; margin: 0; background: none; border: 0; cursor: pointer; }
+.sp-sheet__handle span { display: block; width: 36px; height: 4px; border-radius: 9px; background: var(--border); margin: 0 auto; }
+.sp-sheet__body { flex: 1; min-height: 0; overflow: hidden; padding: 0 16px calc(84px + env(safe-area-inset-bottom)); }
+.sp-sheet[data-snap='full'] .sp-sheet__body { overflow-y: auto; overscroll-behavior: contain; }
