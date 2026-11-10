@@ -36,7 +36,9 @@
 
 /* ---------- Pin preview card ---------- */
 .sp-preview { position: absolute; z-index: 1000; left: 424px; right: 0; margin-inline: auto; bottom: 28px; width: min(340px, calc(100% - 520px)); min-width: 280px; display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: var(--mint-shadow), 0 12px 30px rgba(0, 0, 0, 0.25); animation: sp-rise var(--dur-slow) var(--ease-out) both; }
-.sp-shell[data-bp='phone'] .sp-preview, .sp-shell[data-bp='tablet'] .sp-preview { left: 0; width: calc(100% - 32px); bottom: 132px; }
+/* Phone: the list sheet is z-index --z-ui and the tab bar --z-ui + 1, so the card must be above both, and clear the bar. */
+.sp-shell[data-bp='phone'] .sp-preview { left: 0; width: calc(100% - 32px); z-index: calc(var(--z-ui) + 5); bottom: calc(92px + env(safe-area-inset-bottom)); }
+.sp-shell[data-bp='tablet'] .sp-preview { left: 0; width: calc(100% - 32px); bottom: 132px; }
 .sp-preview__top { display: flex; align-items: center; justify-content: space-between; }
 .sp-preview__top .sp-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
 .sp-preview__close { display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
