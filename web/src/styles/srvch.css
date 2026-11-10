@@ -274,9 +274,6 @@ button.sp-chip:hover { border-color: var(--primary); color: var(--primary); back
 ::view-transition-new(root) { z-index: 2; }
 
 /* finishing touches */
-html, .sp-panel__scroll, .sp-list, .sp-sheet__body, .sp-modal__scroll, .sp-places__list { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent; }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 25%, transparent); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
 
 @media (prefers-reduced-motion: reduce) {
   .sp-eyebrow--live::before, .sp-row__link::before, .sp-preview::before { animation: none; }
@@ -357,3 +354,24 @@ html, .sp-panel__scroll, .sp-list, .sp-sheet__body, .sp-modal__scroll, .sp-place
 .sp-places__list { padding: 3px; margin: -3px; }
 
 .sp-row__link, .sp-inbox__item, .sp-admin__card, .sp-person { position: relative; }
+
+/* ================= Scrollbars: slim, rounded, mint, inset, no track ================= */
+/* WebKit/Blink: a 12px gutter whose transparent border insets a 4px thumb (6px on hover). */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  min-height: 44px; min-width: 44px;
+  background: color-mix(in srgb, var(--primary) 42%, transparent);
+  background-clip: padding-box;
+  border: 4px solid transparent;
+  border-radius: 999px;
+  transition: background-color 0.2s;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--primary); background-clip: padding-box; border-width: 3px; }
+::-webkit-scrollbar-thumb:active { background: var(--primary); background-clip: padding-box; border-width: 3px; }
+/* Firefox (no ::-webkit-scrollbar): the closest the standard properties can get. Chrome must not see these,
+   or it would ignore the rules above. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--primary) 50%, transparent) transparent; }
+}
+.sp-modal__scroll { scrollbar-gutter: stable; }
