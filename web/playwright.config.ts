@@ -10,7 +10,7 @@ export default defineConfig({
       command: 'cd ../server && npm run migrate && npm run start',
       url: 'http://localhost:3000/api/health',
       reuseExistingServer: true,
-      env: { SMS_DRIVER: 'console', DATABASE_URL: 'postgres://spark:spark@localhost:5433/spark', REDIS_URL: 'redis://localhost:6380/2' },
+      env: { NODE_ENV: 'development', SMS_DRIVER: 'console', DATABASE_URL: 'postgres://spark:spark@localhost:5433/spark', REDIS_URL: 'redis://localhost:6380/2' },
     },
     { command: 'npm run dev', url: 'http://localhost:5173', reuseExistingServer: true },
   ],

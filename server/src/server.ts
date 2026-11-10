@@ -1,10 +1,12 @@
 import { buildApp } from './app';
-import { config } from './config';
+import { assertProductionConfig, config } from './config';
 import { createPool } from './db';
 import { createRedis } from './redis';
 import { ConsoleSms, Msg91Sms } from './lib/sms';
 import { WebPushSender } from './lib/push';
 import { startRetentionJob } from './jobs/retention';
+
+assertProductionConfig(config);
 
 const deps = {
   db: createPool(config.databaseUrl),

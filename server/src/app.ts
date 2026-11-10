@@ -28,7 +28,11 @@ export function errorHandler(err: Error, _req: FastifyRequest, reply: FastifyRep
   return reply.status(500).send({ code: 'internal', message: 'Something went wrong' });
 }
 
-export async function buildApp(deps: Deps): Promise<FastifyInstance> {
+export interface AppOptions {
+  exposeDevOtp?: boolean;
+}
+
+export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, trustProxy: config.trustProxy });
   await app.register(cookie);
 
@@ -37,7 +41,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
   await app.register(
     async (api) => {
       api.get('/health', async () => ({ ok: true }));
-      registerAuthRoutes(api, deps);
+      registerAuthRoutes(api, deps, { exposeDevOtp: opts.exposeDevOtp });
       registerNotificationRoutes(api, deps);
       registerSparkRoutes(api, deps);
       registerJoinRoutes(api, deps);

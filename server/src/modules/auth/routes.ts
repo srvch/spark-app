@@ -15,7 +15,12 @@ const verifySchema = z.object({
 });
 const patchSchema = z.object({ displayName: z.string().trim().min(1).max(40) });
 
-export function registerAuthRoutes(app: FastifyInstance, deps: Deps): void {
+export interface AuthRouteOptions {
+  exposeDevOtp?: boolean;
+}
+
+export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthRouteOptions = {}): void {
+  const exposeDevOtp = opts.exposeDevOtp ?? (config.isDevLike && config.smsDriver === 'console');
   app.post('/auth/otp/request', async (req) => {
     const { phone } = requestSchema.parse(req.body);
     await requestOtp(deps, phone, req.ip);
@@ -78,7 +83,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps): void {
     return { displayName };
   });
 
-  if (config.smsDriver === 'console' && !config.isProd && deps.sms instanceof ConsoleSms) {
+  if (exposeDevOtp && deps.sms instanceof ConsoleSms) {
     const sms = deps.sms;
     app.get('/dev/otp/:phone', async (req) => ({ code: sms.lastCode((req.params as { phone: string }).phone) }));
   }

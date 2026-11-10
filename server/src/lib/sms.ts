@@ -9,7 +9,7 @@ export class ConsoleSms implements SmsSender {
 
   async send(phone: string, code: string): Promise<void> {
     this.codes.set(phone, code);
-    if (!config.isProd) console.log(`[sms] OTP for ${phone}: ${code}`);
+    if (config.isDevLike) console.log(`[sms] OTP for ${phone}: ${code}`);
   }
 
   lastCode(phone: string): string | undefined {

@@ -6,14 +6,52 @@ export function parseTrustProxy(value: string | undefined): boolean | number | s
   return v;
 }
 
+export const computeIsDevLike = (nodeEnv: string | undefined): boolean =>
+  nodeEnv === 'development' || nodeEnv === 'test';
+
+const isDevLike = computeIsDevLike(process.env.NODE_ENV);
+
+export const DEV_JWT_SECRET = 'dev-secret-change-me';
+
+export interface ProductionCheckInput {
+  isDevLike: boolean;
+  jwtSecret: string;
+  smsDriver: string;
+  msg91AuthKey: string;
+  msg91TemplateId: string;
+  adminPhones: string[];
+}
+
+/** Throws one Error listing every problem when running outside development/test (unset NODE_ENV counts). */
+export function assertProductionConfig(cfg: ProductionCheckInput): void {
+  if (cfg.isDevLike) return;
+  const problems: string[] = [];
+  if (!cfg.jwtSecret || cfg.jwtSecret === DEV_JWT_SECRET || cfg.jwtSecret.length < 32) {
+    problems.push('JWT_SECRET must be set to a random value of at least 32 characters (not the development default)');
+  }
+  if (cfg.smsDriver !== 'msg91') problems.push("SMS_DRIVER must be 'msg91'");
+  if (!cfg.msg91AuthKey) problems.push('MSG91_AUTH_KEY must be set');
+  if (!cfg.msg91TemplateId) problems.push('MSG91_TEMPLATE_ID must be set');
+  if (cfg.adminPhones.length === 0) problems.push('ADMIN_PHONES must list at least one admin phone');
+  if (problems.length > 0) {
+    throw new Error(
+      `Refusing to start: invalid production configuration (set NODE_ENV=development for local work):\n- ${problems.join('\n- ')}`,
+    );
+  }
+}
+
 export const config = {
   port: Number(process.env.PORT ?? 3000),
   databaseUrl: process.env.DATABASE_URL ?? 'postgres://spark:spark@localhost:5433/spark',
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6380/0',
-  jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me',
+  jwtSecret: process.env.JWT_SECRET ?? DEV_JWT_SECRET,
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
-  isProd: process.env.NODE_ENV === 'production',
-  adminPhones: (process.env.ADMIN_PHONES ?? '').split(',').filter(Boolean),
+  isDevLike,
+  isProd: !isDevLike,
+  adminPhones: (process.env.ADMIN_PHONES ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   smsDriver: process.env.SMS_DRIVER ?? 'console',
   msg91AuthKey: process.env.MSG91_AUTH_KEY ?? '',
   msg91TemplateId: process.env.MSG91_TEMPLATE_ID ?? '',
