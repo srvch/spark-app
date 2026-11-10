@@ -2,7 +2,9 @@ import { Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './auth';
 import { Layout } from './components/Layout';
 import { Browse } from './pages/Browse';
+import { CreateSpark } from './pages/CreateSpark';
 import { Login } from './pages/Login';
+import { SparkDetail } from './pages/SparkDetail';
 
 const protectedPage = (el: JSX.Element) => <RequireAuth><Layout>{el}</Layout></RequireAuth>;
 
@@ -11,6 +13,8 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/" element={protectedPage(<Browse />)} />
+      <Route path="/create" element={protectedPage(<CreateSpark />)} />
+      <Route path="/sparks/:id" element={protectedPage(<SparkDetail />)} />
       <Route path="*" element={<p className="page">Page not found</p>} />
     </Routes>
   );
