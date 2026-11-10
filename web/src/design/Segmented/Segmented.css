@@ -1,0 +1,16 @@
+.sp-seg { display: flex; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: var(--r-md); }
+.sp-seg__opt {
+  flex: 1;
+  min-height: 40px;
+  padding: 0 10px;
+  margin: 0;
+  width: auto;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+.sp-seg__opt--on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-rest); }

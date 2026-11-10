@@ -6,3 +6,6 @@ export { Chip } from './Chip/Chip';
 export { Badge, type BadgeTone } from './Badge/Badge';
 export { CapacityBar } from './CapacityBar/CapacityBar';
 export { Skeleton } from './Skeleton/Skeleton';
+export { Field } from './Field/Field';
+export { Segmented } from './Segmented/Segmented';
+export { Modal } from './Modal/Modal';
