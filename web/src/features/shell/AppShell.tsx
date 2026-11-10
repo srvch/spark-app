@@ -41,6 +41,7 @@ export function AppShell() {
           sparks={browse.visibleSparks}
           selectedId={selectedId}
           hoveredId={browse.hoveredId}
+          radiusM={browse.scope === 'nearby' ? browse.radiusKm * 1000 : undefined}
           center={browse.center}
           userLocation={browse.userLocation}
           onSelect={(id) => navigate(`/sparks/${id}`)}

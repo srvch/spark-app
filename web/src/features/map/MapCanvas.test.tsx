@@ -84,6 +84,12 @@ describe('MapCanvas', () => {
     expect(screen.getByTestId('circle')).toHaveAttribute('data-radius', '500');
   });
 
+  it('draws the search-radius circle when a radius is given and fits the map to it', () => {
+    render(<MapCanvas sparks={[]} radiusM={3000} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={() => {}} />);
+    expect(screen.getByTestId('circle')).toHaveAttribute('data-radius', '3000');
+    expect(mapApi.fitBounds).toHaveBeenCalled();
+  });
+
   it('adds a marker for the user location', () => {
     render(<MapCanvas sparks={[]} center={{ lat: 12.97, lng: 77.59 }} userLocation={{ lat: 12.9, lng: 77.6 }} onSelect={() => {}} />);
     expect(screen.getAllByTestId('marker')).toHaveLength(1);

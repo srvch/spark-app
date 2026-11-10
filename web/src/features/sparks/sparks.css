@@ -33,3 +33,6 @@
 .sp-state { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 28px 12px; color: var(--muted); }
 .sp-state strong { color: var(--text); font-size: 15px; }
 .sp-state--error { color: var(--danger); }
+
+.sp-chips--within { align-items: center; }
+.sp-chips__label { flex: none; margin-right: 4px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }

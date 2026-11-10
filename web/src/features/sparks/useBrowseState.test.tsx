@@ -127,4 +127,30 @@ describe('useBrowseState', () => {
     act(() => result.current.setCategory('fitness'));
     expect(result.current.visibleSparks.map((x) => x.id)).toEqual(['m2']);
   });
+
+  describe('radius', () => {
+    beforeEach(() => localStorage.clear());
+
+    it('defaults to 10 km, refetches with the new radius, and remembers it', async () => {
+      const fetchFn = vi.fn().mockResolvedValue(json([spark('a')]));
+      vi.stubGlobal('fetch', fetchFn);
+      stubGeolocation(undefined);
+      const { result } = renderHook(() => useBrowseState());
+      await waitFor(() => expect(result.current.sparks).toHaveLength(1));
+      expect(result.current.radiusKm).toBe(10);
+      expect(String(fetchFn.mock.calls[0][0])).toContain('radiusM=10000');
+      act(() => result.current.setRadiusKm(1));
+      await waitFor(() => expect(fetchFn.mock.calls.some(([u]) => String(u).includes('radiusM=1000'))).toBe(true));
+      expect(localStorage.getItem('spark-radius')).toBe('1');
+    });
+
+    it('restores a stored radius and ignores junk', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([])));
+      stubGeolocation(undefined);
+      localStorage.setItem('spark-radius', '3');
+      expect(renderHook(() => useBrowseState()).result.current.radiusKm).toBe(3);
+      localStorage.setItem('spark-radius', '7');
+      expect(renderHook(() => useBrowseState()).result.current.radiusKm).toBe(10);
+    });
+  });
 });

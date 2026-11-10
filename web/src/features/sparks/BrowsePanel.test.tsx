@@ -17,7 +17,7 @@ function state(over: Partial<BrowseState> = {}): BrowseState {
   return {
     center: { lat: 12.97, lng: 77.59 }, areaName: 'MG Road / Cubbon Park', pickArea: vi.fn(), userLocation: null,
     locationDenied: false, outsideBengaluru: false, category: '', setCategory: vi.fn(), query: '', setQuery: vi.fn(),
-    sparks: [], visibleSparks: [], loading: false, error: '', hoveredId: null, setHoveredId: vi.fn(), scope: 'nearby', setScope: vi.fn(), ...over,
+    sparks: [], visibleSparks: [], loading: false, error: '', radiusKm: 5, setRadiusKm: vi.fn(), hoveredId: null, setHoveredId: vi.fn(), scope: 'nearby', setScope: vi.fn(), ...over,
   };
 }
 
@@ -82,6 +82,21 @@ describe('BrowsePanel scope', () => {
     expect(setScope).toHaveBeenCalledWith('mine');
     rerender(panel(state({ scope: 'mine', setScope })));
     expect(screen.getByText("You haven't joined any Sparks yet")).toBeInTheDocument();
+  });
+});
+
+describe('BrowsePanel radius', () => {
+  it('shows the Within chips for Nearby, marks the current one and reports a change', async () => {
+    const setRadiusKm = vi.fn();
+    render(panel(state({ setRadiusKm })));
+    expect(screen.getByRole('button', { name: '5 km' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: '1 km' }));
+    expect(setRadiusKm).toHaveBeenCalledWith(1);
+  });
+
+  it('hides the radius chips on My Sparks', () => {
+    render(panel(state({ scope: 'mine' })));
+    expect(screen.queryByRole('button', { name: '1 km' })).not.toBeInTheDocument();
   });
 });
 

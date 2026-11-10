@@ -2,6 +2,7 @@ import { Chip, Icon, Segmented } from '../../design';
 import { NEIGHBOURHOODS } from '../../format';
 import { CATEGORY_META, CATEGORY_ORDER } from '../../lib/categories';
 import { useBrowse } from '../shell/ShellContext';
+import { RADIUS_OPTIONS_KM } from './useBrowseState';
 
 export function ScopeToggle() {
   const b = useBrowse();
@@ -44,6 +45,16 @@ export function BrowseFilters({ floating = false }: { floating?: boolean }) {
           </Chip>
         ))}
       </div>
+      {b.scope === 'nearby' && (
+        <div className="sp-chips sp-chips--within" role="group" aria-label="Distance">
+          <span className="sp-chips__label">Within</span>
+          {RADIUS_OPTIONS_KM.map((km) => (
+            <Chip key={km} selected={b.radiusKm === km} onClick={() => b.setRadiusKm(km)}>
+              {`${km} km`}
+            </Chip>
+          ))}
+        </div>
+      )}
       {(b.locationDenied || b.outsideBengaluru) && (
         <div className="sp-area">
           {b.outsideBengaluru ? (

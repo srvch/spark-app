@@ -8,6 +8,19 @@ export interface LatLng {
   lng: number;
 }
 
+export const RADIUS_OPTIONS_KM = [1, 3, 5, 10, 25] as const;
+const DEFAULT_RADIUS_KM = 10; // few Sparks exist per area early on, so start wide
+const RADIUS_KEY = 'spark-radius';
+
+function storedRadius(): number {
+  try {
+    const n = Number(localStorage.getItem(RADIUS_KEY));
+    return (RADIUS_OPTIONS_KM as readonly number[]).includes(n) ? n : DEFAULT_RADIUS_KM;
+  } catch {
+    return DEFAULT_RADIUS_KM;
+  }
+}
+
 export type BrowseScope = 'nearby' | 'mine';
 
 export interface BrowseState {
@@ -17,6 +30,8 @@ export interface BrowseState {
   userLocation: LatLng | null;
   locationDenied: boolean;
   outsideBengaluru: boolean;
+  radiusKm: number;
+  setRadiusKm: (km: number) => void;
   hoveredId: string | null;
   setHoveredId: (id: string | null) => void;
   scope: BrowseScope;
@@ -39,6 +54,15 @@ export function useBrowseState(): BrowseState {
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const [locationDenied, setLocationDenied] = useState(false);
   const [outsideBengaluru, setOutsideBengaluru] = useState(false);
+  const [radiusKm, setRadiusKmState] = useState(storedRadius);
+  const setRadiusKm = useCallback((km: number) => {
+    setRadiusKmState(km);
+    try {
+      localStorage.setItem(RADIUS_KEY, String(km));
+    } catch {
+      /* not persisted */
+    }
+  }, []);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [scope, setScope] = useState<BrowseScope>('nearby');
   const [category, setCategory] = useState<Category | ''>('');
@@ -70,7 +94,7 @@ export function useBrowseState(): BrowseState {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    const q = new URLSearchParams({ lat: String(center.lat), lng: String(center.lng), radiusM: '8000' });
+    const q = new URLSearchParams({ lat: String(center.lat), lng: String(center.lng), radiusM: String(radiusKm * 1000) });
     if (category) q.set('category', category);
     api<SparkSummary[]>(scope === 'mine' ? '/sparks/mine' : `/sparks?${q}`)
       .then((r) => {
@@ -87,7 +111,7 @@ export function useBrowseState(): BrowseState {
     return () => {
       cancelled = true;
     };
-  }, [center, scope, scope === 'mine' ? '' : category]);
+  }, [center, scope, scope === 'mine' ? '' : category, scope === 'mine' ? 0 : radiusKm]);
 
   const pickArea = useCallback((name: string) => {
     const n = NEIGHBOURHOODS.find((x) => x.name === name);
@@ -108,6 +132,6 @@ export function useBrowseState(): BrowseState {
 
   return {
     center, areaName, pickArea, userLocation, locationDenied, outsideBengaluru,
-    hoveredId, setHoveredId, scope, setScope, category, setCategory, query, setQuery, sparks, visibleSparks, loading, error,
+    radiusKm, setRadiusKm, hoveredId, setHoveredId, scope, setScope, category, setCategory, query, setQuery, sparks, visibleSparks, loading, error,
   };
 }

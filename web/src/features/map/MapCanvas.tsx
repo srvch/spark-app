@@ -5,6 +5,7 @@ import { Icon } from '../../design';
 import type { SparkSummary } from '../../format';
 import { useColorScheme, usePrefersReducedMotion } from '../../lib/media';
 import { clusterPoints } from './cluster';
+import { radiusBounds } from './radius';
 import { resolveTiles } from './mapStyle';
 import { PinPreview } from './PinPreview';
 import { cachedClusterIcon, cachedPinIcon, userIcon } from './pin';
@@ -19,6 +20,8 @@ export interface MapCanvasProps {
   sparks: SparkSummary[];
   selectedId?: string | null;
   hoveredId?: string | null;
+  /** Search radius in metres; draws the area and fits the map to it. Omit on My Sparks. */
+  radiusM?: number;
   center: LatLng;
   userLocation: LatLng | null;
   /** Called when the user asks to open a Spark from the map (preview card → View details). */
@@ -27,7 +30,7 @@ export interface MapCanvasProps {
 
 const CLUSTER_RADIUS_PX = 38;
 
-function MapController({ center, selected }: { center: LatLng; selected?: SparkSummary }) {
+function MapController({ center, selected, radiusM }: { center: LatLng; selected?: SparkSummary; radiusM?: number }) {
   const map = useMap();
   const reduce = usePrefersReducedMotion();
 
@@ -40,8 +43,9 @@ function MapController({ center, selected }: { center: LatLng; selected?: SparkS
 
   useEffect(() => {
     if (selected) return;
-    map.setView([center.lat, center.lng], map.getZoom(), { animate: !reduce });
-  }, [center.lat, center.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (radiusM) map.fitBounds(radiusBounds(center, radiusM), { padding: [24, 24], animate: !reduce });
+    else map.setView([center.lat, center.lng], map.getZoom(), { animate: !reduce });
+  }, [center.lat, center.lng, radiusM]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return null;
 }
@@ -124,7 +128,7 @@ function MapControls({ userLocation }: { userLocation: LatLng | null }) {
   );
 }
 
-export function MapCanvas({ sparks, selectedId = null, hoveredId = null, center, userLocation, onSelect }: MapCanvasProps) {
+export function MapCanvas({ sparks, selectedId = null, hoveredId = null, radiusM, center, userLocation, onSelect }: MapCanvasProps) {
   const scheme = useColorScheme();
   const tiles = useMemo(() => resolveTiles(scheme), [scheme]);
   const selected = sparks.find((s) => s.id === selectedId);
@@ -136,9 +140,10 @@ export function MapCanvas({ sparks, selectedId = null, hoveredId = null, center,
       <MapContainer center={[center.lat, center.lng]} zoom={13} zoomControl={false} attributionControl={false} className="sp-map__leaflet">
         {tiles && <TileLayer key={scheme} url={tiles.url} attribution={tiles.attribution} />}
         <AttributionControl position="bottomleft" prefix={false} />
-        <MapController center={center} selected={selected} />
+        <MapController center={center} selected={selected} radiusM={radiusM} />
         {userLocation && <Marker position={[userLocation.lat, userLocation.lng]} icon={userIcon} interactive={false} />}
         <Pins sparks={sparks} selectedId={selectedId} hoveredId={hoveredId} onPick={setPreviewId} />
+        {radiusM && <Circle center={[center.lat, center.lng]} radius={radiusM} interactive={false} pathOptions={{ className: 'sp-radius-area', weight: 1.5, dashArray: '6 6' }} />}
         {selected && <Circle center={[selected.lat, selected.lng]} radius={500} pathOptions={{ className: 'sp-radius', weight: 1.5 }} />}
         <MapControls userLocation={userLocation} />
       </MapContainer>
