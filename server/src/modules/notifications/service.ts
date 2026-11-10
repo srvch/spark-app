@@ -78,31 +78,33 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 
 async function sendPushes(deps: Deps, items: NotificationInput[]): Promise<void> {
   const timeoutMs = deps.pushTimeoutMs ?? DEFAULT_PUSH_TIMEOUT_MS;
-  for (const n of items) {
-    try {
-      const { rows } = await deps.db.query(
-        'SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1',
-        [n.userId],
-      );
-      await Promise.allSettled(
-        rows.map(async (sub) => {
-          try {
-            await withTimeout(
-              deps.push.send(sub, { type: n.type, sparkId: n.sparkId, title: titleFor(n.type) }),
-              timeoutMs,
-            );
-          } catch (err) {
-            const status = (err as { statusCode?: number }).statusCode;
-            if (status === 404 || status === 410) {
-              await deps.db.query('DELETE FROM push_subscriptions WHERE endpoint = $1', [sub.endpoint]);
-            } else {
-              console.warn('push failed', status ?? err);
+  await Promise.allSettled(
+    items.map(async (n) => {
+      try {
+        const { rows } = await deps.db.query(
+          'SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1',
+          [n.userId],
+        );
+        await Promise.allSettled(
+          rows.map(async (sub) => {
+            try {
+              await withTimeout(
+                deps.push.send(sub, { type: n.type, sparkId: n.sparkId, title: titleFor(n.type) }),
+                timeoutMs,
+              );
+            } catch (err) {
+              const status = (err as { statusCode?: number }).statusCode;
+              if (status === 404 || status === 410) {
+                await deps.db.query('DELETE FROM push_subscriptions WHERE endpoint = $1', [sub.endpoint]);
+              } else {
+                console.warn('push failed', status ?? err);
+              }
             }
-          }
-        }),
-      );
-    } catch (err) {
-      console.warn('push dispatch failed', err);
-    }
-  }
+          }),
+        );
+      } catch (err) {
+        console.warn('push dispatch failed', err);
+      }
+    }),
+  );
 }
