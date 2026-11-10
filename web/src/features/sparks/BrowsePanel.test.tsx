@@ -17,7 +17,7 @@ function state(over: Partial<BrowseState> = {}): BrowseState {
   return {
     center: { lat: 12.97, lng: 77.59 }, areaName: 'MG Road / Cubbon Park', pickArea: vi.fn(), userLocation: null,
     locationDenied: false, outsideBengaluru: false, category: '', setCategory: vi.fn(), query: '', setQuery: vi.fn(),
-    sparks: [], visibleSparks: [], loading: false, error: '', scope: 'nearby', setScope: vi.fn(), ...over,
+    sparks: [], visibleSparks: [], loading: false, error: '', hoveredId: null, setHoveredId: vi.fn(), scope: 'nearby', setScope: vi.fn(), ...over,
   };
 }
 

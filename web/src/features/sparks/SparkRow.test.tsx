@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import type { SparkSummary } from '../../format';
 import { SparkRow } from './SparkRow';
@@ -36,5 +37,15 @@ describe('SparkRow', () => {
     const { distanceM: _d, ...rest } = base;
     render(<MemoryRouter><ul><SparkRow spark={{ ...rest, myStatus: 'requested' }} index={0} /></ul></MemoryRouter>);
     expect(screen.getByText('Cubbon Park · Requested')).toBeInTheDocument();
+  });
+
+  it('reports hover and focus so the map can highlight its pin', async () => {
+    const onHover = vi.fn();
+    render(<MemoryRouter><ul><SparkRow spark={base} index={0} onHover={onHover} /></ul></MemoryRouter>);
+    const li = screen.getByRole('listitem');
+    fireEvent.mouseEnter(li);
+    expect(onHover).toHaveBeenLastCalledWith('s1');
+    fireEvent.mouseLeave(li);
+    expect(onHover).toHaveBeenLastCalledWith(null);
   });
 });

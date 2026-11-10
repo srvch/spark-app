@@ -9,3 +9,4 @@ export { Skeleton } from './Skeleton/Skeleton';
 export { Field } from './Field/Field';
 export { Segmented } from './Segmented/Segmented';
 export { Modal } from './Modal/Modal';
+export { ThemeToggle } from './ThemeToggle/ThemeToggle';

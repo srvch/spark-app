@@ -54,7 +54,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #131312;
     --surface: #1B1B19;
     --surface-2: #242421;
@@ -84,6 +84,39 @@
     --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.55);
   }
 }
+
+:root[data-theme='dark'] {
+  --bg: #131312;
+  --surface: #1B1B19;
+  --surface-2: #242421;
+  --border: #2D2C29;
+  --text: #EFEDE8;
+  --muted: #A5A29A;
+  --primary: #3DDC97;
+  --accent-2: #5AD8F0;
+  --primary-fill: #3DDC97;
+  --on-primary: #06140E;
+  --accent-text: #3DDC97;
+  --accent-soft: #15291F;
+  --ok: #5BD39A;
+  --danger: #F08A82;
+
+  --cat-fitness: #F09A4F;
+  --cat-study: #7B97CE;
+  --cat-cowork: #6CC0BB;
+  --cat-hobby: #E08AAE;
+  --cat-gaming: #A895DC;
+  --cat-volunteer: #86C79A;
+
+  --glass: var(--surface);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --shadow-rest: none;
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.4);
+  --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
 
 @supports not (backdrop-filter: blur(1px)) {
   :root { --glass: var(--surface); }

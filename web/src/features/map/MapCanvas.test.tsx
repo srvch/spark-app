@@ -3,6 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import type { SparkSummary } from '../../format';
 
+const mapApi = vi.hoisted(() => ({
+  flyTo: vi.fn(),
+  setView: vi.fn(),
+  getZoom: () => 13,
+  zoomIn: vi.fn(),
+  zoomOut: vi.fn(),
+  fitBounds: vi.fn(),
+  // 1 degree = 10 000 px, so test Sparks 0.01° apart are 100 px apart (never clustered) and 0.0001° apart always are.
+  latLngToContainerPoint: ([lat, lng]: [number, number]) => ({ x: lng * 10_000, y: lat * 10_000 }),
+}));
+
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }: { children: React.ReactNode }) => <div data-testid="leaflet">{children}</div>,
   TileLayer: (p: { url: string }) => <div data-testid="tiles" data-url={p.url} />,
@@ -13,7 +24,8 @@ vi.mock('react-leaflet', () => ({
     </button>
   ),
   Circle: (p: { radius: number }) => <div data-testid="circle" data-radius={p.radius} />,
-  useMap: () => ({ flyTo: vi.fn(), setView: vi.fn(), getZoom: () => 13 }),
+  useMap: () => mapApi,
+  useMapEvents: () => null,
 }));
 
 import { MapCanvas } from './MapCanvas';
@@ -24,14 +36,45 @@ const spark = (id: string, lat: number): SparkSummary => ({
 });
 
 describe('MapCanvas', () => {
-  it('renders a pin per Spark at its fuzzed coordinates and reports selection', async () => {
+  it('renders a pin per Spark at its fuzzed coordinates; a pin opens a preview, and View details selects', async () => {
     const onSelect = vi.fn();
     render(<MapCanvas sparks={[spark('a', 12.97), spark('b', 12.98)]} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={onSelect} />);
     const markers = screen.getAllByTestId('marker');
     expect(markers).toHaveLength(2);
     expect(markers[0]).toHaveAttribute('data-lat', '12.97');
     await userEvent.click(markers[1]);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.getByRole('complementary', { name: 'Preview: b' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'View details' }));
     expect(onSelect).toHaveBeenCalledWith('b');
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
+  it('closes the preview with the close button', async () => {
+    render(<MapCanvas sparks={[spark('a', 12.97)]} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={() => {}} />);
+    await userEvent.click(screen.getByTestId('marker'));
+    await userEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
+  it('merges Sparks that overlap on screen into one numbered cluster marker that zooms in', async () => {
+    render(<MapCanvas sparks={[spark('a', 12.97), spark('b', 12.9701)]} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={() => {}} />);
+    const markers = screen.getAllByTestId('marker');
+    expect(markers).toHaveLength(1);
+    await userEvent.click(markers[0]);
+    expect(mapApi.fitBounds).toHaveBeenCalled();
+  });
+
+  it('has zoom controls, and a locate button only when the location is known', async () => {
+    const { rerender } = render(<MapCanvas sparks={[]} center={{ lat: 12.97, lng: 77.59 }} userLocation={null} onSelect={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    expect(mapApi.zoomIn).toHaveBeenCalled();
+    expect(mapApi.zoomOut).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Centre on my location' })).not.toBeInTheDocument();
+    rerender(<MapCanvas sparks={[]} center={{ lat: 12.97, lng: 77.59 }} userLocation={{ lat: 12.9, lng: 77.6 }} onSelect={() => {}} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Centre on my location' }));
+    expect(mapApi.flyTo).toHaveBeenCalled();
   });
 
   it('draws the 500 m approximate-area circle only for the selected Spark', () => {

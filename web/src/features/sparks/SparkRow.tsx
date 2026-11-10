@@ -6,12 +6,18 @@ import { categoryMeta } from '../../lib/categories';
 
 const STATUS_LABEL = { host: 'Hosting', joined: 'Joined', requested: 'Requested' } as const;
 
-export function SparkRow({ spark, index, selected = false }: { spark: SparkSummary; index: number; selected?: boolean }) {
+export function SparkRow({ spark, index, selected = false, onHover }: { spark: SparkSummary; index: number; selected?: boolean; onHover?: (id: string | null) => void }) {
   const meta = categoryMeta(spark.category);
   const when = startLabel(spark.startsAt, spark.endsAt);
   const full = spark.joinedCount >= spark.capacity;
   return (
-    <li className="sp-row" style={{ '--i': index, '--cat': `var(${meta.cssVar})` } as CSSProperties}>
+    <li
+      className="sp-row"
+      onMouseEnter={() => onHover?.(spark.id)}
+      onMouseLeave={() => onHover?.(null)}
+      onFocus={() => onHover?.(spark.id)}
+      onBlur={() => onHover?.(null)}
+      style={{ '--i': index, '--cat': `var(${meta.cssVar})` } as CSSProperties}>
       <Link to={`/sparks/${spark.id}`} className="sp-row__link" aria-current={selected ? 'true' : undefined}>
         <span className="sp-row__icon">
           <Icon name={meta.icon} size={20} />

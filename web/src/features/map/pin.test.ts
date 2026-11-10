@@ -1,4 +1,4 @@
-import { pinHtml } from './pin';
+import { cachedClusterIcon, cachedPinIcon, pinHtml } from './pin';
 
 describe('pinHtml', () => {
   it('renders the category ring, glyph and colour variable', () => {
@@ -19,5 +19,16 @@ describe('pinHtml', () => {
     const html = pinHtml('karaoke');
     expect(html).toContain('--cat: var(--muted)');
     expect(/\p{Extended_Pictographic}/u.test(html)).toBe(false);
+  });
+});
+
+describe('pin hover and cache', () => {
+  it('marks a hovered pin', () => {
+    expect(pinHtml('study', { hovered: true })).toContain('sp-pin--hover');
+  });
+  it('returns the same icon instance for the same options so markers do not re-animate', () => {
+    expect(cachedPinIcon('study', { index: 1 })).toBe(cachedPinIcon('study', { index: 1 }));
+    expect(cachedPinIcon('study', { index: 1 })).not.toBe(cachedPinIcon('study', { index: 1, hovered: true }));
+    expect(cachedClusterIcon(3)).toBe(cachedClusterIcon(3));
   });
 });

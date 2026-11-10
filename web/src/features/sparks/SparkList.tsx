@@ -4,7 +4,7 @@ import { useBrowse } from '../shell/ShellContext';
 import { SparkRow } from './SparkRow';
 
 export function SparkList() {
-  const { visibleSparks, sparks, loading, error, scope } = useBrowse();
+  const { visibleSparks, sparks, loading, error, scope, setHoveredId } = useBrowse();
   const selectedId = useMatch('/sparks/:id')?.params.id;
 
   if (error) {
@@ -53,7 +53,7 @@ export function SparkList() {
   return (
     <ul className="sp-list">
       {visibleSparks.slice(0, 100).map((s, i) => (
-        <SparkRow key={s.id} spark={s} index={i} selected={s.id === selectedId} />
+        <SparkRow key={s.id} spark={s} index={i} selected={s.id === selectedId} onHover={setHoveredId} />
       ))}
     </ul>
   );

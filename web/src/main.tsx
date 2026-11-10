@@ -10,6 +10,9 @@ import { AuthProvider } from './auth';
 import { AppRoutes } from './App';
 import { MotionRoot } from './lib/MotionRoot';
 import './styles/srvch.css';
+import { initTheme } from './lib/theme';
+
+initTheme();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,3 +1,4 @@
+import { useChosenTheme } from './theme';
 import { useCallback, useSyncExternalStore } from 'react';
 
 export type Breakpoint = 'phone' | 'tablet' | 'desktop';
@@ -25,8 +26,10 @@ export function useBreakpoint(): Breakpoint {
   return desktop ? 'desktop' : tablet ? 'tablet' : 'phone';
 }
 
+/** The scheme actually showing: an explicit choice wins over the OS preference. */
 export function useColorScheme(): 'light' | 'dark' {
-  return useMediaQuery('(prefers-color-scheme: dark)') ? 'dark' : 'light';
+  const os = useMediaQuery('(prefers-color-scheme: dark)') ? 'dark' : 'light';
+  return useChosenTheme() ?? os;
 }
 
 export function usePrefersReducedMotion(): boolean {

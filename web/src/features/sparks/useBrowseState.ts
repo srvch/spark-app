@@ -17,6 +17,8 @@ export interface BrowseState {
   userLocation: LatLng | null;
   locationDenied: boolean;
   outsideBengaluru: boolean;
+  hoveredId: string | null;
+  setHoveredId: (id: string | null) => void;
   scope: BrowseScope;
   setScope: (s: BrowseScope) => void;
   category: Category | '';
@@ -37,6 +39,7 @@ export function useBrowseState(): BrowseState {
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const [locationDenied, setLocationDenied] = useState(false);
   const [outsideBengaluru, setOutsideBengaluru] = useState(false);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [scope, setScope] = useState<BrowseScope>('nearby');
   const [category, setCategory] = useState<Category | ''>('');
   const [query, setQuery] = useState('');
@@ -105,6 +108,6 @@ export function useBrowseState(): BrowseState {
 
   return {
     center, areaName, pickArea, userLocation, locationDenied, outsideBengaluru,
-    scope, setScope, category, setCategory, query, setQuery, sparks, visibleSparks, loading, error,
+    hoveredId, setHoveredId, scope, setScope, category, setCategory, query, setQuery, sparks, visibleSparks, loading, error,
   };
 }

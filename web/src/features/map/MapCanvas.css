@@ -15,4 +15,32 @@
 
 /* Dev fallback only (plain OSM tiles): calm the busy basemap so the UI reads clean. */
 .sp-map--muted .leaflet-tile-pane { filter: grayscale(0.9) contrast(0.82) brightness(1.08); }
-.sp-map--muted[data-scheme='dark'] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(0.9) contrast(0.75) brightness(0.9); }
+.sp-map--muted[data-scheme='dark'] .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(0.9) contrast(0.85) brightness(1.1); }
+
+/* ---------- Pins: mint, bigger, readable on any basemap ---------- */
+.sp-pin__ring { width: 36px; height: 36px; background: var(--primary); color: var(--on-primary); border: 3px solid var(--surface); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); transition: transform var(--dur-base) var(--ease-out); }
+.sp-pin:hover .sp-pin__ring, .sp-pin--hover .sp-pin__ring { transform: scale(1.18); }
+.sp-pin--hover .sp-pin__ring::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--primary); opacity: 0.6; }
+.sp-pin--selected .sp-pin__ring { width: 44px; height: 44px; }
+.sp-pin--selected .sp-pin__ring::after { border-color: var(--primary); }
+.sp-pin--cluster .sp-pin__ring { width: 100%; height: 100%; background: var(--primary); }
+.sp-pin--cluster b { font-family: var(--font-mono); font-size: 14px; font-weight: 600; }
+
+/* ---------- Map controls ---------- */
+.sp-mapctl { position: absolute; right: 12px; bottom: 28px; z-index: 1000; display: grid; gap: 1px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--border); }
+.sp-mapctl button { display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; background: var(--surface); color: var(--text); cursor: pointer; }
+.sp-mapctl button:hover { background: var(--surface-2); color: var(--primary); }
+.sp-shell[data-bp='phone'] .sp-mapctl { bottom: auto; top: 50%; transform: translateY(-50%); }
+.sp-map .leaflet-bottom.leaflet-left { margin-left: 424px; }
+.sp-shell[data-bp='phone'] .sp-map .leaflet-bottom.leaflet-left, .sp-shell[data-bp='tablet'] .sp-map .leaflet-bottom.leaflet-left { margin-left: 0; }
+
+/* ---------- Pin preview card ---------- */
+.sp-preview { position: absolute; z-index: 1000; left: 424px; right: 0; margin-inline: auto; bottom: 28px; width: min(340px, calc(100% - 520px)); min-width: 280px; display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: var(--mint-shadow), 0 12px 30px rgba(0, 0, 0, 0.25); animation: sp-rise var(--dur-slow) var(--ease-out) both; }
+.sp-shell[data-bp='phone'] .sp-preview, .sp-shell[data-bp='tablet'] .sp-preview { left: 0; width: calc(100% - 32px); bottom: 132px; }
+.sp-preview__top { display: flex; align-items: center; justify-content: space-between; }
+.sp-preview__top .sp-eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.sp-preview__close { display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.sp-preview__close:hover { background: var(--surface-2); color: var(--text); }
+.sp-preview__title { font-family: var(--font-head); font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+.sp-preview__meta { margin: 0; color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+.sp-preview__foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
