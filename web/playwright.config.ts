@@ -4,7 +4,12 @@ export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
   workers: 1,
-  use: { baseURL: 'http://localhost:5173', ...devices['Pixel 7'] },
+  use: { baseURL: 'http://localhost:5173' },
+  projects: [
+    { name: 'desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /happy-path\.spec\.ts/ },
+    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /happy-path\.spec\.ts/ },
+    { name: 'smoke', testMatch: /visual-smoke\.spec\.ts/ },
+  ],
   webServer: [
     {
       command: 'cd ../server && npm run migrate && npm run start',

@@ -1,32 +1,13 @@
-import { expect, test, type Browser } from '@playwright/test';
-
-async function signIn(browser: Browser, digits: string, name: string) {
-  const ctx = await browser.newContext({
-    baseURL: 'http://localhost:5173',
-    geolocation: { latitude: 12.9716, longitude: 77.5946 },
-    permissions: ['geolocation'],
-  });
-  const page = await ctx.newPage();
-  await page.goto('/login');
-  await page.getByLabel('Mobile number').fill(digits);
-  await page.getByRole('button', { name: 'Send code' }).click();
-  await expect(page.getByLabel('6-digit code')).toBeVisible();
-  const { code } = await (await page.request.get(`/api/dev/otp/${encodeURIComponent('+91' + digits)}`)).json();
-  await page.getByLabel('6-digit code').fill(code);
-  await page.getByRole('button', { name: 'Verify' }).click();
-  await page.getByLabel('Display name').fill(name);
-  await page.getByRole('button', { name: 'Verify' }).click();
-  await expect(page.getByRole('heading', { name: 'Sparks near you' })).toBeVisible();
-  return page;
-}
+import { expect, test } from '@playwright/test';
+import { signIn, uniqueSuffix } from './helpers';
 
 test('host creates a Spark, another user finds it, joins, and sees the venue', async ({ browser }) => {
-  const suffix = String(Date.now()).slice(-6);
+  const suffix = uniqueSuffix();
   const hostPage = await signIn(browser, `98${suffix}01`, 'Host');
   const guestPage = await signIn(browser, `98${suffix}02`, 'Guest');
 
   const title = `E2E study jam ${suffix}`;
-  await hostPage.getByRole('link', { name: 'Create' }).click();
+  await hostPage.getByRole('link', { name: /^Create( Spark)?$/ }).first().click();
   await hostPage.getByLabel('Title').fill(title);
   await hostPage.getByLabel('Exact venue').fill('Table by the window, Blue Tokai');
   await hostPage.getByRole('button', { name: 'Create Spark' }).click();
@@ -43,6 +24,6 @@ test('host creates a Spark, another user finds it, joins, and sees the venue', a
 
   await hostPage.reload();
   await expect(hostPage.getByText('2/6 joined')).toBeVisible();
-  await hostPage.getByRole('link', { name: 'Inbox' }).click();
+  await hostPage.getByRole('link', { name: /Inbox/ }).click();
   await expect(hostPage.getByText('Someone joined your Spark')).toBeVisible();
 });
