@@ -1,12 +1,17 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api';
 
 export function Layout({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
+  const { pathname } = useLocation();
   useEffect(() => {
-    api<{ unread: number }>('/notifications').then((r) => setUnread(r.unread)).catch(() => {});
-  }, []);
+    let cancelled = false;
+    api<{ unread: number }>('/notifications')
+      .then((r) => { if (!cancelled) setUnread(r.unread); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [pathname]);
   return (
     <>
       <main className="page">{children}</main>
