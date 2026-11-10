@@ -27,6 +27,23 @@ const TITLES: Record<NotificationType, string> = {
   removed_from_spark: 'You were removed from a Spark',
 };
 
+const PUSH_HOSTS = ['fcm.googleapis.com', 'push.apple.com', 'updates.push.services.mozilla.com', 'notify.windows.com'];
+
+/** Only real browser push services over https: stops the server being used to POST to arbitrary internal URLs. */
+export function isAllowedPushEndpoint(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:') return false;
+  if (url.username || url.password) return false;
+  if (url.port !== '' && url.port !== '443') return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
+}
+
 export const titleFor = (type: NotificationType): string => TITLES[type];
 
 export async function withNotifications<T>(

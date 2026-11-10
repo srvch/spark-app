@@ -3,10 +3,13 @@ import { z } from 'zod';
 import { config } from '../../config';
 import { requireAuth } from '../../lib/auth';
 import type { Deps } from '../../deps';
-import { titleFor, type NotificationType } from './service';
+import { isAllowedPushEndpoint, titleFor, type NotificationType } from './service';
 
 const subscribeSchema = z.object({
-  endpoint: z.string().url(),
+  endpoint: z
+    .string()
+    .url()
+    .refine(isAllowedPushEndpoint, 'Push endpoint is not from a supported push service'),
   keys: z.object({ p256dh: z.string(), auth: z.string() }),
 });
 
@@ -41,6 +44,11 @@ export function registerNotificationRoutes(app: FastifyInstance, deps: Deps): vo
       `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES ($1, $2, $3, $4)
        ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth`,
       [req.userId, endpoint, keys.p256dh, keys.auth],
+    );
+    await deps.db.query(
+      `DELETE FROM push_subscriptions WHERE user_id = $1 AND id NOT IN (
+         SELECT id FROM push_subscriptions WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT 10)`,
+      [req.userId],
     );
     return { ok: true };
   });
