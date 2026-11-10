@@ -1,0 +1,8 @@
+.sp-cap { display: flex; flex-direction: column; gap: 4px; }
+.sp-cap__segs { display: flex; gap: 3px; }
+.sp-cap__segs i { flex: 1; min-width: 6px; height: 6px; border-radius: 9px; background: var(--border); transform-origin: left; }
+.sp-cap__segs i.is-filled { background: var(--primary-fill); animation: sp-rise var(--dur-slow) var(--ease-out) both; animation-delay: calc(var(--i) * 45ms); }
+.sp-cap--compact .sp-cap__segs { gap: 2px; justify-content: flex-end; }
+.sp-cap--compact .sp-cap__segs i { flex: none; width: 9px; height: 4px; min-width: 0; }
+.sp-cap--full .sp-cap__segs i.is-filled { background: var(--muted); }
+.sp-cap__label { color: var(--muted); font-size: 12px; }

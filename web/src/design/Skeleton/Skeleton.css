@@ -1,0 +1,5 @@
+.sp-skel {
+  background: linear-gradient(90deg, var(--surface-2) 25%, color-mix(in srgb, var(--surface-2) 60%, var(--surface)) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: sp-skeleton 1.6s linear infinite;
+}
