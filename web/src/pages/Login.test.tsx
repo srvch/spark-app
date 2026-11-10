@@ -1,0 +1,65 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
+import { Login } from './Login';
+import * as authModule from '../auth';
+
+const refresh = vi.fn().mockResolvedValue(undefined);
+vi.spyOn(authModule, 'useAuth').mockReturnValue({ user: null, loading: false, refresh, logout: vi.fn() });
+
+function mockFetch(responses: Array<{ status: number; body: unknown }>) {
+  const fn = vi.fn();
+  for (const r of responses) {
+    fn.mockResolvedValueOnce(new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json' } }));
+  }
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+describe('Login', () => {
+  it('requests an OTP, then verifies it with a display name', async () => {
+    const fetchFn = mockFetch([
+      { status: 200, body: { ok: true } },
+      { status: 400, body: { code: 'name_required', message: 'Choose a display name to continue' } },
+      { status: 200, body: { userId: 'u1' } },
+    ]);
+    render(<MemoryRouter><Login /></MemoryRouter>);
+
+    await userEvent.type(screen.getByLabelText(/mobile number/i), '9876543210');
+    await userEvent.click(screen.getByRole('button', { name: /send code/i }));
+    await screen.findByLabelText(/6-digit code/i);
+    expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toEqual({ phone: '+919876543210' });
+
+    await userEvent.type(screen.getByLabelText(/6-digit code/i), '123456');
+    await userEvent.click(screen.getByRole('button', { name: /verify/i }));
+    await screen.findByLabelText(/display name/i);
+
+    await userEvent.type(screen.getByLabelText(/display name/i), 'Asha');
+    await userEvent.click(screen.getByRole('button', { name: /verify/i }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(JSON.parse(fetchFn.mock.calls[2][1].body)).toEqual({ phone: '+919876543210', code: '123456', displayName: 'Asha' });
+  });
+
+  it('shows an error for an invalid code', async () => {
+    mockFetch([
+      { status: 200, body: { ok: true } },
+      { status: 400, body: { code: 'otp_invalid', message: 'That code is not valid' } },
+    ]);
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText(/mobile number/i), '9876543210');
+    await userEvent.click(screen.getByRole('button', { name: /send code/i }));
+    await userEvent.type(await screen.findByLabelText(/6-digit code/i), '000000');
+    await userEvent.click(screen.getByRole('button', { name: /verify/i }));
+    expect(await screen.findByText(/that code is not valid/i)).toBeInTheDocument();
+  });
+
+  it('rejects a malformed number without calling the API', async () => {
+    const fetchFn = mockFetch([]);
+    render(<MemoryRouter><Login /></MemoryRouter>);
+    await userEvent.type(screen.getByLabelText(/mobile number/i), '12345');
+    await userEvent.click(screen.getByRole('button', { name: /send code/i }));
+    expect(await screen.findByText(/valid 10-digit/i)).toBeInTheDocument();
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
