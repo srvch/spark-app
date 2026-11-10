@@ -19,3 +19,5 @@ button.sp-chip:hover { transform: translateY(-1px); }
 button.sp-chip:active { transform: scale(0.96); }
 .sp-chip--cat { color: var(--cat); background: color-mix(in srgb, var(--cat) 16%, var(--surface)); border-color: transparent; }
 .sp-chip--on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.sp-chip { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sp-chip--on { background: var(--accent-soft); color: var(--accent-text); border-color: color-mix(in srgb, var(--primary) 50%, transparent); }

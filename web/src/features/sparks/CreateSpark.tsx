@@ -62,7 +62,11 @@ export function CreateSpark() {
 
   return (
     <form className="sp-form" onSubmit={submit}>
-      <h2 className="sp-form__title">Create a Spark</h2>
+      <header className="sp-form__head">
+        <span className="sp-eyebrow">New Spark</span>
+        <h2 className="sp-form__title">Create a Spark</h2>
+        <p className="sp-muted">Pick a place and time. People nearby can join.</p>
+      </header>
 
       <Field label="Title">
         <input className="sp-input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} required placeholder="Morning yoga" />
@@ -79,6 +83,7 @@ export function CreateSpark() {
         </div>
       </div>
 
+      <div className="sp-form__section">
       <Field label="Area" hint="Shown on the map as an approximate area">
         <select className="sp-input" value={area} onChange={(e) => setArea(e.target.value)}>
           {NEIGHBOURHOODS.map((n) => (
@@ -90,12 +95,13 @@ export function CreateSpark() {
       <Field label="Exact venue" hint="Shown only to people who join">
         <input className="sp-input" value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={200} required placeholder="Table by the window, Blue Tokai" />
       </Field>
+      </div>
 
       <div className="sp-form__row">
         <Field label="Starts at">
           <input className="sp-input" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
         </Field>
-        <Field label="Max people (including you)">
+        <Field label="Max people" hint="Including you">
           <input className="sp-input" type="number" min={2} max={20} value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
         </Field>
       </div>
@@ -119,9 +125,11 @@ export function CreateSpark() {
           {error}
         </p>
       )}
-      <Button type="submit" size="lg" loading={busy}>
-        Create Spark
-      </Button>
+      <div className="sp-form__footer">
+        <Button type="submit" size="lg" loading={busy}>
+          Create Spark
+        </Button>
+      </div>
     </form>
   );
 }
