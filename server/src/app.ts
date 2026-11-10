@@ -5,6 +5,7 @@ import { config } from './config';
 import { AppError } from './errors';
 import { registerAuthRoutes } from './modules/auth/routes';
 import { registerNotificationRoutes } from './modules/notifications/routes';
+import { registerSparkRoutes } from './modules/sparks/routes';
 import type { Deps } from './deps';
 
 export function errorHandler(err: Error, _req: FastifyRequest, reply: FastifyReply) {
@@ -33,6 +34,7 @@ export async function buildApp(deps: Deps): Promise<FastifyInstance> {
       api.get('/health', async () => ({ ok: true }));
       registerAuthRoutes(api, deps);
       registerNotificationRoutes(api, deps);
+      registerSparkRoutes(api, deps);
     },
     { prefix: '/api' },
   );
