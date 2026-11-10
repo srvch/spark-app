@@ -2,7 +2,9 @@ import { act, renderHook } from '@testing-library/react';
 import { setViewport } from '../test/matchMedia';
 import { useBreakpoint, useColorScheme, usePrefersReducedMotion } from './media';
 
-afterEach(() => setViewport({ width: 1280, scheme: 'light', reducedMotion: false }));
+afterEach(() => {
+  act(() => setViewport({ width: 1280, scheme: 'light', reducedMotion: false }));
+});
 
 describe('media hooks', () => {
   it.each([
