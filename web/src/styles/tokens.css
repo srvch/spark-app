@@ -22,7 +22,7 @@
   --cat-gaming: #7C68B8;
   --cat-volunteer: #5E9370;
 
-  --glass: rgba(255, 253, 250, 0.82);
+  --glass: var(--surface);
   --scrim: rgba(26, 23, 21, 0.38);
   --shadow-rest: 0 1px 2px rgba(26, 23, 21, 0.06), 0 4px 12px rgba(26, 23, 21, 0.06);
   --shadow-float: 0 8px 28px rgba(26, 23, 21, 0.16);
@@ -73,7 +73,7 @@
     --cat-gaming: #A895DC;
     --cat-volunteer: #86C79A;
 
-    --glass: rgba(24, 21, 19, 0.78);
+    --glass: var(--surface);
     --scrim: rgba(0, 0, 0, 0.55);
     --shadow-rest: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.4);
     --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.6);

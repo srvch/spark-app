@@ -44,7 +44,7 @@ export function MapCanvas({ sparks, selectedId = null, center, userLocation, onS
   const selected = sparks.find((s) => s.id === selectedId);
 
   return (
-    <div className="sp-map" data-testid="map-canvas">
+    <div className={`sp-map${tiles?.url.includes('tile.openstreetmap.org') ? ' sp-map--muted' : ''}`} data-scheme={scheme} data-testid="map-canvas">
       <MapContainer
         center={[center.lat, center.lng]}
         zoom={13}
