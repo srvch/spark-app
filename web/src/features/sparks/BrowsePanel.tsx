@@ -29,6 +29,7 @@ export function BrowsePanel() {
         <div className="sp-browse__titles">
           <span className="sp-eyebrow" aria-hidden="true">Live · {place.name}</span>
           <h1>Sparks near you</h1>
+          <p className="sp-browse__sub">Small meetups happening around {place.name}.</p>
         </div>
         <span className="sp-browse__count">{count}</span>
       </header>

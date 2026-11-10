@@ -167,3 +167,52 @@ button.sp-chip:hover { transform: none; background: var(--surface-2); color: var
 /* host panel */
 .sp-person { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
 .sp-section-title { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+/* ================= "Get in touch" card treatment for the Browse panel ================= */
+.sp-panel, .sp-sheet {
+  background:
+    radial-gradient(70% 55% at 100% 0%, color-mix(in srgb, var(--primary) 22%, transparent), transparent 70%),
+    radial-gradient(60% 45% at 0% 100%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 70%),
+    var(--surface);
+  border: 1px solid color-mix(in srgb, var(--primary) 38%, var(--border));
+  border-radius: 26px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.sp-sheet { border-radius: 26px 26px 0 0; }
+.sp-panel__scroll { padding: 28px 26px 16px; gap: 18px; }
+
+/* header: mint mono eyebrow, big headline, short mint bar, muted sentence */
+.sp-browse__head { align-items: flex-start; }
+.sp-browse__head .sp-eyebrow { font-size: 11px; letter-spacing: 0.14em; color: var(--accent-text); }
+.sp-browse__titles { gap: 8px; }
+.sp-browse__head h1 { font-size: 30px; line-height: 1.08; letter-spacing: -0.035em; }
+.sp-browse__head h1::after { content: ''; display: block; width: 40px; height: 4px; margin-top: 14px; border-radius: 4px; background: var(--primary); }
+.sp-browse__sub { margin: 6px 0 0; color: var(--muted); font-size: 15px; line-height: 1.55; max-width: 28em; }
+.sp-browse__count { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+
+/* buttons: one solid mint pill, the rest outlined pills */
+.sp-filters > .sp-seg { background: transparent; border: 0; padding: 0; gap: 10px; border-radius: 0; }
+.sp-filters > .sp-seg .sp-seg__opt { min-height: 46px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text); font-weight: 400; box-shadow: none; }
+.sp-filters > .sp-seg .sp-seg__opt:hover { border-color: var(--primary); }
+.sp-filters > .sp-seg .sp-seg__opt--on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 500; box-shadow: none; }
+
+.sp-chip { border: 1px solid var(--border); background: transparent; color: var(--text); font-weight: 400; min-height: 36px; padding: 0 14px; }
+button.sp-chip:hover { border-color: var(--primary); color: var(--primary); background: transparent; transform: translateY(-1px); }
+.sp-chip--on, button.sp-chip.sp-chip--on { background: transparent; border-color: var(--primary); color: var(--text); font-weight: 500; }
+.sp-chips { gap: 8px; }
+
+.sp-search { border: 1px solid var(--border); background: transparent; border-radius: 999px; min-height: 46px; }
+.sp-search:focus-within { border-color: var(--primary); box-shadow: none; }
+.sp-places__panel { background: var(--surface); }
+
+/* rows: outlined cards, mono meta (like the email line) */
+.sp-list { gap: 10px; }
+.sp-row + .sp-row .sp-row__link, .sp-row + .sp-row .sp-row__link:hover { border-top: 1px solid var(--border); border-radius: 18px; }
+.sp-row__link, .sp-row__link:hover, .sp-row__link[aria-current='true'] { border: 1px solid var(--border); border-radius: 18px; padding: 14px 16px; background: transparent; }
+.sp-row__link:hover { border-color: var(--primary); transform: translateY(-2px); background: transparent; }
+.sp-row__link[aria-current='true'] { border-color: var(--primary); box-shadow: none; }
+.sp-row__icon { background: transparent; border: 1px solid var(--border); }
+.sp-state { padding: 36px 12px; }
+.sp-chips__label, .sp-note { font-family: var(--font-mono); }
