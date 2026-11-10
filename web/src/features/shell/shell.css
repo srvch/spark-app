@@ -38,5 +38,5 @@
 .sp-tab { display: grid; justify-items: center; gap: 2px; min-width: 64px; min-height: 44px; padding: 4px 8px; color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 700; }
 .sp-tab--active { color: var(--primary); }
 .sp-tab__icon { position: relative; display: grid; }
-.sp-tab__plus { display: grid; place-items: center; width: 40px; height: 40px; margin-top: -14px; border-radius: 50%; background: var(--primary-fill); color: var(--on-primary); box-shadow: 0 8px 20px color-mix(in srgb, var(--primary) 45%, transparent); }
+.sp-tab__plus { display: grid; place-items: center; width: 40px; height: 40px; margin-top: -14px; border-radius: 50%; background: var(--primary-fill); color: var(--on-primary); }
 

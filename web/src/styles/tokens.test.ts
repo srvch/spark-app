@@ -36,9 +36,9 @@ describe.each([
     expect(contrastRatio(t[fg], t[bg])).toBeGreaterThanOrEqual(min);
   });
 
-  it('primary fill gradient stops keep on-primary text readable', () => {
+  it('primary fill fill stops keep on-primary text readable', () => {
     const stops = t['primary-fill'].match(/#[0-9A-Fa-f]{6}/g) ?? [];
-    expect(stops).toHaveLength(2);
+    expect(stops.length).toBeGreaterThanOrEqual(1);
     for (const stop of stops) expect(contrastRatio(t['on-primary'], stop)).toBeGreaterThanOrEqual(4.5);
   });
 });
