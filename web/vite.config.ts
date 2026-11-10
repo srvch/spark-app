@@ -26,6 +26,8 @@ export default defineConfig({
       devOptions: { enabled: true, type: 'module' },
     }),
   ],
+  // The service worker is only requested after page load in dev; pre-bundle its dep so Vite does not re-optimize and hard-reload mid-session.
+  optimizeDeps: { include: ['workbox-precaching'] },
   server: { port: 5173, proxy: { '/api': 'http://localhost:3000' } },
   test: { environment: 'jsdom', globals: true, setupFiles: ['./src/test-setup.ts'], globalSetup: ['./vitest.global-setup.ts'], exclude: ['e2e/**', 'node_modules/**'] },
 });
