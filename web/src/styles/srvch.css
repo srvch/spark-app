@@ -223,7 +223,7 @@ button.sp-chip:hover { border-color: var(--primary); color: var(--primary); back
 
 /* tinted cards + hover shadow (portfolio .skill-group) */
 .sp-row__link, .sp-inbox__item, .sp-admin__card, .sp-preview, .sp-person {
-  position: relative;
+  /* .sp-preview is absolutely positioned (MapCanvas.css) and must keep it; the rest need an anchor for ::before/::after */
   background: color-mix(in srgb, var(--primary) 4%, var(--surface));
   border-color: color-mix(in srgb, var(--primary) 16%, var(--border));
   transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
@@ -355,3 +355,5 @@ html, .sp-panel__scroll, .sp-list, .sp-sheet__body, .sp-modal__scroll, .sp-place
 .sp-chips { padding: 5px 3px; margin: -5px -3px; }
 .sp-list { padding: 6px 4px; margin: -6px -4px; }
 .sp-places__list { padding: 3px; margin: -3px; }
+
+.sp-row__link, .sp-inbox__item, .sp-admin__card, .sp-person { position: relative; }
