@@ -1,24 +1,33 @@
 import { Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './auth';
-import { Layout } from './components/Layout';
+import { AppShell } from './features/shell/AppShell';
+import { LegacyPanel } from './features/shell/LegacyPanel';
+import { BrowsePanel } from './features/sparks/BrowsePanel';
 import { AdminReports } from './pages/AdminReports';
-import { Browse } from './pages/Browse';
 import { CreateSpark } from './pages/CreateSpark';
 import { Inbox } from './pages/Inbox';
 import { Login } from './pages/Login';
 import { SparkDetail } from './pages/SparkDetail';
 
-const protectedPage = (el: JSX.Element) => <RequireAuth><Layout>{el}</Layout></RequireAuth>;
+const legacy = (el: JSX.Element) => <LegacyPanel>{el}</LegacyPanel>;
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/" element={protectedPage(<Browse />)} />
-      <Route path="/create" element={protectedPage(<CreateSpark />)} />
-      <Route path="/sparks/:id" element={protectedPage(<SparkDetail />)} />
-      <Route path="/inbox" element={protectedPage(<Inbox />)} />
-      <Route path="/admin" element={protectedPage(<AdminReports />)} />
+      <Route
+        element={
+          <RequireAuth>
+            <AppShell />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<BrowsePanel />} />
+        <Route path="create" element={legacy(<CreateSpark />)} />
+        <Route path="sparks/:id" element={legacy(<SparkDetail />)} />
+        <Route path="inbox" element={legacy(<Inbox />)} />
+        <Route path="admin" element={legacy(<AdminReports />)} />
+      </Route>
       <Route path="*" element={<p className="page">Page not found</p>} />
     </Routes>
   );
