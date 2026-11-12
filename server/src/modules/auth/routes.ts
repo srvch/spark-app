@@ -13,7 +13,16 @@ const verifySchema = z.object({
   code: z.string(),
   displayName: z.string().trim().min(1).max(40).optional(),
 });
-const patchSchema = z.object({ displayName: z.string().trim().min(1).max(40) });
+const patchSchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(40),
+    notifyReminders: z.boolean(),
+    notifyChat: z.boolean(),
+    onboarded: z.literal(true),
+  })
+  .partial()
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 
 export interface AuthRouteOptions {
   exposeDevOtp?: boolean;
@@ -92,13 +101,16 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.get('/me', { preHandler: requireAuth }, async (req) => {
-    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest, notify_reminders, notify_chat, onboarded_at FROM users WHERE id = $1', [req.userId]);
     if (!rows[0]) throw new AppError(401, 'unauthenticated', 'Sign in required');
     return {
       userId: rows[0].id,
       phone: rows[0].phone,
       displayName: rows[0].display_name,
       isGuest: rows[0].is_guest,
+      notifyReminders: rows[0].notify_reminders,
+      notifyChat: rows[0].notify_chat,
+      onboarded: rows[0].onboarded_at !== null,
       isAdmin: rows[0].phone !== null && config.adminPhones.includes(rows[0].phone),
     };
   });
@@ -117,9 +129,23 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.patch('/me', { preHandler: requireAuth }, async (req) => {
-    const { displayName } = patchSchema.parse(req.body);
-    await deps.db.query('UPDATE users SET display_name = $1 WHERE id = $2', [displayName, req.userId]);
-    return { displayName };
+    const p = patchSchema.parse(req.body);
+    await deps.db.query(
+      `UPDATE users SET
+         display_name = COALESCE($2, display_name),
+         notify_reminders = COALESCE($3, notify_reminders),
+         notify_chat = COALESCE($4, notify_chat),
+         onboarded_at = CASE WHEN $5::boolean THEN COALESCE(onboarded_at, now()) ELSE onboarded_at END
+       WHERE id = $1`,
+      [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true],
+    );
+    const { rows } = await deps.db.query('SELECT display_name, notify_reminders, notify_chat, onboarded_at FROM users WHERE id = $1', [req.userId]);
+    return {
+      displayName: rows[0].display_name,
+      notifyReminders: rows[0].notify_reminders,
+      notifyChat: rows[0].notify_chat,
+      onboarded: rows[0].onboarded_at !== null,
+    };
   });
 
   if (exposeDevOtp && deps.sms instanceof ConsoleSms) {

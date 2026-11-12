@@ -3,6 +3,8 @@ import { requireAuth } from '../../lib/auth';
 import type { Deps } from '../../deps';
 import { z } from 'zod';
 import { CATEGORIES, createSparkSchema, updateSparkSchema } from './schema';
+import { AppError } from '../../errors';
+import { buildIcs } from './calendar';
 import { cancelSpark, createSpark, getSpark, listMine, listNearby, updateSpark } from './service';
 
 const nearbySchema = z.object({
@@ -22,6 +24,18 @@ export function registerSparkRoutes(app: FastifyInstance, deps: Deps): void {
 
   app.get('/sparks/:id', { preHandler: requireAuth }, async (req) => {
     return getSpark(deps, req.userId, (req.params as { id: string }).id);
+  });
+
+  app.get('/sparks/:id/calendar.ics', { preHandler: requireAuth }, async (req, reply) => {
+    const spark = await getSpark(deps, req.userId, (req.params as { id: string }).id);
+    if (spark.myStatus !== 'host' && spark.myStatus !== 'joined') {
+      throw new AppError(403, 'not_member', 'Only people in this Spark can add it to a calendar');
+    }
+    const file = buildIcs({ ...spark, cancelled: spark.status === 'cancelled' });
+    return reply
+      .header('content-type', 'text/calendar; charset=utf-8')
+      .header('content-disposition', 'attachment; filename="spark.ics"')
+      .send(file);
   });
 
   app.post('/sparks', { preHandler: requireAuth }, async (req, reply) => {
