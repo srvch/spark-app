@@ -126,3 +126,16 @@
 /* the create button: a big solid pill */
 .sp-create .sp-form__footer .sp-btn { min-height: 56px; border-radius: 999px; font: 600 17px var(--font-head); box-shadow: 0 16px 26px -16px var(--primary); }
 .sp-create .sp-form__row { grid-template-columns: 1.35fr 1fr; gap: 12px; align-items: stretch; }
+
+/* Create on desktop: a wider dialog, room under the cross, and tinted (not grey) unselected options */
+.sp-dialog:has(.sp-create) { width: min(640px, calc(100vw - 32px)); }
+.sp-dialog .sp-modal__scroll:has(.sp-create) { padding: 28px 28px 24px; }
+.sp-create .sp-form__head { padding-right: 0; }
+.sp-create .sp-seg__opt { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); border: 1px solid color-mix(in srgb, var(--primary) 14%, transparent); }
+.sp-create .sp-seg__opt--on { border-color: var(--primary); }
+.sp-create .sp-pillselect__btn { background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+.sp-create .sp-input, .sp-create input[type='datetime-local'], .sp-create input[type='number'] { background: color-mix(in srgb, var(--primary) 5%, var(--surface)); border: 1px solid color-mix(in srgb, var(--primary) 12%, transparent); }
+.sp-create .sp-form__row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+@media (min-width: 640px) {
+  .sp-create .sp-field { padding: 18px 20px; }
+}
