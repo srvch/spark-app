@@ -152,3 +152,18 @@
 }
 .sp-filters .sp-filterrow .sp-chip[aria-pressed='true']::after { opacity: 1; }
 .sp-filters .sp-filterrow .sp-pillselect__btn { min-height: 56px; }
+
+/* Filters: identical geometry for all four. Same height, padding, label and value line heights, so the underlines and text line up. */
+.sp-filters .sp-filterrow .sp-pillselect__btn,
+.sp-filters .sp-filterrow .sp-chip {
+  box-sizing: border-box; height: 60px; min-height: 60px; padding: 8px 0 6px; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 0;
+  border-bottom: 1px solid var(--border); border-radius: 0; background: transparent;
+}
+.sp-filters .sp-filterrow .sp-pillselect__label,
+.sp-filters .sp-filterrow .sp-chip::before { font: 500 11px/14px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; height: 14px; display: block; }
+.sp-filters .sp-filterrow .sp-pillselect__value,
+.sp-filters .sp-filterrow .sp-chip { font: 500 15px/20px var(--font-head); height: 20px; }
+.sp-filters .sp-filterrow .sp-chip { display: block; }
+.sp-filters .sp-filterrow .sp-chip::after { top: 50%; }
+.sp-filters .sp-filterrow .sp-pillselect__btn .sp-pillselect__chev, .sp-filters .sp-filterrow .sp-pillselect__btn svg { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+.sp-filters .sp-filterrow .sp-pillselect__btn { position: relative; }
