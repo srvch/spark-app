@@ -33,6 +33,10 @@ export default defineConfig({
     // Lets a Cloudflare quick tunnel (testing on a phone) reach the dev server. Other unknown hosts stay blocked.
     allowedHosts: ['.trycloudflare.com'],
     proxy: {
+      // Share links (/s/<id>) are rendered by the API so chat apps can read their preview tags.
+      // A regex key, so it never swallows Vite's own /src/... paths.
+      // changeOrigin stays off so the page is built from the address people actually used, not localhost:3000.
+      '^/s/[0-9a-fA-F-]{1,64}$': { target: 'http://localhost:3000', changeOrigin: false },
       '/api': {
         target: 'http://localhost:3000',
         // The dev-only OTP lookup (/api/dev/otp/:phone) returns sign-in codes, so it must never be reachable through a

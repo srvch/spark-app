@@ -9,6 +9,7 @@ import { registerSparkRoutes } from './modules/sparks/routes';
 import { registerJoinRoutes } from './modules/joins/routes';
 import { registerChatRoutes } from './modules/chat/routes';
 import { registerGeoRoutes } from './modules/geo/routes';
+import { registerPublicApiRoutes, registerSharePage } from './modules/public/routes';
 import { registerSafetyRoutes } from './modules/safety/routes';
 import type { Deps } from './deps';
 
@@ -41,6 +42,8 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
 
   app.setErrorHandler(errorHandler);
 
+  registerSharePage(app, deps);
+
   await app.register(
     async (api) => {
       api.get('/health', async () => ({ ok: true }));
@@ -51,6 +54,7 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
       registerSafetyRoutes(api, deps);
       registerGeoRoutes(api, deps);
       registerChatRoutes(api, deps);
+      registerPublicApiRoutes(api, deps);
     },
     { prefix: '/api' },
   );

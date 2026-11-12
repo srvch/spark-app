@@ -57,6 +57,8 @@ export const config = {
   smsDriver: process.env.SMS_DRIVER ?? 'console',
   msg91AuthKey: process.env.MSG91_AUTH_KEY ?? '',
   msg91TemplateId: process.env.MSG91_TEMPLATE_ID ?? '',
+  // Absolute origin used in share links and previews, e.g. https://spark.example. Falls back to the request's own host.
+  publicOrigin: (process.env.PUBLIC_ORIGIN ?? '').replace(/\/$/, ''),
   geocoderUrl: process.env.GEOCODER_URL ?? 'https://nominatim.openstreetmap.org',
   geocoderUserAgent: process.env.GEOCODER_USER_AGENT ?? 'Spark/1.0 (set GEOCODER_USER_AGENT with a contact)',
   vapidPublicKey: process.env.VAPID_PUBLIC_KEY ?? '',
