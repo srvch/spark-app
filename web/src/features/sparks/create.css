@@ -174,3 +174,6 @@
   :root:not([data-theme='light']) .cs .sp-seg__opt:not(.sp-seg__opt--on), :root:not([data-theme='light']) .cs .sp-pillselect__btn { background: var(--surface-2); }
 }
 :root[data-theme='dark'] .cs .sp-seg__opt:not(.sp-seg__opt--on), :root[data-theme='dark'] .cs .sp-pillselect__btn { background: var(--surface-2); }
+
+/* thin edge on the unselected white pills so they stay visible on the white card */
+.cs .sp-seg__opt:not(.sp-seg__opt--on), .cs .sp-pillselect__btn { border: 1px solid var(--border); }
