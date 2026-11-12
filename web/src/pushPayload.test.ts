@@ -43,4 +43,12 @@ describe('parsePushPayload', () => {
     expect(parsePushPayload(mk(() => 42))).toEqual({ title: 'Spark' });
     expect(parsePushPayload(mk(() => null))).toEqual({ title: 'Spark' });
   });
+
+  it('carries the link a notification should open, only if it is a path inside the app', () => {
+    const data = (o: object) => ({ json: () => o, text: () => '' });
+    expect(parsePushPayload(data({ title: 'New messages', sparkId: 's1', url: '/sparks/s1?tab=chat' }))).toEqual({ title: 'New messages', sparkId: 's1', url: '/sparks/s1?tab=chat' });
+    for (const bad of ['https://evil.example/x', '//evil.example', 'javascript:alert(1)', 42]) {
+      expect(parsePushPayload(data({ title: 't', url: bad })).url).toBeUndefined();
+    }
+  });
 });

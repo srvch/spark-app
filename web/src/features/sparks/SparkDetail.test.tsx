@@ -306,4 +306,28 @@ describe('SparkDetail', () => {
       expect(screen.queryByRole('heading', { name: 'Your Spark is live' })).not.toBeInTheDocument();
     });
   });
+
+  describe('add to calendar', () => {
+    it('is offered to members, linking to the calendar file', async () => {
+      route(() => json(spark({ myStatus: 'joined', venueText: 'Cafe' })));
+      renderAt();
+      const link = await screen.findByRole('link', { name: 'Add to calendar' });
+      expect(link).toHaveAttribute('href', '/api/sparks/s1/calendar.ics');
+      expect(link).toHaveAttribute('download');
+    });
+
+    it('is not offered to people who are not in', async () => {
+      route(() => json(spark({ myStatus: null })));
+      renderAt();
+      await screen.findByText('Study jam');
+      expect(screen.queryByRole('link', { name: 'Add to calendar' })).not.toBeInTheDocument();
+    });
+
+    it('is not offered for a cancelled Spark', async () => {
+      route(() => json(spark({ myStatus: 'joined', status: 'cancelled' })));
+      renderAt();
+      await screen.findByText('Study jam');
+      expect(screen.queryByRole('link', { name: 'Add to calendar' })).not.toBeInTheDocument();
+    });
+  });
 });

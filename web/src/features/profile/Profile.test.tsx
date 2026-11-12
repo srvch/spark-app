@@ -10,6 +10,14 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock('../../auth', () => ({ useAuth: () => ({ ...auth, loading: false, error: null }) }));
 
+const push = vi.hoisted(() => ({ status: 'off' as string, enable: vi.fn() }));
+vi.mock('../../push', () => ({
+  pushStatus: () => Promise.resolve(push.status),
+  enablePush: (...a: unknown[]) => push.enable(...a),
+  prefetchPushKey: () => Promise.resolve('k'),
+  pushSupported: () => push.status !== 'unsupported',
+}));
+
 import { Profile } from './Profile';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -31,6 +39,8 @@ function page(fetchFn = vi.fn().mockImplementation(async (url: string) => (Strin
 }
 
 beforeEach(() => {
+  push.status = 'off';
+  push.enable.mockReset().mockResolvedValue('enabled');
   auth.user = { userId: 'u1', phone: '+919876543210', displayName: 'Saurav', isAdmin: false };
   auth.refresh.mockReset().mockResolvedValue(auth.user);
   auth.logout.mockReset().mockResolvedValue(undefined);
@@ -126,9 +136,9 @@ describe('Profile', () => {
     }
   });
 
-  it('links to notifications, and to moderation only for admins', async () => {
+  it('links to the inbox, and to moderation only for admins', async () => {
     page();
-    expect(screen.getByRole('link', { name: /Notifications/ })).toHaveAttribute('href', '/inbox');
+    expect(screen.getByRole('link', { name: /Inbox/ })).toHaveAttribute('href', '/inbox');
     expect(screen.queryByRole('link', { name: /Moderation/ })).not.toBeInTheDocument();
   });
 
@@ -168,6 +178,65 @@ describe('Profile', () => {
       page();
       await userEvent.click(screen.getByRole('button', { name: 'Edit name' }));
       expect(screen.getByRole('textbox', { name: 'Display name' })).toHaveValue('Guest 4821');
+    });
+  });
+
+  describe('notifications', () => {
+    it('shows the two switches, on by default', async () => {
+      page();
+      expect(await screen.findByRole('switch', { name: 'Reminders before Sparks start' })).toBeChecked();
+      expect(screen.getByRole('switch', { name: 'Messages in Spark chats' })).toBeChecked();
+    });
+
+    it('reflects what the account has saved', async () => {
+      auth.user = { ...auth.user, notifyReminders: false, notifyChat: true };
+      page();
+      expect(await screen.findByRole('switch', { name: 'Reminders before Sparks start' })).not.toBeChecked();
+      expect(screen.getByRole('switch', { name: 'Messages in Spark chats' })).toBeChecked();
+    });
+
+    it('saves a change at once and refreshes the user', async () => {
+      const f = page();
+      await userEvent.click(await screen.findByRole('switch', { name: 'Messages in Spark chats' }));
+      expect(screen.getByRole('switch', { name: 'Messages in Spark chats' })).not.toBeChecked(); // immediate, not after the round trip
+      await waitFor(() => expect(auth.refresh).toHaveBeenCalled());
+      const call = f.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
+      expect(JSON.parse(call[1].body)).toEqual({ notifyChat: false });
+    });
+
+    it('puts the switch back and says so if saving fails', async () => {
+      const f = vi.fn().mockImplementation(async (url: string, init?: RequestInit) =>
+        init?.method === 'PATCH' ? json({ code: 'internal', message: 'Boom' }, 500) : String(url).endsWith('/me/stats') ? json(stats) : json({}),
+      );
+      page(f);
+      await userEvent.click(await screen.findByRole('switch', { name: 'Reminders before Sparks start' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Could not save/);
+      expect(screen.getByRole('switch', { name: 'Reminders before Sparks start' })).toBeChecked();
+    });
+
+    it('offers to turn on push for this device, and reports success', async () => {
+      page();
+      await userEvent.click(await screen.findByRole('button', { name: 'Turn on notifications' }));
+      expect(push.enable).toHaveBeenCalled();
+      expect(await screen.findByText('Notifications are on for this device.')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['enabled', 'Notifications are on for this device.'],
+      ['denied', /blocked in your browser/i],
+      ['unsupported', /add Spark to your Home Screen/i],
+    ] as const)('explains the state when push is %s', async (status, text) => {
+      push.status = status;
+      page();
+      expect(await screen.findByText(text)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Turn on notifications' })).not.toBeInTheDocument();
+    });
+
+    it('explains a denial that happens when asking', async () => {
+      push.enable.mockResolvedValue('denied');
+      page();
+      await userEvent.click(await screen.findByRole('button', { name: 'Turn on notifications' }));
+      expect(await screen.findByText(/blocked in your browser/i)).toBeInTheDocument();
     });
   });
 });

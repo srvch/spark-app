@@ -4,6 +4,21 @@ export function pushSupported(): boolean {
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 
+export type PushStatus = 'unsupported' | 'denied' | 'enabled' | 'off';
+
+/** Where this device stands: can it get push, is it blocked, is it already subscribed. */
+export async function pushStatus(): Promise<PushStatus> {
+  if (!pushSupported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  try {
+    const reg = await whenReady(3000);
+    const sub = await reg.pushManager.getSubscription();
+    return sub && Notification.permission === 'granted' ? 'enabled' : 'off';
+  } catch {
+    return 'off';
+  }
+}
+
 export function urlBase64ToUint8Array(b64: string): Uint8Array<ArrayBuffer> {
   const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
   const raw = atob(padded.replace(/-/g, '+').replace(/_/g, '/'));

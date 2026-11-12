@@ -10,18 +10,18 @@ self.addEventListener('install', () => void self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('push', (event) => {
-  const { title, sparkId } = parsePushPayload(event.data);
+  const { title, sparkId, url } = parsePushPayload(event.data);
   event.waitUntil(
     self.registration.showNotification(title, {
       icon: '/icon-192.png',
-      data: { sparkId },
+      data: { sparkId, url },
     }),
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const sparkId = event.notification.data?.sparkId;
-  const url = sparkId ? `/sparks/${sparkId}` : '/inbox';
+  const { sparkId, url: target } = event.notification.data ?? {};
+  const url = target ?? (sparkId ? `/sparks/${sparkId}` : '/inbox');
   event.waitUntil(self.clients.openWindow(url));
 });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { useAuth } from '../../auth';
-import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Segmented, Skeleton } from '../../design';
+import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Segmented, Skeleton, buttonClass } from '../../design';
 import { formatStart, isHostPanelOpen, startLabel } from '../../format';
 import { categoryMeta } from '../../lib/categories';
 import { ChatPanel } from '../chat/ChatPanel';
@@ -242,6 +242,13 @@ export function SparkDetail() {
       </div>
 
       <VenueCard venueText={s.venueText} />
+
+      {isMember && s.status !== 'cancelled' && (
+        <a className={buttonClass('secondary', 'sm', 'sp-detail__cal')} href={`/api/sparks/${s.id}/calendar.ics`} download>
+          <Icon name="calendar" size={16} />
+          Add to calendar
+        </a>
+      )}
 
       {error && (
         <p className="sp-banner sp-banner--danger" role="alert">

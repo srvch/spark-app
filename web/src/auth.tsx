@@ -10,6 +10,9 @@ export interface User {
   displayName: string | null;
   isAdmin: boolean;
   isGuest: boolean;
+  notifyReminders?: boolean;
+  notifyChat?: boolean;
+  onboarded?: boolean;
 }
 
 interface AuthState {

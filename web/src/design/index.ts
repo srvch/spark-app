@@ -10,3 +10,4 @@ export { Field } from './Field/Field';
 export { Segmented } from './Segmented/Segmented';
 export { Modal } from './Modal/Modal';
 export { PillSelect, type PillOption } from './PillSelect/PillSelect';
+export { Toggle } from './Toggle/Toggle';

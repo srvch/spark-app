@@ -2,9 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { useAuth } from '../../auth';
-import { Button, Field, Icon, PillSelect, Segmented } from '../../design';
+import { Button, Field, Icon, PillSelect, Segmented, Toggle } from '../../design';
 import { maskPhone } from '../../format';
 import { useColorScheme } from '../../lib/media';
+import { enablePush, prefetchPushKey, pushStatus, pushSupported, type PushStatus } from '../../push';
 import { setThemeWithWipe } from '../../lib/theme';
 import { useBrowseOptional } from '../shell/ShellContext';
 import { RADIUS_OPTIONS_KM } from '../sparks/useBrowseState';
@@ -42,6 +43,24 @@ export function Profile() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [prefs, setPrefs] = useState({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true });
+  const [prefError, setPrefError] = useState('');
+  const [push, setPush] = useState<PushStatus | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushNote, setPushNote] = useState('');
+
+  useEffect(() => {
+    setPrefs({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true });
+  }, [user?.notifyReminders, user?.notifyChat]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (pushSupported()) prefetchPushKey().catch(() => {}); // iOS wants the key ready before the tap
+    pushStatus().then((st) => !cancelled && setPush(st));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +95,33 @@ export function Profile() {
       setError(err instanceof ApiError ? err.message : 'Could not save your name');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function setPref(key: 'notifyReminders' | 'notifyChat', value: boolean) {
+    setPrefError('');
+    const before = prefs;
+    setPrefs({ ...prefs, [key]: value }); // show it at once; put it back if saving fails
+    try {
+      await api('/me', { method: 'PATCH', body: { [key]: value } });
+      await refresh();
+    } catch {
+      setPrefs(before);
+      setPrefError('Could not save that setting. Try again.');
+    }
+  }
+
+  async function turnOnPush() {
+    setPushBusy(true);
+    setPushNote('');
+    try {
+      const r = await enablePush();
+      if (r === 'enabled' || r === 'denied' || r === 'unsupported') setPush(r);
+      else setPushNote("Notifications aren't available right now.");
+    } catch {
+      setPushNote('Could not turn on notifications. Please try again.');
+    } finally {
+      setPushBusy(false);
     }
   }
 
@@ -160,10 +206,35 @@ export function Profile() {
         )}
       </div>
 
+      <div className="sp-profile__card">
+        <span className="sp-eyebrow">Notifications</span>
+        <Toggle label="Reminders before Sparks start" hint="1 hour and 15 minutes before" checked={prefs.notifyReminders} onChange={(v) => void setPref('notifyReminders', v)} />
+        <Toggle label="Messages in Spark chats" hint="At most one alert per Spark every 10 minutes" checked={prefs.notifyChat} onChange={(v) => void setPref('notifyChat', v)} />
+        {prefError && (
+          <p className="sp-banner sp-banner--danger" role="alert">
+            {prefError}
+          </p>
+        )}
+        {push === 'enabled' && <p className="sp-muted">Notifications are on for this device.</p>}
+        {push === 'denied' && <p className="sp-muted">Notifications are blocked in your browser settings. Allow them there to get reminders.</p>}
+        {push === 'unsupported' && (
+          <p className="sp-muted">To get reminders on iPhone, add Spark to your Home Screen (Share → Add to Home Screen) and open it from there.</p>
+        )}
+        {push === 'off' && (
+          <>
+            <p className="sp-muted">Notifications aren't on for this device yet.</p>
+            <Button variant="secondary" size="sm" loading={pushBusy} onClick={() => void turnOnPush()}>
+              Turn on notifications
+            </Button>
+          </>
+        )}
+        {pushNote && <p className="sp-muted">{pushNote}</p>}
+      </div>
+
       <nav className="sp-profile__links" aria-label="Account">
         <Link to="/inbox" className="sp-profile__row">
           <Icon name="bell" size={18} />
-          <span>Notifications</span>
+          <span>Inbox</span>
           <Icon name="chevron-left" size={16} />
         </Link>
         {user.isAdmin && (

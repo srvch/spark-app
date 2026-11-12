@@ -47,3 +47,5 @@
 .sp-person__avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--accent-soft); color: var(--accent-text); }
 .sp-person__name { flex: 1; font-weight: 600; min-width: 80px; }
 .sp-person__actions { display: flex; gap: 6px; }
+
+.sp-detail__cal { align-self: flex-start; }

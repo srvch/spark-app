@@ -1,7 +1,12 @@
 export interface PushPayload {
   title: string;
   sparkId?: string;
+  /** A path inside the app to open when the notification is tapped. */
+  url?: string;
 }
+
+/** Only paths within this app: never another site, a protocol-relative URL, or a script. */
+const isAppPath = (v: unknown): v is string => typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') && !v.includes('\\');
 
 interface PushData {
   json(): unknown;
@@ -16,11 +21,12 @@ export function parsePushPayload(data: PushData | null | undefined): PushPayload
   try {
     const parsed: unknown = data.json();
     if (typeof parsed !== 'object' || parsed === null) return { title: DEFAULT_TITLE };
-    const { title, sparkId } = parsed as { title?: unknown; sparkId?: unknown };
+    const { title, sparkId, url } = parsed as { title?: unknown; sparkId?: unknown; url?: unknown };
     const out: PushPayload = {
       title: typeof title === 'string' && title.length > 0 ? title : DEFAULT_TITLE,
     };
     if (typeof sparkId === 'string') out.sparkId = sparkId;
+    if (isAppPath(url)) out.url = url;
     return out;
   } catch {
     // not JSON; fall through to text

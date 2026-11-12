@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetPushKeyCache, enablePush, prefetchPushKey, urlBase64ToUint8Array } from './push';
+import { __resetPushKeyCache, enablePush, prefetchPushKey, pushStatus, urlBase64ToUint8Array } from './push';
 
 describe('urlBase64ToUint8Array', () => {
   it('decodes URL-safe base64 with missing padding', () => {
@@ -173,5 +173,41 @@ describe('enablePush', () => {
       await Promise.all([prefetchPushKey(), prefetchPushKey(), enablePush()]);
       expect(keyFetches(s.fetchFn)).toHaveLength(1);
     });
+  });
+});
+
+describe('pushStatus', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete (navigator as any).serviceWorker;
+    delete (window as any).PushManager;
+    delete (window as any).Notification;
+  });
+
+  function env(o: { supported?: boolean; permission?: string; subscribed?: boolean } = {}) {
+    if (o.supported === false) return;
+    (window as any).PushManager = function () {};
+    (window as any).Notification = { permission: o.permission ?? 'default' };
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => (o.subscribed ? { endpoint: 'x' } : null) } }) },
+    });
+  }
+
+  it('is "unsupported" where push cannot work (e.g. iPhone Safari outside the home-screen app)', async () => {
+    env({ supported: false });
+    expect(await pushStatus()).toBe('unsupported');
+  });
+  it('is "denied" when the browser has blocked notifications', async () => {
+    env({ permission: 'denied' });
+    expect(await pushStatus()).toBe('denied');
+  });
+  it('is "enabled" when this device is subscribed', async () => {
+    env({ permission: 'granted', subscribed: true });
+    expect(await pushStatus()).toBe('enabled');
+  });
+  it('is "off" when push could work but is not on yet', async () => {
+    env({ permission: 'default', subscribed: false });
+    expect(await pushStatus()).toBe('off');
   });
 });
