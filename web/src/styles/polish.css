@@ -10,22 +10,22 @@
 .sp-card[aria-current='true'] { border-color: var(--cat, var(--primary)); box-shadow: 0 0 0 2px var(--cat, var(--primary)), 0 14px 28px -22px rgba(20, 18, 14, 0.45); }
 .sp-card__cover {
   position: relative; display: flex; align-items: flex-start; justify-content: space-between; min-height: 84px; padding: 14px 16px; overflow: hidden;
-  background: linear-gradient(135deg, var(--cat, var(--primary)) 0%, color-mix(in srgb, var(--cat, var(--primary)) 62%, #fff) 130%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cat, var(--primary)) 22%, var(--surface)) 0%, color-mix(in srgb, var(--cat, var(--primary)) 8%, var(--surface)) 100%);
 }
 .sp-card__cover::after {
   content: ''; position: absolute; right: -40px; top: -50px; width: 160px; height: 160px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.28), transparent 65%); pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.5), transparent 65%); pointer-events: none;
 }
 .sp-card__icon {
-  width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; color: #fff;
-  background: rgba(255, 255, 255, 0.24); border: 1px solid rgba(255, 255, 255, 0.35); position: relative; z-index: 1;
+  width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; color: var(--cat, var(--primary));
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--cat, var(--primary)) 25%, transparent); position: relative; z-index: 1;
 }
 .sp-card__when {
-  position: relative; z-index: 1; padding: 6px 12px; border-radius: 999px; background: rgba(20, 18, 14, 0.32); color: #fff;
+  position: relative; z-index: 1; padding: 6px 12px; border-radius: 999px; background: var(--surface); color: var(--text);
   font: 600 12px var(--font-mono); letter-spacing: 0.02em; white-space: nowrap;
 }
-.sp-card__when--live { background: #fff; color: #0b5a42; }
-.sp-card__when--muted { background: rgba(20, 18, 14, 0.18); }
+.sp-card__when--live { background: var(--primary); color: var(--on-primary); }
+.sp-card__when--muted { background: transparent; color: var(--muted); border: 1px solid var(--border); }
 .sp-card__body { display: grid; gap: 4px; padding: 14px 16px 16px; }
 .sp-card__title { font: 600 18px var(--font-head); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sp-card__meta { font: 400 13px var(--font-body, inherit); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -35,20 +35,20 @@
 
 /* Create: a hero that shows the category and the title as they are typed */
 .sp-create__hero {
-  position: relative; display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 26px; overflow: hidden; color: #fff;
-  background: linear-gradient(135deg, var(--cat) 0%, color-mix(in srgb, var(--cat) 58%, #000) 140%);
-  box-shadow: 0 18px 30px -20px var(--cat);
+  position: relative; display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 26px; overflow: hidden; color: var(--text);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cat) 20%, var(--surface)) 0%, color-mix(in srgb, var(--cat) 6%, var(--surface)) 100%);
+  border: 1px solid color-mix(in srgb, var(--cat) 28%, transparent);
 }
 .sp-create__hero::after {
   content: ''; position: absolute; right: -30px; bottom: -60px; width: 180px; height: 180px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.22), transparent 65%); pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.5), transparent 65%); pointer-events: none;
 }
 .sp-create__heroIcon {
-  flex: none; width: 66px; height: 66px; display: grid; place-items: center; border-radius: 22px;
-  background: rgba(255, 255, 255, 0.22); border: 1px solid rgba(255, 255, 255, 0.35); position: relative; z-index: 1;
+  flex: none; width: 66px; height: 66px; display: grid; place-items: center; border-radius: 22px; color: var(--cat);
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--cat) 30%, transparent); position: relative; z-index: 1;
 }
 .sp-create__heroText { display: grid; gap: 2px; min-width: 0; position: relative; z-index: 1; }
-.sp-create__heroKicker { font: 500 12px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.9; }
+.sp-create__heroKicker { font: 500 12px var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--cat); }
 .sp-create__heroText strong { font: 600 22px var(--font-head); letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Create: big category tiles */
@@ -61,21 +61,21 @@
 .sp-cattile:active { transform: scale(0.96); }
 .sp-cattile__icon {
   width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%;
-  background: color-mix(in srgb, var(--cat) 16%, transparent); color: var(--cat);
+  background: color-mix(in srgb, var(--cat) 14%, transparent); color: var(--cat);
 }
 .sp-cattile__label { font: 500 14px var(--font-body, inherit); }
 .sp-cattile[aria-pressed='true'] {
-  background: linear-gradient(160deg, var(--cat), color-mix(in srgb, var(--cat) 60%, #000)); color: #fff; border-color: transparent;
-  box-shadow: 0 12px 22px -14px var(--cat);
+  background: color-mix(in srgb, var(--cat) 12%, var(--surface)); color: var(--text); border: 2px solid var(--cat);
+  box-shadow: 0 10px 18px -14px var(--cat);
 }
-.sp-cattile[aria-pressed='true'] .sp-cattile__icon { background: rgba(255, 255, 255, 0.24); color: #fff; }
+.sp-cattile[aria-pressed='true'] .sp-cattile__icon { background: var(--cat); color: #fff; }
 .sp-cattile[aria-pressed='true'] .sp-cattile__label { font-weight: 600; }
 
 /* Spark detail: a colour band behind the top of the page */
 .sp-detail { position: relative; }
 .sp-detail__hero {
-  display: grid; place-items: center; height: 150px; margin: -16px -16px 0; color: #fff;
-  background: linear-gradient(135deg, var(--cat) 0%, color-mix(in srgb, var(--cat) 58%, #000) 140%);
+  display: grid; place-items: center; height: 120px; margin: -16px -16px 0; color: var(--cat);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cat) 20%, var(--surface)) 0%, color-mix(in srgb, var(--cat) 6%, var(--surface)) 100%);
 }
 @media (prefers-reduced-motion: reduce) {
   .sp-card, .sp-cattile { transition: none; }
