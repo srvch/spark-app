@@ -23,8 +23,8 @@ const DURATIONS = [
 ];
 
 const JOIN_MODES = [
-  { value: 'instant' as const, label: 'Anyone joins' },
-  { value: 'approval' as const, label: 'I approve' },
+  { value: 'instant' as const, label: 'Anyone joins', hint: 'Join straight away' },
+  { value: 'approval' as const, label: 'I approve', hint: 'You accept each person' },
 ];
 
 export function CreateSpark() {
@@ -76,6 +76,7 @@ export function CreateSpark() {
         <span className="sp-create__heroText">
           <span className="sp-create__heroKicker">{CATEGORY_META[category].label}</span>
           <strong>{title.trim() || `${CATEGORY_META[category].label} Spark`}</strong>
+          <span className="sp-create__heroMeta">{`${durationMin} min · ${capacity} spots${repeat === 'week' ? ' · weekly' : ''}`}</span>
         </span>
       </div>
 
@@ -138,8 +139,8 @@ export function CreateSpark() {
           label="Repeat"
           value={repeat}
           options={[
-            { value: 'none' as const, label: 'Does not repeat' },
-            { value: 'week' as const, label: 'Every week' },
+            { value: 'none' as const, label: 'One time', hint: 'Just this once' },
+            { value: 'week' as const, label: 'Every week', hint: 'Same time, every week' },
           ]}
           onChange={setRepeat}
         />
@@ -167,9 +168,9 @@ export function CreateSpark() {
           label="Level"
           value={skill}
           options={[
-            { value: 'any' as const, label: 'Any level' },
-            { value: 'beginner' as const, label: 'Beginner' },
-            { value: 'intermediate' as const, label: 'Intermediate' },
+            { value: 'any' as const, label: 'Any level', hint: 'Everyone welcome' },
+            { value: 'beginner' as const, label: 'Beginner', hint: 'New to it' },
+            { value: 'intermediate' as const, label: 'Intermediate', hint: 'Some experience' },
           ]}
           onChange={setSkill}
         />
@@ -182,8 +183,8 @@ export function CreateSpark() {
           label="Who can join"
           value={audience}
           options={[
-            { value: 'everyone' as const, label: 'Anyone' },
-            { value: 'verified' as const, label: 'Verified members only' },
+            { value: 'everyone' as const, label: 'Anyone', hint: 'Any neighbour' },
+            { value: 'verified' as const, label: 'Verified only', hint: 'Phone-verified members' },
           ]}
           onChange={setAudience}
         />

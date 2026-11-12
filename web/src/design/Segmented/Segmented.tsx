@@ -6,6 +6,8 @@ export interface SegmentedOption<T extends string | number> {
   label: string;
   /** A small count shown next to the label, e.g. unread messages. Hidden when 0. */
   badge?: number;
+  /** A short description under the label. Decorative: not read as part of the option's name. */
+  hint?: string;
 }
 
 export interface SegmentedProps<T extends string | number> {
@@ -46,7 +48,8 @@ export function Segmented<T extends string | number>({ label, value, options, on
             className={`sp-seg__opt${checked ? ' sp-seg__opt--on' : ''}`}
             onClick={() => onChange(o.value)}
           >
-            {o.label}
+            <span className="sp-seg__label">{o.label}</span>
+            {o.hint ? <span className="sp-seg__hint" aria-hidden="true">{o.hint}</span> : null}
             {o.badge ? ' ' : null}
             {o.badge ? <span className="sp-seg__badge">{o.badge > 99 ? '99+' : o.badge}</span> : null}
           </button>

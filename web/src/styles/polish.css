@@ -145,3 +145,15 @@
 .sp-create .sp-seg__opt.sp-seg__opt--on:hover {
   background: var(--primary); color: var(--on-primary); border-color: var(--primary); box-shadow: 0 12px 20px -14px var(--primary);
 }
+
+/* Create: each choice shows its label and a short line under it */
+.sp-create .sp-seg__opt { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; min-height: 72px; padding: 12px 14px; text-align: left; }
+.sp-create .sp-seg__label { font: 600 15px var(--font-head); }
+.sp-create .sp-seg__hint { font: 400 12px var(--font-body, inherit); color: var(--muted); line-height: 1.3; }
+.sp-create .sp-seg__opt--on .sp-seg__hint { color: rgba(255, 255, 255, 0.82); }
+.sp-create .sp-seg__opt--on .sp-seg__label { color: var(--on-primary); }
+
+/* the hero shows the Spark at a glance, and it follows the form */
+.sp-create__hero { padding: 20px; }
+.sp-create__heroMeta { font: 500 13px var(--font-mono); color: var(--muted); }
+.sp-create__heroText strong { font-size: 24px; }
