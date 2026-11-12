@@ -276,4 +276,34 @@ describe('SparkDetail', () => {
       expect(await screen.findByRole('radio', { name: /^Chat\s+3$/ })).toBeInTheDocument();
     });
   });
+
+  describe('sharing', () => {
+    it('offers Share to everyone, and opens the share dialog with the link', async () => {
+      route(() => json(spark({ myStatus: null })));
+      renderAt();
+      await screen.findByText('Study jam');
+      await userEvent.click(screen.getByRole('button', { name: 'Share' }));
+      expect(await screen.findByRole('heading', { name: 'Share this Spark' })).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Link to this Spark' })).toHaveValue(`${window.location.origin}/s/s1`);
+    });
+
+    it('opens by itself after a host creates a Spark (?share=1), with a celebration', async () => {
+      route(() => json(spark({ myStatus: 'host', members: [] })));
+      renderAt('/sparks/s1?share=1');
+      expect(await screen.findByRole('heading', { name: 'Your Spark is live' })).toBeInTheDocument();
+    });
+
+    it('opens normally for someone else who follows a ?share=1 link', async () => {
+      route(() => json(spark({ myStatus: null })));
+      renderAt('/sparks/s1?share=1');
+      expect(await screen.findByRole('heading', { name: 'Share this Spark' })).toBeInTheDocument();
+    });
+
+    it('closes, and does not reopen', async () => {
+      route(() => json(spark({ myStatus: 'host', members: [] })));
+      renderAt('/sparks/s1?share=1');
+      await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('heading', { name: 'Your Spark is live' })).not.toBeInTheDocument();
+    });
+  });
 });

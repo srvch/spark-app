@@ -1,15 +1,20 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import { CreateSpark } from './CreateSpark';
+
+function Where() {
+  const l = useLocation();
+  return <p data-testid="where">{l.pathname + l.search}</p>;
+}
 
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/create']}>
       <Routes>
         <Route path="/create" element={<CreateSpark />} />
-        <Route path="/sparks/:id" element={<p>detail page</p>} />
+        <Route path="/sparks/:id" element={<><p>detail page</p><Where /></>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -34,6 +39,7 @@ describe('CreateSpark', () => {
     await userEvent.click(screen.getByRole('button', { name: /create spark/i }));
 
     await screen.findByText('detail page');
+    expect(screen.getByTestId('where')).toHaveTextContent('/sparks/new-id?share=1'); // lands on the Spark with the share dialog open
     const body = JSON.parse(fetchFn.mock.calls.find(([u]) => String(u).endsWith('/api/sparks'))![1].body);
     expect(body).toMatchObject({
       title: 'Morning yoga', category: 'fitness', areaLabel: 'Koramangala',

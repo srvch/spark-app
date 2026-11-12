@@ -54,7 +54,7 @@ export function CreateSpark() {
           durationMin, capacity, joinMode,
         },
       });
-      navigate(`/sparks/${id}`);
+      navigate(`/sparks/${id}?share=1`); // land on the Spark with the share dialog open
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not create the Spark');
     } finally {

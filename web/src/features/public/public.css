@@ -1,0 +1,9 @@
+.sp-public__card { text-align: left; width: min(440px, 100%); gap: 16px; justify-items: stretch; padding: 24px; }
+.sp-public__brand { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font: 600 16px var(--font-head); letter-spacing: -0.02em; }
+.sp-public__brand .sp-logo { width: 32px; height: 32px; border-radius: 9px; }
+.sp-public__body { display: grid; gap: 16px; }
+.sp-public__body .sp-title, .sp-public__gone .sp-title { margin: 0; font-size: 28px; }
+.sp-public__cat { display: inline-flex; align-items: center; gap: 6px; }
+.sp-public__gone { display: grid; gap: 12px; }
+.sp-public__gone .sp-muted { margin: 0; }
+.sp-public__card .sp-detail__facts { margin: 0; padding: 0; list-style: none; }

@@ -6,6 +6,7 @@ import { AdminReports } from './features/admin/AdminReports';
 import { CreateSpark } from './features/sparks/CreateSpark';
 import { Inbox } from './features/inbox/Inbox';
 import { Profile } from './features/profile/Profile';
+import { PublicSpark } from './features/public/PublicSpark';
 import { Login } from './features/auth/Login';
 import { SparkDetail } from './features/sparks/SparkDetail';
 
@@ -13,6 +14,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/join/:id" element={<PublicSpark />} />
       <Route
         element={
           <RequireAuth>

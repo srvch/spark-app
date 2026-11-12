@@ -6,6 +6,7 @@ import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Segmented, Skeleton
 import { formatStart, isHostPanelOpen, startLabel } from '../../format';
 import { categoryMeta } from '../../lib/categories';
 import { ChatPanel } from '../chat/ChatPanel';
+import { ShareDialog } from '../share/ShareDialog';
 import { useChat } from '../chat/useChat';
 import { HostPanel, type HostMember } from './HostPanel';
 import { JoinBar } from './JoinBar';
@@ -42,6 +43,17 @@ export function SparkDetail() {
   const [blocked, setBlocked] = useState(false);
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
+  const sharing = params.get('share') === '1';
+  const setSharing = (open: boolean) =>
+    setParams(
+      (p) => {
+        const q = new URLSearchParams(p);
+        if (open) q.set('share', '1');
+        else q.delete('share');
+        return q;
+      },
+      { replace: true },
+    );
   const isMember = s?.myStatus === 'host' || s?.myStatus === 'joined';
   const tab = isMember && params.get('tab') === 'chat' ? 'chat' : 'details';
   const chat = useChat(id ?? '', { enabled: !!id && isMember, active: tab === 'chat', meId: user?.userId ?? null });
@@ -158,10 +170,16 @@ export function SparkDetail() {
   return (
     <article className="sp-detail">
       <header className="sp-detail__head">
-        <LinkButton to="/" variant="ghost" size="sm">
-          <Icon name="chevron-left" size={16} />
-          Back
-        </LinkButton>
+        <div className="sp-detail__top">
+          <LinkButton to="/" variant="ghost" size="sm">
+            <Icon name="chevron-left" size={16} />
+            Back
+          </LinkButton>
+          <Button variant="ghost" size="sm" onClick={() => setSharing(true)}>
+            <Icon name="share" size={16} />
+            Share
+          </Button>
+        </div>
         <div className="sp-detail__chips">
           <Chip category={s.category} icon={meta.icon}>
             {meta.label}
@@ -269,6 +287,7 @@ export function SparkDetail() {
       )}
         </>
       )}
+      <ShareDialog open={sharing} onOpenChange={setSharing} spark={{ id: s.id, title: s.title }} justCreated={s.myStatus === 'host'} />
     </article>
   );
 }

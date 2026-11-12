@@ -134,8 +134,10 @@ button.sp-chip:hover { transform: none; background: var(--surface-2); color: var
 /* ================= Spark detail: minimal ================= */
 .sp-detail { gap: 18px; padding-bottom: 8px; }
 .sp-detail__head { gap: 14px; }
-.sp-detail__head > .sp-btn { justify-self: start; min-height: 30px; padding: 0 10px 0 4px; margin-left: -4px; color: var(--muted); font-weight: 400; font-size: 13px; }
-.sp-detail__head > .sp-btn:hover { color: var(--text); background: transparent; }
+.sp-detail__top { display: flex; align-items: center; justify-content: space-between; }
+.sp-detail__top .sp-btn { min-height: 30px; color: var(--muted); font-weight: 400; font-size: 13px; }
+.sp-detail__top > a.sp-btn { padding: 0 10px 0 4px; margin-left: -4px; }
+.sp-detail__top .sp-btn:hover { color: var(--text); background: transparent; }
 .sp-detail__chips { justify-content: space-between; flex-wrap: nowrap; }
 .sp-detail__chips .sp-chip--cat { padding: 0; min-height: 0; border: 0; background: none; font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-text); }
 .sp-detail__chips .sp-chip--cat svg { color: var(--cat); }

@@ -1,0 +1,5 @@
+.sp-share { display: grid; gap: 18px; padding: 8px 4px 4px; }
+.sp-share .sp-title { margin: 0; font-size: 26px; }
+.sp-share__link { font-family: var(--font-mono); font-size: 13px; }
+.sp-share__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.sp-share__actions .sp-btn { flex: 1 1 auto; }
