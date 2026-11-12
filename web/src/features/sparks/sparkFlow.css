@@ -1,0 +1,17 @@
+.sp-flow { margin: 0; padding: 14px 14px 12px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface-1); overflow: hidden; }
+.sp-flow__stage { position: relative; }
+.sp-flow svg { display: block; width: 100%; height: auto; }
+.sp-flow__line { fill: none; stroke: var(--primary); stroke-opacity: 0.4; stroke-width: 1.4; stroke-dasharray: 4 5; }
+.sp-flow__dot { fill: var(--primary); }
+.sp-flow__dot--out { fill: var(--text-secondary); }
+.sp-flow__ring { fill: none; stroke: var(--primary); stroke-width: 1.2; }
+.sp-flow__hub { fill: var(--surface-2); stroke: var(--primary); stroke-width: 1.5; }
+.sp-flow__spark { fill: var(--primary); }
+.sp-flow__label { position: absolute; font: 500 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.sp-flow__label--in { left: 0; top: 0; }
+.sp-flow__label--hub { left: 50%; top: 0; transform: translateX(-50%); }
+.sp-flow__cat {
+  position: absolute; right: 0; width: 34px; height: 34px; transform: translateY(-50%); object-fit: contain;
+  background: var(--surface-2); border-radius: 12px; padding: 3px; border: 1px solid var(--border);
+}
+.sp-flow figcaption { margin-top: 8px; font: 500 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-align: center; }
