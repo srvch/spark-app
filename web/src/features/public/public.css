@@ -7,3 +7,4 @@
 .sp-public__gone { display: grid; gap: 12px; }
 .sp-public__gone .sp-muted { margin: 0; }
 .sp-public__card .sp-detail__facts { margin: 0; padding: 0; list-style: none; }
+.sp-public__card .sp-title::after { margin-inline: 0; }
