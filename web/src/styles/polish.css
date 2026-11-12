@@ -169,3 +169,4 @@
 .sp-filters .sp-filterrow .sp-pillselect__btn { position: relative; }
 .sp-shell:not([data-bp='phone']) .sp-filters .sp-filterrow .sp-chip,
 .sp-shell:not([data-bp='phone']) .sp-filters .sp-filterrow .sp-pillselect__btn { height: 60px; min-height: 60px; padding: 8px 0 6px; }
+.sp-filters .sp-filterrow .sp-chip, .sp-shell:not([data-bp='phone']) .sp-filters .sp-filterrow .sp-chip { text-align: left; justify-content: flex-start; align-items: flex-start; }
