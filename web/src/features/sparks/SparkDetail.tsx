@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { useAuth } from '../../auth';
 import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Segmented, Skeleton, buttonClass } from '../../design';
@@ -7,6 +7,7 @@ import { formatStart, isHostPanelOpen, startLabel } from '../../format';
 import { categoryMeta } from '../../lib/categories';
 import { ChatPanel } from '../chat/ChatPanel';
 import { ShareDialog } from '../share/ShareDialog';
+import { ReportDialog, type ReportTarget } from '../trust/ReportDialog';
 import { useChat } from '../chat/useChat';
 import { HostPanel, type HostMember } from './HostPanel';
 import { JoinBar } from './JoinBar';
@@ -119,20 +120,7 @@ export function SparkDetail() {
     }
   }
 
-  async function report(targetId: string) {
-    const reason = window.prompt('What is wrong?');
-    if (!reason || busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await api('/reports', { body: { targetType: 'spark', targetId, reason } });
-      setNotice('Thanks, we will review this.');
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not send the report');
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [reporting, setReporting] = useState<ReportTarget | null>(null);
 
   if (error && !s) {
     return (
@@ -198,7 +186,7 @@ export function SparkDetail() {
           </li>
           <li>
             <Icon name="user" size={16} />
-            <span>hosted by {s.hostName ?? 'a neighbour'}</span>
+            <span>hosted by <Link to={`/people/${s.hostId}`}>{s.hostName ?? 'a neighbour'}</Link></span>
           </li>
         </ul>
       </header>
@@ -263,7 +251,7 @@ export function SparkDetail() {
 
       {!isHost && (
         <div className="sp-detail__footer">
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void report(s.id)}>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => setReporting({ targetType: 'spark', targetId: s.id, what: 'this Spark' })}>
             Report
           </Button>
           {!blocked && (
@@ -295,6 +283,7 @@ export function SparkDetail() {
         </>
       )}
       <ShareDialog open={sharing} onOpenChange={setSharing} spark={{ id: s.id, title: s.title }} justCreated={s.myStatus === 'host'} />
+          <ReportDialog target={reporting} onClose={() => setReporting(null)} onSent={() => setNotice('Thanks, we will review this.')} />
     </article>
   );
 }

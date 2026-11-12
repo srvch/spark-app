@@ -67,7 +67,8 @@ describe('SparkDetail', () => {
     expect(await screen.findByRole('heading', { name: 'Study jam' })).toBeInTheDocument();
     expect(screen.getByText('Study')).toBeInTheDocument();
     expect(screen.getByText(/Koramangala/)).toBeInTheDocument();
-    expect(screen.getByText(/hosted by Asha/)).toBeInTheDocument();
+    expect(screen.getByText(/hosted by/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Asha' })).toHaveAttribute('href', expect.stringMatching(/^\/people\//));
     expect(screen.getByText('3 of 6 joined')).toBeInTheDocument();
     expect(screen.getByText(/in (59|60) min|in 1 h/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /back/i })).toHaveAttribute('href', '/');

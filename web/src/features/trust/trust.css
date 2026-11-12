@@ -1,0 +1,14 @@
+/* Profile page and report dialog. Uses the same card, pill and mono-label language as the rest of the app. */
+.sp-profile { display: grid; gap: 16px; padding: 20px 16px 96px; max-width: 560px; margin: 0 auto; }
+.sp-profile__head { display: flex; gap: 14px; align-items: center; }
+.sp-profile__avatar { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border); font: 600 22px var(--font-head); color: var(--accent-text); flex: none; }
+.sp-profile__bio { margin: 0; line-height: 1.55; }
+.sp-profile__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0; }
+.sp-profile__stats > div { border: 1px solid var(--card-edge); background: var(--card-tint); border-radius: 14px; padding: 12px; text-align: center; }
+.sp-profile__stats dt { font: 400 11px var(--font-mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.sp-profile__stats dd { margin: 4px 0 0; font: 600 22px var(--font-head); }
+.sp-profile__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.sp-profile__spark { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--card-edge); border-radius: 14px; background: var(--card-tint); color: inherit; text-decoration: none; }
+.sp-report__reasons { border: 0; padding: 0; margin: 0; }
+.sp-report__reason { display: flex; gap: 10px; align-items: center; min-height: 40px; }
+.sp-report { display: grid; gap: 14px; }

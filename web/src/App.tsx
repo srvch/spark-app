@@ -1,3 +1,4 @@
+import { ProfilePage } from './features/trust/ProfilePage';
 import { Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './auth';
 import { AppShell } from './features/shell/AppShell';
@@ -28,6 +29,7 @@ export function AppRoutes() {
         <Route path="inbox" element={<Inbox />} />
         <Route path="profile" element={<Profile />} />
         <Route path="admin" element={<AdminReports />} />
+        <Route path="people/:id" element={<ProfilePage />} />
       </Route>
       <Route path="*" element={<p className="sp-center sp-muted">Page not found</p>} />
     </Routes>
