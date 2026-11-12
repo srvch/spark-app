@@ -12,7 +12,14 @@
   --primary-fill: #076F51;
   --on-primary: #FFFFFF;
   --accent-text: #076F51;
-  --accent-soft: #E3F3EC;
+  --accent-soft: #EAF2EE;
+  /* Mint is an accent (buttons, active states, bars), not a wash: surfaces stay warm paper with only a faint hint of it. */
+  --glow-a: color-mix(in srgb, var(--primary) 9%, transparent);
+  --glow-b: color-mix(in srgb, var(--primary) 4%, transparent);
+  --edge: color-mix(in srgb, var(--primary) 24%, var(--border));
+  --card-tint: var(--surface);
+  --card-edge: var(--border);
+  --tint-soft: color-mix(in srgb, var(--primary) 8%, transparent);
   --ok: #1E7B54;
   --danger: #B4332A;
 
@@ -66,7 +73,14 @@
     --primary-fill: #3DDC97;
     --on-primary: #06140E;
     --accent-text: #3DDC97;
-    --accent-soft: #15291F;
+    --accent-soft: #1C2520;
+    /* Dark: mint stays on buttons and active states; surfaces stay near-black instead of washing green. */
+    --glow-a: color-mix(in srgb, var(--primary) 6%, transparent);
+    --glow-b: color-mix(in srgb, var(--primary) 3%, transparent);
+    --edge: color-mix(in srgb, var(--primary) 18%, var(--border));
+    --card-tint: var(--surface);
+    --card-edge: var(--border);
+    --tint-soft: color-mix(in srgb, var(--primary) 7%, transparent);
     --ok: #5BD39A;
     --danger: #F08A82;
 
@@ -97,7 +111,14 @@
   --primary-fill: #3DDC97;
   --on-primary: #06140E;
   --accent-text: #3DDC97;
-  --accent-soft: #15291F;
+  --accent-soft: #1C2520;
+  /* Dark: mint stays on buttons and active states; surfaces stay near-black instead of washing green. */
+  --glow-a: color-mix(in srgb, var(--primary) 6%, transparent);
+  --glow-b: color-mix(in srgb, var(--primary) 3%, transparent);
+  --edge: color-mix(in srgb, var(--primary) 18%, var(--border));
+  --card-tint: var(--surface);
+  --card-edge: var(--border);
+  --tint-soft: color-mix(in srgb, var(--primary) 7%, transparent);
   --ok: #5BD39A;
   --danger: #F08A82;
 

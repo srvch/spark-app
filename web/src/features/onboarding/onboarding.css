@@ -19,7 +19,7 @@
 .sp-onb__action > svg { flex: none; margin-top: 2px; color: var(--primary); }
 .sp-onb__action > div { display: grid; gap: 8px; justify-items: start; min-width: 0; }
 .sp-onb__action .sp-muted { font-size: 14px; line-height: 1.45; }
-.sp-onb__tip { font-size: 13px; line-height: 1.5; padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--primary) 40%, var(--border)); border-radius: 14px; margin: 0; }
+.sp-onb__tip { font-size: 13px; line-height: 1.5; padding: 12px 14px; border: 1px dashed var(--edge); border-radius: 14px; margin: 0; }
 
 .sp-onb__foot { display: flex; gap: 10px; margin-top: 4px; }
 .sp-onb__foot .sp-btn--lg { flex: 1; }

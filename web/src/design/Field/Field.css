@@ -16,7 +16,7 @@
 }
 textarea.sp-input { padding: 12px 14px; resize: vertical; min-height: 88px; }
 .sp-input::placeholder { color: var(--muted); opacity: 0.8; }
-.sp-input:hover { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); }
+.sp-input:hover { border-color: var(--edge); }
 .sp-input:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
 .sp-input[aria-invalid='true'] { border-color: var(--danger); }
 

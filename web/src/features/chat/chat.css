@@ -1,5 +1,5 @@
 .sp-chat { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
-.sp-chat__note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--primary) 40%, var(--border)); border-radius: 14px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.sp-chat__note { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border: 1px dashed var(--edge); border-radius: 14px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .sp-chat__note svg { flex: none; margin-top: 2px; color: var(--primary); }
 .sp-chat__log { flex: 1; }
 .sp-chat__empty { padding: 24px 8px; text-align: center; }
@@ -16,7 +16,7 @@
 .sp-chat__meta { margin: 0 6px 3px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--muted); }
 .sp-chat__bubble { padding: 9px 13px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
 .sp-chat__msg--other .sp-chat__bubble { border-bottom-left-radius: 6px; }
-.sp-chat__msg--mine .sp-chat__bubble { border-bottom-right-radius: 6px; background: color-mix(in srgb, var(--primary) 16%, var(--surface)); border-color: color-mix(in srgb, var(--primary) 32%, var(--border)); }
+.sp-chat__msg--mine .sp-chat__bubble { border-bottom-right-radius: 6px; background: color-mix(in srgb, var(--primary) 16%, var(--surface)); border-color: var(--edge); }
 .sp-chat__msg.is-sending .sp-chat__bubble { opacity: 0.6; }
 .sp-chat__msg.is-failed .sp-chat__bubble { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
 .sp-chat__retry { margin: 4px 6px 0; padding: 0; border: 0; background: none; color: var(--danger); font-size: 12px; font-weight: 500; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
@@ -31,7 +31,7 @@
   align-items: flex-end;
   gap: 8px;
   padding: 8px 8px 8px 16px;
-  border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+  border: 1px solid var(--edge);
   border-radius: 24px;
   background: var(--surface);
   box-shadow: var(--shadow-float);
@@ -41,7 +41,7 @@
 
 .sp-chat__closed { position: sticky; bottom: 0; margin: auto 0 0; padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); text-align: center; color: var(--muted); }
 
-.sp-chat__new { position: sticky; bottom: 70px; z-index: 3; align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border)); border-radius: 999px; background: var(--surface); color: var(--accent-text); font-size: 13px; font-weight: 500; box-shadow: var(--shadow-float); cursor: pointer; }
+.sp-chat__new { position: sticky; bottom: 70px; z-index: 3; align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid var(--edge); border-radius: 999px; background: var(--surface); color: var(--accent-text); font-size: 13px; font-weight: 500; box-shadow: var(--shadow-float); cursor: pointer; }
 .sp-chat__new:hover { border-color: var(--primary); }
 
 /* Scroll to the newest message so it stops above the composer (and, on phones, the tab bar), not under them. */

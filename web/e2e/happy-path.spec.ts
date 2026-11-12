@@ -11,6 +11,9 @@ test('host creates a Spark, another user finds it, joins, and sees the venue', a
   await hostPage.getByLabel('Title').fill(title);
   await hostPage.getByLabel('Exact venue').fill('Table by the window, Blue Tokai');
   await hostPage.getByRole('button', { name: 'Create Spark' }).click();
+  // a new Spark opens its share dialog; close it to carry on
+  await expect(hostPage.getByRole('heading', { name: 'Your Spark is live' })).toBeVisible();
+  await hostPage.getByRole('button', { name: 'Close' }).click();
   await expect(hostPage.getByRole('heading', { name: title })).toBeVisible();
 
   await guestPage.reload();

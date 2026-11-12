@@ -1,7 +1,7 @@
 .sp-profile { display: grid; gap: 18px; padding: 28px 26px 24px; align-content: start; }
 .sp-profile .sp-title { margin: 0; }
 
-.sp-profile__id { display: flex; gap: 16px; align-items: flex-start; padding: 16px; border: 1px solid color-mix(in srgb, var(--primary) 16%, var(--border)); border-radius: 18px; background: color-mix(in srgb, var(--primary) 4%, var(--surface)); }
+.sp-profile__id { display: flex; gap: 16px; align-items: flex-start; padding: 16px; border: 1px solid var(--card-edge); border-radius: 18px; background: var(--card-tint); }
 .sp-avatar { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 60%, var(--accent-2))); color: var(--on-primary); font: 600 24px var(--font-head); }
 .sp-profile__who { display: grid; gap: 4px; justify-items: start; min-width: 0; }
 .sp-profile__name { font: 600 20px var(--font-head); letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -22,7 +22,7 @@
 .sp-profile__row span { flex: 1; }
 .sp-profile__row svg:first-child { color: var(--primary); }
 .sp-profile__row svg:last-child { color: var(--muted); transform: rotate(180deg); }
-.sp-profile__guest { display: grid; gap: 12px; padding: 16px; border: 1px dashed color-mix(in srgb, var(--primary) 40%, var(--border)); border-radius: 18px; }
+.sp-profile__guest { display: grid; gap: 12px; padding: 16px; border: 1px dashed var(--edge); border-radius: 18px; }
 .sp-profile__guest .sp-muted { font-size: 14px; line-height: 1.55; }
 
 button.sp-profile__row { width: 100%; margin: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
