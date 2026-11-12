@@ -10,6 +10,7 @@ import { AuthProvider } from './auth';
 import { AppRoutes } from './App';
 import { MotionRoot } from './lib/MotionRoot';
 import './styles/srvch.css';
+import './styles/depth.css';
 import { initTheme } from './lib/theme';
 import { installPointerEffects } from './lib/effects';
 

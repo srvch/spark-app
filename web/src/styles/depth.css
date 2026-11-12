@@ -1,0 +1,105 @@
+/* Depth: panels, the phone sheet and cards read as raised, layered surfaces.
+   Built from three light cues only (a top highlight, a soft bottom shade and a stack of shadows),
+   so it works in both themes and keeps the mint accent. Loaded after srvch.css on purpose. */
+
+:root {
+  --hi: rgba(255, 255, 255, 0.95);           /* lit top edge */
+  --lo: rgba(28, 27, 25, 0.05);              /* shaded bottom edge */
+  --sheen: rgba(255, 255, 255, 0.7);         /* soft light falling from the top of a panel */
+  --card-top: #FFFFFF;
+  --card-bottom: #F7F5F1;
+  --depth-panel:
+    0 1px 1px rgba(28, 27, 25, 0.06),
+    0 6px 12px -2px rgba(28, 27, 25, 0.06),
+    0 22px 40px -12px rgba(28, 27, 25, 0.16),
+    0 48px 90px -30px rgba(28, 27, 25, 0.22);
+  --depth-sheet:
+    0 -1px 1px rgba(28, 27, 25, 0.06),
+    0 -8px 16px -4px rgba(28, 27, 25, 0.08),
+    0 -22px 48px -14px rgba(28, 27, 25, 0.18);
+  --depth-card: 0 1px 1px rgba(28, 27, 25, 0.05), 0 6px 12px -8px rgba(28, 27, 25, 0.22);
+  --depth-card-hover: 0 2px 2px rgba(28, 27, 25, 0.06), 0 14px 26px -12px rgba(28, 27, 25, 0.3);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --hi: rgba(255, 255, 255, 0.075);
+    --lo: rgba(0, 0, 0, 0.45);
+    --sheen: rgba(255, 255, 255, 0.045);
+    --card-top: #222220;
+    --card-bottom: #1A1A18;
+    --depth-panel:
+      0 1px 1px rgba(0, 0, 0, 0.5),
+      0 8px 16px -2px rgba(0, 0, 0, 0.45),
+      0 26px 48px -12px rgba(0, 0, 0, 0.6),
+      0 56px 100px -30px rgba(0, 0, 0, 0.7);
+    --depth-sheet:
+      0 -1px 1px rgba(0, 0, 0, 0.5),
+      0 -10px 20px -4px rgba(0, 0, 0, 0.45),
+      0 -26px 56px -14px rgba(0, 0, 0, 0.65);
+    --depth-card: 0 1px 1px rgba(0, 0, 0, 0.5), 0 8px 14px -8px rgba(0, 0, 0, 0.7);
+    --depth-card-hover: 0 2px 2px rgba(0, 0, 0, 0.5), 0 16px 28px -12px rgba(0, 0, 0, 0.8);
+  }
+}
+:root[data-theme='dark'] {
+  --hi: rgba(255, 255, 255, 0.075);
+  --lo: rgba(0, 0, 0, 0.45);
+  --sheen: rgba(255, 255, 255, 0.045);
+  --card-top: #222220;
+  --card-bottom: #1A1A18;
+  --depth-panel:
+    0 1px 1px rgba(0, 0, 0, 0.5),
+    0 8px 16px -2px rgba(0, 0, 0, 0.45),
+    0 26px 48px -12px rgba(0, 0, 0, 0.6),
+    0 56px 100px -30px rgba(0, 0, 0, 0.7);
+  --depth-sheet:
+    0 -1px 1px rgba(0, 0, 0, 0.5),
+    0 -10px 20px -4px rgba(0, 0, 0, 0.45),
+    0 -26px 56px -14px rgba(0, 0, 0, 0.65);
+  --depth-card: 0 1px 1px rgba(0, 0, 0, 0.5), 0 8px 14px -8px rgba(0, 0, 0, 0.7);
+  --depth-card-hover: 0 2px 2px rgba(0, 0, 0, 0.5), 0 16px 28px -12px rgba(0, 0, 0, 0.8);
+}
+
+/* ---- Panels: a slab with a lit top edge, a faint sheen and a long cast shadow ---- */
+.sp-panel, .sp-sheet, .sp-dialog, .sp-drawer, .sp-signin__card {
+  background:
+    linear-gradient(180deg, var(--sheen), transparent 22%),
+    radial-gradient(70% 55% at 100% 0%, var(--glow-a), transparent 70%),
+    radial-gradient(60% 45% at 0% 100%, var(--glow-b), transparent 70%),
+    var(--surface);
+  box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 0 var(--lo), var(--depth-panel);
+}
+.sp-sheet {
+  box-shadow: inset 0 1px 0 var(--hi), var(--depth-sheet);
+}
+/* the grab handle looks pressed into the slab */
+.sp-sheet__handle span { background: var(--border); box-shadow: inset 0 1px 1px var(--lo), 0 1px 0 var(--hi); }
+
+/* ---- Cards: raised tiles that lift towards you on hover and press down when tapped ---- */
+.sp-row__link, .sp-inbox__item, .sp-admin__card, .sp-person {
+  background: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+  box-shadow: inset 0 1px 0 var(--hi), var(--depth-card);
+}
+.sp-row__link:hover, a.sp-inbox__item:hover {
+  box-shadow: inset 0 1px 0 var(--hi), var(--depth-card-hover), 0 12px 28px -20px var(--primary);
+}
+.sp-row__link:active, a.sp-inbox__item:active {
+  transform: translateY(0) scale(0.995);
+  box-shadow: inset 0 2px 6px var(--lo), 0 1px 0 var(--hi);
+}
+@media (hover: hover) {
+  .sp-row__link { transform-origin: 50% 100%; }
+  .sp-row__link:hover { transform: perspective(900px) translateY(-3px) rotateX(2.5deg); }
+}
+
+/* icon tiles and pills get a little bevel too */
+.sp-row__icon { box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 2px var(--lo); }
+.sp-filters > .sp-seg .sp-seg__opt--on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 88%, #fff), var(--primary));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 1px rgba(0, 0, 0, 0.18), 0 8px 14px -8px var(--primary);
+}
+.sp-filters > .sp-seg .sp-seg__opt:not(.sp-seg__opt--on) { box-shadow: inset 0 1px 0 var(--hi), 0 1px 1px var(--lo); }
+.sp-pillselect__btn, .sp-search { box-shadow: inset 0 1px 2px var(--lo), 0 1px 0 var(--hi); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-row__link:hover, .sp-row__link:active { transform: none; }
+}
