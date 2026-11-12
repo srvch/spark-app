@@ -4,7 +4,7 @@ import { api, ApiError } from '../../api';
 import { useAuth } from '../../auth';
 import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Segmented, Skeleton, buttonClass } from '../../design';
 import { formatStart, isHostPanelOpen, startLabel } from '../../format';
-import { categoryMeta } from '../../lib/categories';
+import { CATEGORY_IMAGE, categoryMeta } from '../../lib/categories';
 import { isCheckInOpen, SKILL_LABELS } from '../../lib/checkIn';
 import { ChatPanel } from '../chat/ChatPanel';
 import { ShareDialog } from '../share/ShareDialog';
@@ -167,7 +167,7 @@ export function SparkDetail() {
   return (
     <article className="sp-detail" style={{ '--cat': `var(${meta.cssVar})` } as CSSProperties}>
       <div className="sp-detail__hero" aria-hidden="true">
-        <Icon name={meta.icon} size={56} />
+        <img src={CATEGORY_IMAGE[s.category as keyof typeof CATEGORY_IMAGE]} alt="" width={84} height={84} />
       </div>
       <header className="sp-detail__head">
         <div className="sp-detail__top">

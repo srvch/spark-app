@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { Button, Field, Icon, PillSelect, Segmented } from '../../design';
 import { FALLBACK_PLACE, type Place } from '../../format';
-import { CATEGORY_META, CATEGORY_ORDER, type Category } from '../../lib/categories';
+import { CATEGORY_IMAGE, CATEGORY_META, CATEGORY_ORDER, type Category } from '../../lib/categories';
 import { useBrowseOptional } from '../shell/ShellContext';
 import { PlacePicker } from './PlacePicker';
 import './create.css';
@@ -71,7 +71,7 @@ export function CreateSpark() {
     <form className="sp-form" onSubmit={submit}>
       <div className="sp-create__hero" style={{ '--cat': `var(${CATEGORY_META[category].cssVar})` } as CSSProperties}>
         <span className="sp-create__heroIcon" aria-hidden="true">
-          <Icon name={CATEGORY_META[category].icon} size={34} />
+          <img src={CATEGORY_IMAGE[category]} alt="" width={52} height={52} />
         </span>
         <span className="sp-create__heroText">
           <span className="sp-create__heroKicker">{CATEGORY_META[category].label}</span>
@@ -102,7 +102,7 @@ export function CreateSpark() {
               onClick={() => setCategory(c)}
             >
               <span className="sp-cattile__icon" aria-hidden="true">
-                <Icon name={CATEGORY_META[c].icon} size={22} />
+                <img src={CATEGORY_IMAGE[c]} alt="" width={40} height={40} />
               </span>
               <span className="sp-cattile__label">{CATEGORY_META[c].label}</span>
             </button>

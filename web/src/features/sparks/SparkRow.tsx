@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, CapacityBar, Icon } from '../../design';
+import { Badge, CapacityBar } from '../../design';
 import { formatDistance, startLabel, type SparkSummary } from '../../format';
-import { categoryMeta } from '../../lib/categories';
+import { CATEGORY_IMAGE, categoryMeta } from '../../lib/categories';
 
 const STATUS_LABEL = { host: 'Hosting', joined: 'Joined', requested: 'Requested' } as const;
 
@@ -22,7 +22,7 @@ export function SparkRow({ spark, index, selected = false, onHover }: { spark: S
       <Link to={`/sparks/${spark.id}`} className="sp-card" aria-current={selected ? 'true' : undefined}>
         <span className="sp-card__cover">
           <span className="sp-card__icon" aria-hidden="true">
-            <Icon name={meta.icon} size={26} />
+            <img src={CATEGORY_IMAGE[spark.category as keyof typeof CATEGORY_IMAGE]} alt="" width={40} height={40} />
           </span>
           {when.tone === 'muted' ? (
             <span className="sp-card__when sp-card__when--muted">{when.text}</span>

@@ -26,3 +26,13 @@ export function isCategory(v: string): v is Category {
 export function categoryMeta(v: string): CategoryMeta {
   return isCategory(v) ? CATEGORY_META[v] : { label: v, icon: 'compass', cssVar: '--muted' };
 }
+
+/** 3D artwork for each category (Microsoft Fluent Emoji, MIT; see public/icons3d/README.md). */
+export const CATEGORY_IMAGE: Record<Category, string> = {
+  study: '/icons3d/study.png',
+  fitness: '/icons3d/fitness.png',
+  cowork: '/icons3d/cowork.png',
+  hobby: '/icons3d/hobby.png',
+  gaming: '/icons3d/gaming.png',
+  volunteer: '/icons3d/volunteer.png',
+};
