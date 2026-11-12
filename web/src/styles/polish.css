@@ -167,3 +167,5 @@
 .sp-filters .sp-filterrow .sp-chip::after { top: 50%; }
 .sp-filters .sp-filterrow .sp-pillselect__btn .sp-pillselect__chev, .sp-filters .sp-filterrow .sp-pillselect__btn svg { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
 .sp-filters .sp-filterrow .sp-pillselect__btn { position: relative; }
+.sp-shell:not([data-bp='phone']) .sp-filters .sp-filterrow .sp-chip,
+.sp-shell:not([data-bp='phone']) .sp-filters .sp-filterrow .sp-pillselect__btn { height: 60px; min-height: 60px; padding: 8px 0 6px; }
