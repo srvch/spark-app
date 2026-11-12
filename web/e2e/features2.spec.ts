@@ -13,7 +13,6 @@ test('a full Spark takes people onto the waitlist, and the host dashboard shows 
   await host.getByLabel('Title').fill(title);
   await host.getByLabel('Exact venue').fill('Court 2, Indoor Stadium');
   await host.getByLabel('Max people').fill('2');
-  await host.getByRole('radio', { name: 'Beginner' }).click();
   await host.getByRole('button', { name: 'Create Spark' }).click();
   await expect(host.getByRole('heading', { name: 'Your Spark is live' })).toBeVisible();
   await host.getByRole('button', { name: 'Close' }).click();
