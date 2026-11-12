@@ -139,6 +139,7 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
       if (action === 'cancel_spark') await cancel(targetId);
       if (action === 'suspend_user') {
         await c.query('UPDATE users SET suspended_at = COALESCE(suspended_at, now()) WHERE id = $1', [targetId]);
+        await c.query(`UPDATE spark_series SET status = 'ended' WHERE host_id = $1`, [targetId]);
         const hosted = await c.query(`SELECT id FROM sparks WHERE host_id = $1 AND status = 'active' AND ends_at > now()`, [targetId]);
         for (const sp of hosted.rows) await cancel(sp.id);
       }

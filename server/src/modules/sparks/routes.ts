@@ -2,9 +2,11 @@ import type { FastifyInstance } from 'fastify';
 import { requireAuth } from '../../lib/auth';
 import type { Deps } from '../../deps';
 import { z } from 'zod';
-import { CATEGORIES, createSparkSchema, updateSparkSchema } from './schema';
+import { CATEGORIES, createSparkRequestSchema, updateSparkSchema } from './schema';
 import { AppError } from '../../errors';
+import { notifyFollowers } from '../follows/service';
 import { buildIcs } from './calendar';
+import { endSeries } from './series';
 import { cancelSpark, createSpark, getSpark, listMine, listNearby, updateSpark } from './service';
 
 const nearbySchema = z.object({
@@ -38,9 +40,15 @@ export function registerSparkRoutes(app: FastifyInstance, deps: Deps): void {
       .send(file);
   });
 
+  app.post('/sparks/:id/end-series', { preHandler: requireAuth }, async (req) => {
+    await endSeries(deps, req.userId, (req.params as { id: string }).id);
+    return { ok: true };
+  });
+
   app.post('/sparks', { preHandler: requireAuth }, async (req, reply) => {
-    const input = createSparkSchema.parse(req.body);
-    const id = await createSpark(deps, req.userId, input);
+    const { repeat, ...input } = createSparkRequestSchema.parse(req.body);
+    const id = await createSpark(deps, req.userId, input, new Date(), repeat);
+    await notifyFollowers(deps, id);
     return reply.status(201).send({ id });
   });
 

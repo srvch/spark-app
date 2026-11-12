@@ -39,3 +39,9 @@ export const updateSparkSchema = createSparkSchema.partial().refine(
   (v) => (v.lat === undefined) === (v.lng === undefined),
   { message: 'lat and lng must be updated together' },
 );
+
+/** "Every week", ending after 4, 8 or 12 occurrences, or never (until the host stops it). */
+export const repeatSchema = z.object({ every: z.literal('week'), times: z.union([z.literal(4), z.literal(8), z.literal(12)]).optional() });
+export type Repeat = z.infer<typeof repeatSchema>;
+
+export const createSparkRequestSchema = createSparkSchema.extend({ repeat: repeatSchema.optional() });

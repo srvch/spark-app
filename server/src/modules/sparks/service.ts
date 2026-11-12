@@ -5,9 +5,10 @@ import { fuzzPoint } from '../../lib/fuzz';
 import { assertNotSuspended } from '../../lib/suspension';
 import type { Deps } from '../../deps';
 import { withNotifications } from '../notifications/service';
-import type { Category, SparkInput } from './schema';
+import type { Category, Repeat, SparkInput } from './schema';
 
 const MAX_ACTIVE_HOSTED = 5;
+const MAX_ACTIVE_SERIES = 3;
 const MAX_LEAD_MS = 7 * 24 * 3_600_000;
 
 function assertStartWindow(startsAt: Date, now: Date): void {
@@ -20,7 +21,7 @@ function assertStartWindow(startsAt: Date, now: Date): void {
 // Numbers only (enforced by the parameter types); never pass strings into this helper.
 const point = (lat: number, lng: number) => `ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography`;
 
-export async function createSpark(deps: Deps, hostId: string, input: SparkInput, now = new Date()): Promise<string> {
+export async function createSpark(deps: Deps, hostId: string, input: SparkInput, now = new Date(), repeat?: Repeat): Promise<string> {
   assertStartWindow(input.startsAt, now);
   const f = fuzzPoint(input.lat, input.lng);
   const endsAt = new Date(input.startsAt.getTime() + input.durationMin * 60_000);
@@ -46,6 +47,19 @@ export async function createSpark(deps: Deps, hostId: string, input: SparkInput,
       ],
     );
     await c.query(`INSERT INTO joins (spark_id, user_id, status) VALUES ($1, $2, 'joined')`, [rows[0].id, hostId]);
+    if (repeat) {
+      const { rows: active } = await c.query(`SELECT count(*)::int AS n FROM spark_series WHERE host_id = $1 AND status = 'active'`, [hostId]);
+      if (active[0].n >= MAX_ACTIVE_SERIES) throw new AppError(429, 'series_limit', `You can run up to ${MAX_ACTIVE_SERIES} repeating Sparks`);
+      const next = new Date(input.startsAt.getTime() + 7 * 86_400_000);
+      const { rows: series } = await c.query(
+        `INSERT INTO spark_series (host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
+           duration_min, capacity, join_mode, next_starts_at, remaining)
+         SELECT host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
+           duration_min, capacity, join_mode, $2, $3 FROM sparks WHERE id = $1 RETURNING id`,
+        [rows[0].id, next, repeat.times ? repeat.times - 1 : null],
+      );
+      await c.query('UPDATE sparks SET series_id = $1 WHERE id = $2', [series[0].id, rows[0].id]);
+    }
     return rows[0].id as string;
   });
 }
@@ -167,6 +181,8 @@ export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
   exactLat?: number;
   exactLng?: number;
   members?: { userId: string; displayName: string | null; status: string }[];
+  recurring: boolean;
+  seriesActive: boolean;
 };
 
 export const SUMMARY_COLS = `
@@ -232,7 +248,8 @@ export async function getSpark(deps: Deps, viewerId: string, sparkId: string): P
   const { rows } = await deps.db.query(
     `SELECT ${SUMMARY_COLS}, s.description, s.host_id, s.status, s.venue_text,
        ST_Y(s.exact_point::geometry) AS exact_lat, ST_X(s.exact_point::geometry) AS exact_lng,
-       u.display_name AS host_name,
+       u.display_name AS host_name, s.series_id,
+       (SELECT sr.status = 'active' FROM spark_series sr WHERE sr.id = s.series_id) AS series_active,
        (SELECT j.status FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1) AS my_join
      FROM sparks s JOIN users u ON u.id = s.host_id
      WHERE s.id = $2 AND ${notBlockedSql('$1')}`,
@@ -249,6 +266,8 @@ export async function getSpark(deps: Deps, viewerId: string, sparkId: string): P
     hostName: r.host_name,
     status: r.status,
     myStatus: isHost ? 'host' : (r.my_join ?? null),
+    recurring: r.series_id !== null,
+    seriesActive: r.series_active === true,
   };
   if (isHost || r.my_join === 'joined') {
     if (r.venue_text !== null) detail.venueText = r.venue_text;

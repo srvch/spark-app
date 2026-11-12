@@ -7,6 +7,7 @@ import { WebPushSender } from './lib/push';
 import { NominatimGeocoder } from './lib/geocoder';
 import { startRetentionJob } from './jobs/retention';
 import { startReminderJob } from './jobs/reminders';
+import { startSeriesJob } from './jobs/series';
 
 assertProductionConfig(config);
 
@@ -23,3 +24,4 @@ await app.listen({ port: config.port, host: '0.0.0.0' });
 console.log(`Spark API listening on :${config.port}`);
 startRetentionJob(deps.db);
 startReminderJob(deps);
+startSeriesJob(deps);

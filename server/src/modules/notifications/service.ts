@@ -12,7 +12,9 @@ export type NotificationType =
   | 'removed_from_spark'
   | 'chat_message'
   | 'reminder_60'
-  | 'reminder_15';
+  | 'reminder_15'
+  | 'followed_spark'
+  | 'series_next';
 
 export interface NotificationInput {
   userId: string;
@@ -33,6 +35,8 @@ const TITLES: Record<NotificationType, string> = {
   chat_message: 'New messages in a Spark',
   reminder_60: 'A Spark starts in 1 hour',
   reminder_15: 'A Spark starts in 15 minutes',
+  followed_spark: 'A new Spark from someone you follow',
+  series_next: 'Your regular Spark is on again',
 };
 
 /** Types whose text names the Spark ('Starts in 1 hour: Board games'). */
@@ -40,6 +44,8 @@ const TITLE_WITH_SPARK: Partial<Record<NotificationType, (sparkTitle: string) =>
   chat_message: (t) => `New messages in ${t}`,
   reminder_60: (t) => `Starts in 1 hour: ${t}`,
   reminder_15: (t) => `Starts in 15 minutes: ${t}`,
+  followed_spark: (t) => `New Spark: ${t}`,
+  series_next: (t) => `On again: ${t}`,
 };
 
 /** Where tapping the push should land. Chat goes straight to the chat tab. */
