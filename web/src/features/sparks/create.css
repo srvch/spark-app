@@ -120,3 +120,75 @@
 .cs .sp-seg { gap: 8px; }
 .cs-field { gap: 10px; }
 .cs-card { gap: 20px; }
+
+/* ===== Portfolio theme (srvch.github.io): dark base, mint accent, hairline cards with a mint corner glow,
+   mono mint eyebrows, mint pill buttons. Scoped to the Create screen so it looks the same in either app theme. ===== */
+.cs {
+  --surface-0: #0E110F;
+  --surface-1: #161A18;
+  --surface-2: #1C221F;
+  --border: rgba(61, 220, 151, 0.16);
+  --border-strong: rgba(61, 220, 151, 0.32);
+  --text-primary: #EFEDE8;
+  --text-secondary: #B4BDB8;
+  --text-muted: #7E8A84;
+  --primary: #3DDC97;
+  --on-primary: #06140E;
+  color: var(--text-primary);
+}
+.sp-dialog:has(.cs), .sp-screen:has(.cs) { background: var(--surface-0); }
+
+/* hero: dark, mint glow, mono eyebrow */
+.cs-hero {
+  background: radial-gradient(70% 90% at 100% 0%, rgba(61, 220, 151, 0.22), transparent 70%), var(--surface-1);
+  border: 1px solid var(--border);
+}
+.cs-hero__kicker { color: #3DDC97; font: 500 12px var(--font-mono); letter-spacing: 0.16em; }
+.cs-hero__title { color: var(--text-primary); font: 600 28px var(--font-head); letter-spacing: -0.035em; }
+.cs-hero__title::after { content: ''; display: block; width: 40px; height: 4px; margin-top: 12px; border-radius: 4px; background: #3DDC97; }
+.cs-hero__summary { background: transparent; border: 1px solid var(--border-strong); color: var(--text-secondary); font: 400 12px var(--font-mono); }
+
+/* title field */
+.cs-title input { background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary); box-shadow: none; }
+.cs-title input::placeholder { color: var(--text-muted); }
+.cs-title input:focus { border-color: #3DDC97; }
+
+/* sheet and cards */
+.cs-sheet { background: var(--surface-0); box-shadow: none; border-top: 1px solid var(--border); }
+.cs-card {
+  position: relative; overflow: hidden; background: radial-gradient(60% 50% at 100% 0%, rgba(61, 220, 151, 0.12), transparent 70%), var(--surface-1);
+  border: 1px solid var(--border); box-shadow: none; border-radius: 22px;
+}
+.cs-card__title, .cs-block__title {
+  color: var(--text-primary); font: 600 20px var(--font-head); letter-spacing: -0.02em;
+}
+.cs-card__title::after, .cs-block__title::after { content: ''; display: block; width: 32px; height: 3px; margin-top: 8px; border-radius: 3px; background: #3DDC97; }
+
+/* category tiles */
+.cs-cat { background: var(--surface-1); border: 1px solid var(--border); color: var(--text-secondary); box-shadow: none; }
+.cs-cat[aria-pressed='true'] { border-color: #3DDC97; background: rgba(61, 220, 151, 0.1); color: var(--text-primary); box-shadow: 0 0 0 1px #3DDC97 inset; }
+
+/* labels inside cards */
+.cs .cs-field__label, .cs-card .sp-field__label { color: var(--text-muted); font: 500 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; }
+
+/* inputs */
+.cs .sp-input, .cs input[type='datetime-local'], .cs input[type='number'], .cs textarea {
+  background: var(--surface-0); border: 1px solid var(--border); color: var(--text-primary);
+}
+.cs .sp-input:focus, .cs input:focus { outline: none; border-color: #3DDC97; }
+
+/* option pills: outlined mint, selected solid mint with dark text */
+.cs .sp-seg__opt { background: transparent; border: 1px solid var(--border-strong); color: var(--text-primary); }
+.cs .sp-seg__opt:hover { border-color: #3DDC97; }
+.cs .sp-seg__opt.sp-seg__opt--on, .cs .sp-seg__opt.sp-seg__opt--on:hover { background: #3DDC97; border-color: #3DDC97; color: var(--on-primary); box-shadow: none; }
+.cs .sp-seg__opt.sp-seg__opt--on .sp-seg__label { color: var(--on-primary); }
+.cs .sp-pillselect__btn { background: transparent; border: 1px solid var(--border-strong); color: var(--text-primary); }
+
+/* summary bar and CTA */
+.cs-bar { background: rgba(14, 17, 15, 0.92); border-top: 1px solid var(--border); box-shadow: none; }
+.cs-bar__summary strong { color: var(--text-primary); }
+.cs-bar__summary span { color: #3DDC97; }
+.cs-bar .sp-btn { background: #3DDC97; color: var(--on-primary); border: 0; box-shadow: 0 10px 22px -12px rgba(61, 220, 151, 0.7); }
+.cs-bar .sp-btn:hover { background: #5BE8AA; }
+.sp-dialog:has(.cs) .sp-modal__scroll, .sp-screen:has(.cs) .sp-screen__body { background: var(--surface-0); }
+.sp-dialog:has(.cs) { border-color: var(--border); }
