@@ -294,7 +294,7 @@ export function SparkDetail() {
 
       {isHost && s.recurring && s.seriesActive && s.status === 'active' && (
         <div className="sp-detail__footer">
-          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void act('/end-series')}>
+          <Button variant="secondary" size="sm" disabled={busy} onClick={() => void act('/end-series')}>
             Stop repeating
           </Button>
         </div>

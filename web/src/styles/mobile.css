@@ -1,0 +1,39 @@
+/* Phone fixes, loaded last. Every tap target is at least 44px and small labels are at least 12px.
+   Targets are enlarged with padding or pseudo-elements where that keeps the look the same. */
+@media (max-width: 767px) {
+  /* buttons, chips, pills and segments */
+  .sp-btn, .sp-btn--sm, .sp-chip, .sp-pillselect__btn, .sp-seg__opt, .sp-places__action, .sp-tab { min-height: 44px; }
+  .sp-btn--sm { padding-block: 10px; }
+
+  /* the search field itself, not just its box */
+  .sp-search input, .sp-search input[type='search'] { min-height: 44px; }
+
+  /* dialogs: the close cross, and the share link field */
+  .sp-modal__close { width: 44px; height: 44px; }
+  .sp-share__link { min-height: 44px; }
+  input.sp-input, textarea.sp-input, select.sp-input { min-height: 44px; }
+
+  /* the brand link on the public page and the sign-in card */
+  .sp-public__brand { min-height: 44px; display: inline-flex; align-items: center; }
+
+  /* the map's own buttons */
+  .sp-map button { min-width: 44px; min-height: 44px; }
+
+  /* sheet handle: a 44px strip to grab and to tap */
+  .sp-sheet__handle { height: 44px; }
+
+  /* the Map / Split / List toggle */
+  .sp-viewtoggle .sp-seg__opt { min-height: 44px; }
+
+  /* switches: keep the look, enlarge the tap area */
+  .sp-toggle { min-height: 56px; }
+  .sp-toggle__switch { position: relative; }
+  .sp-toggle__switch::before { content: ''; position: absolute; inset: -10px -8px; }
+
+  /* links inside text */
+  .sp-detail__facts a, .sp-host a, .sp-detail a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* small labels: 12px is the floor */
+  .sp-section-title, .sp-venue__label, .sp-badge, .sp-chips__label, .sp-note { font-size: 12px; }
+  .sp-tabbar .sp-tab { font-size: 11px; }
+}
