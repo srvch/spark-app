@@ -167,3 +167,10 @@
   :root:not([data-theme='light']) .cs .sp-input, :root:not([data-theme='light']) .cs input[type='datetime-local'], :root:not([data-theme='light']) .cs input[type='number'], :root:not([data-theme='light']) .cs textarea { background: var(--surface-0); }
 }
 :root[data-theme='dark'] .cs .sp-input, :root[data-theme='dark'] .cs input[type='datetime-local'], :root[data-theme='dark'] .cs input[type='number'], :root[data-theme='dark'] .cs textarea { background: var(--surface-0); }
+
+/* Unselected options and the repeat length picker: white in light mode, dark surface in dark mode */
+.cs .sp-seg__opt:not(.sp-seg__opt--on), .cs .sp-pillselect__btn { background: #FFFFFF; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .cs .sp-seg__opt:not(.sp-seg__opt--on), :root:not([data-theme='light']) .cs .sp-pillselect__btn { background: var(--surface-2); }
+}
+:root[data-theme='dark'] .cs .sp-seg__opt:not(.sp-seg__opt--on), :root[data-theme='dark'] .cs .sp-pillselect__btn { background: var(--surface-2); }
