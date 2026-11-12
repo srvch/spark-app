@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api';
 import { FALLBACK_PLACE, type Place, type SparkSummary } from '../../format';
 import { categoryMeta, type Category } from '../../lib/categories';
+import { matchesWhen, type WhenFilter } from '../../lib/whenFilter';
 
 export interface LatLng {
   lat: number;
@@ -42,6 +43,9 @@ export interface BrowseState {
   setScope: (s: BrowseScope) => void;
   category: Category | '';
   setCategory: (c: Category | '') => void;
+  /** When the Sparks start. Kept for the visit only. */
+  when: WhenFilter;
+  setWhen: (w: WhenFilter) => void;
   query: string;
   setQuery: (q: string) => void;
   sparks: SparkSummary[];
@@ -94,6 +98,7 @@ export function useBrowseState(): BrowseState {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [scope, setScope] = useState<BrowseScope>('nearby');
   const [category, setCategory] = useState<Category | ''>('');
+  const [when, setWhen] = useState<WhenFilter>('any');
   const [query, setQuery] = useState('');
   const [sparks, setSparks] = useState<SparkSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -189,14 +194,16 @@ export function useBrowseState(): BrowseState {
     const term = query.trim().toLowerCase();
     // Nearby filters by category on the server; My Sparks is a small list, so filter here.
     const byCategory = scope === 'mine' && category ? sparks.filter((s) => s.category === category) : sparks;
-    if (!term) return byCategory;
-    return byCategory.filter((s) =>
+    const now = new Date();
+    const byWhen = byCategory.filter((s) => matchesWhen(s, when, now));
+    if (!term) return byWhen;
+    return byWhen.filter((s) =>
       [s.title, s.areaLabel, categoryMeta(s.category).label].some((f) => f.toLowerCase().includes(term)),
     );
-  }, [sparks, query, scope, category]);
+  }, [sparks, query, scope, category, when]);
 
   return {
     center, place, setPlace, centreOnMe, userLocation, locationDenied,
-    radiusKm, setRadiusKm, hoveredId, setHoveredId, scope, setScope, category, setCategory, query, setQuery, sparks, visibleSparks, loading, error,
+    radiusKm, setRadiusKm, hoveredId, setHoveredId, scope, setScope, category, setCategory, when, setWhen, query, setQuery, sparks, visibleSparks, loading, error,
   };
 }

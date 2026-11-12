@@ -192,4 +192,17 @@ describe('useBrowseState', () => {
       expect(renderHook(() => useBrowseState()).result.current.radiusKm).toBe(10);
     });
   });
+
+  it('narrows the list by when: Sparks that already ended drop out of Now, and come back on Any time', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json([spark('old')]))); // ended in 2026-11-10, well before today
+    stubGeolocation((_ok, err) => err({ code: 1, message: 'denied' } as GeolocationPositionError));
+    const { result } = renderHook(() => useBrowseState());
+    await waitFor(() => expect(result.current.sparks).toHaveLength(1));
+    expect(result.current.when).toBe('any');
+    expect(result.current.visibleSparks).toHaveLength(1);
+    act(() => result.current.setWhen('now'));
+    expect(result.current.visibleSparks).toHaveLength(0);
+    act(() => result.current.setWhen('any'));
+    expect(result.current.visibleSparks).toHaveLength(1);
+  });
 });

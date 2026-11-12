@@ -6,6 +6,7 @@ import { useBrowse } from '../shell/ShellContext';
 import { PlaceList } from './PlaceList';
 import { usePlaceSearch } from './usePlaceSearch';
 import { RADIUS_OPTIONS_KM } from './useBrowseState';
+import { WHEN_OPTIONS } from '../../lib/whenFilter';
 
 export function ScopeToggle() {
   const b = useBrowse();
@@ -113,6 +114,12 @@ export function BrowseFilters({ floating = false, onBottomChange }: { floating?:
           value={b.category}
           options={[{ value: '', label: 'All categories' }, ...CATEGORY_ORDER.map((c) => ({ value: c, label: CATEGORY_META[c].label }))]}
           onChange={b.setCategory}
+        />
+        <PillSelect
+          label="When"
+          value={b.when}
+          options={WHEN_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+          onChange={b.setWhen}
         />
         {b.scope === 'nearby' && (
           <PillSelect label="Distance" value={b.radiusKm} options={RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }))} onChange={b.setRadiusKm} />

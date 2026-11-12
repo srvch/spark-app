@@ -1,10 +1,10 @@
 import { useMatch } from 'react-router-dom';
-import { Icon, LinkButton, Skeleton } from '../../design';
+import { Button, Icon, LinkButton, Skeleton } from '../../design';
 import { useBrowse } from '../shell/ShellContext';
 import { SparkRow } from './SparkRow';
 
 export function SparkList() {
-  const { visibleSparks, sparks, loading, error, scope, setHoveredId, query } = useBrowse();
+  const { visibleSparks, sparks, loading, error, scope, setHoveredId, query, when, setWhen } = useBrowse();
   const selectedId = useMatch('/sparks/:id')?.params.id;
 
   if (error) {
@@ -44,6 +44,18 @@ export function SparkList() {
         <Icon name="compass" size={28} />
         <strong>You haven't joined any Sparks yet</strong>
         <span>Join one nearby or start your own.</span>
+      </div>
+    );
+  }
+  if (visibleSparks.length === 0 && sparks.length > 0 && when !== 'any') {
+    // Sparks exist, the time filter is hiding them all
+    const label = { now: 'right now', today: 'today', weekend: 'this weekend' }[when];
+    return (
+      <div className="sp-state">
+        <Icon name="compass" size={28} />
+        <strong>No Sparks {label}</strong>
+        <span>Try a wider time.</span>
+        <Button variant="secondary" size="sm" onClick={() => setWhen('any')}>Any time</Button>
       </div>
     );
   }
