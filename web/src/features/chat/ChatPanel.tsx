@@ -118,7 +118,7 @@ export function ChatPanel({ chat, meId }: { chat: ChatView; meId: string }) {
               </li>
             ),
           )}
-          <li ref={end} aria-hidden="true" />
+          <li ref={end} className="sp-chat__end" aria-hidden="true" />
         </ul>
       </div>
 

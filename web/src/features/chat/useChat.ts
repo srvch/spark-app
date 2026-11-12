@@ -117,13 +117,22 @@ export function useChat(sparkId: string, { enabled, active, meId }: ChatOptions)
     let timer: ReturnType<typeof setTimeout> | undefined;
     const run = async () => {
       if (cancelled) return;
-      if (document.visibilityState !== 'hidden') await poll();
+      // Always do the first load (even in a background tab); after that, skip ticks while the page is hidden.
+      if (cursor.current === null || document.visibilityState !== 'hidden') await poll();
       if (cancelled) return;
       timer = setTimeout(run, active ? FAST_MS : SLOW_MS);
     };
+    // Coming back to the page: catch up now instead of waiting for the next tick.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible' || cancelled) return;
+      if (timer) clearTimeout(timer);
+      void run();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     void run();
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisible);
       if (timer) clearTimeout(timer);
     };
   }, [enabled, forbidden, active, poll]);

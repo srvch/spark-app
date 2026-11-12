@@ -43,3 +43,7 @@
 
 .sp-chat__new { position: sticky; bottom: 70px; z-index: 3; align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border)); border-radius: 999px; background: var(--surface); color: var(--accent-text); font-size: 13px; font-weight: 500; box-shadow: var(--shadow-float); cursor: pointer; }
 .sp-chat__new:hover { border-color: var(--primary); }
+
+/* Scroll to the newest message so it stops above the composer (and, on phones, the tab bar), not under them. */
+.sp-chat__end { height: 1px; scroll-margin-bottom: 96px; }
+.sp-sheet__body .sp-chat__end { scroll-margin-bottom: 172px; }

@@ -93,6 +93,36 @@ describe('useChat', () => {
     expect(calls.length).toBeGreaterThan(1);
   });
 
+  it('still does the first load when the page starts out hidden (e.g. opened in a background tab)', async () => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    try {
+      stubApi(() => ok([msg(1)]));
+      const { result } = setup();
+      await flush();
+      expect(result.current.messages).toHaveLength(1);
+      expect(result.current.loading).toBe(false);
+      await tick(12_000);
+      expect(calls).toHaveLength(1); // and then it waits
+    } finally {
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    }
+  });
+
+  it('catches up straight away when the page becomes visible again', async () => {
+    stubApi(() => ok([]));
+    setup();
+    await flush();
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    await tick(8000);
+    const before = calls.length;
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await flush();
+    expect(calls.length).toBe(before + 1);
+  });
+
   it('stops asking once the server says you are not a member', async () => {
     stubApi(() => json({ code: 'not_member', message: 'Only people in this Spark can use its chat' }, 403));
     const { result } = setup();
