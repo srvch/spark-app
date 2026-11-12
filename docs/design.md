@@ -276,3 +276,142 @@ Alerts for new Sparks near me, ratings, waitlist and recurring Sparks, SMS/Whats
 - **Onboarding** treats only an explicit `onboarded: false` as "not seen" (older accounts count as done). Skipping, finishing and closing the dialog all save it, and a failed save never keeps the dialog open.
 - **Calendar file** works for the host and joined members, includes the exact venue, and marks cancelled Sparks `STATUS:CANCELLED`.
 - **Data retention**: chat messages are deleted 30 days after a Spark ends, by the same daily job as the exact-location purge.
+
+---
+---
+
+# Part 2: trust, regulars and reach
+
+Seven changes for after the first rollout: **host profiles**, **recurring Sparks**, **follows**, **reports and moderation**, **better place input**, **time filters**, **invites (WhatsApp and QR)**.
+Same look as Part 1 (mint accent, hairline cards, mono eyebrows). No new colours or component styles.
+
+What already exists and is reused: reports and blocks for Sparks and users, the admin report queue, place search (`/geocode/search`, `/geocode/reverse`), map clustering, the share dialog, the notification pipeline (`withNotifications`, push, Inbox) and the daily job runner.
+
+## 11. Host profiles
+
+A public page for a person, so people can decide whether to trust a host. Reached by tapping a host's name (Spark detail, list rows, member list).
+
+```
+ ┌──────────────────────────────┐
+ │  PROFILE                      │   mono eyebrow
+ │  (A)  Aarav            ✓ Verified phone
+ │  Joined March 2026            │
+ │  "Badminton on weekends,      │   bio, up to 160 chars
+ │   all levels welcome."        │
+ │  ┌────────┐┌────────┐┌─────┐ │
+ │  │ 12     ││ 31     ││ 4.. │ │   hosted · attended · followers
+ │  │ hosted ││ joined ││     │ │
+ │  └────────┘└────────┘└─────┘ │
+ │  [ Follow ]   ⋯ Report · Block│
+ │  UPCOMING                     │
+ │  (spark rows by this host)    │
+ └──────────────────────────────┘
+```
+
+- **Verified phone badge**: shown for every account that signed in with an OTP. Guests never have it. The phone number itself is never shown.
+- **Counts**: *hosted* = this person's Sparks that ended and were not cancelled. *Attended* = Sparks that ended where they were `joined` (the host counts as joined). Only counts, never lists of past Sparks.
+- **Upcoming** = their active Sparks that have not ended, and are not hidden by a block either way.
+- **Editing**: bio and display name are edited in Profile ("About you" card). Bio is plain text, trimmed, max 160.
+- Your own page is the Profile tab; `/u/:id` for yourself redirects there.
+
+Data: `users.bio text NOT NULL DEFAULT ''`. API: `GET /users/:id` (signed in) returns `{ id, displayName, bio, verified, joinedAt, hostedCount, attendedCount, followerCount, iFollow, iBlocked, upcoming: SparkSummary[] }`. `PATCH /me` accepts `bio`. Blocked-either-way users get 404 so a block hides the profile.
+
+## 12. Recurring Sparks
+
+A host sets "every week" once. Spark only allows a start within 7 days, so the series is stored as a template and each occurrence is created when it comes within that window.
+
+```
+ When     [ Sat 12 Dec, 7:00 am ]
+ Repeat   ( ) Does not repeat   (•) Every week
+ Ends     [ Until I stop ▾ ]     4 · 8 · 12 times · Until I stop
+```
+
+- New table `spark_series (id, host_id, template columns, next_starts_at, remaining int NULL, status active|ended)`; `sparks.series_id` links occurrences. The template copies title, description, category, points, labels, venue, duration, capacity, join mode.
+- The first occurrence is created with the series. A job (every 15 minutes, `jobs/series.ts`) creates each next occurrence when `next_starts_at <= now + 7 days`, then moves `next_starts_at` forward 7 days (same local clock time, using the stored UTC offset of the first one; DST drift is accepted and documented) and decrements `remaining`.
+- **Limits**: a host can run at most 3 active series. Occurrences created by the job do not count toward the 5 active Sparks limit (at most 2 per series are active at once).
+- **Notify regulars**: when an occurrence is created, people who joined the previous occurrence get `series_next` ("Saturday badminton is on again, tap to join"). They are not auto-joined; joining stays one tap. Followers are not notified for generated occurrences (the first occurrence behaves like any new Spark).
+- **Host controls on the Spark detail**: existing *Cancel* cancels this occurrence only; new *End series* stops future ones (and cancels upcoming un-started occurrences, notifying joined members). A series badge "Weekly" appears on the Spark.
+- Editing a Spark changes that occurrence only. Editing the template is out of scope (end the series and create a new one).
+
+## 13. Follows
+
+Follow a host or a category near you, and get a push when something new is posted.
+
+- Table `follows (user_id, kind host|category, target text, lat, lng, radius_km, created_at)` with PK `(user_id, kind, target)`. Host follows store the host id. Category follows store the category and the place and radius the person was browsing, so a follow means "this category near here", never the whole planet.
+- Up to 20 follows per person. Guests cannot follow (sign-in prompt).
+- On creating a Spark (not generated by a series), fan out `followed_spark` to: followers of the host, and followers of the category whose centre is within their radius of the Spark's fuzzed point. One notification per person per Spark; the host and anyone blocking or blocked by the host are skipped.
+- A new setting `notify_follows` (default on) sits in Profile > Notifications.
+- UI: **Follow** button on profiles; a **"Follow {category} nearby"** chip appears under the filters when a category is selected in Browse; Profile gets a **Following** card listing follows with an unfollow action.
+- API: `GET /follows`, `POST /follows {kind, target, lat?, lng?, radiusKm?}`, `DELETE /follows/:kind/:target`.
+
+## 14. Reports and moderation
+
+Reports for Sparks and users exist. This extends them so the queue is something an admin can act on.
+
+- **New report target**: chat messages (`target_type = 'message'`). A "Report" action on other people's messages (long-press on phones, menu button on desktop).
+- **Reasons**: a short list (`spam`, `unsafe`, `harassment`, `other`) plus an optional note, in one dialog used everywhere. This replaces the plain-text prompt. Stored as `reason_code` and `reason`.
+- **One open report per person per target** (a repeat returns 200 without a second row).
+- **Admin queue** shows what was reported (Spark title and host, user name and bio, or the message text with the Spark title), the reason, how many people reported the same target, and actions:
+  - Spark: **Cancel Spark** (notifies members), 
+  - User: **Suspend** or **Lift suspension**,
+  - Message: **Hide message**,
+  - and the existing **Mark reviewed** / **Dismiss**. Taking an action also marks the report reviewed.
+- **Suspension**: `users.suspended_at`. A suspended user keeps read access but cannot create Sparks, join, post chat messages or follow (`403 suspended`, shown as a banner). Their hosted active Sparks are cancelled at suspension.
+- **Hidden messages** (`messages.hidden_at`) are returned as "Removed by a moderator" for members; the text is never sent.
+- Admin is still the `ADMIN_PHONES` allow list; no new roles.
+
+## 15. Better place input
+
+- **Autocomplete**: the place search in Create and Browse searches as you type (after 3 characters, 350 ms pause, latest request wins) instead of needing Enter. Up and Down move through results, Enter picks.
+- **Pick on map**: a "Pick on map" button next to Change opens a dialog with a map; the person drags the map under a fixed pin, and "Use this spot" reverse-geocodes it into a place name. Falls back to coordinates as the name if reverse lookup fails ("Pinned spot"). Starts at the current place.
+- Rate limit stays 60 searches a minute; autocomplete respects it and shows the existing message.
+
+## 16. Time filters
+
+A second filter beside Category and Distance: **Any time**, **Now**, **Today**, **This weekend**.
+
+- *Now* = already started and not ended, or starting within 1 hour. *Today* = starts before local midnight. *This weekend* = starts on Saturday or Sunday (local), within the 7 day window.
+- Filtering is client-side on the Sparks already loaded (all are within 7 days), through one pure function `matchesWhen(spark, when, now)`. Empty results say so with a hint to widen the time.
+- The choice is kept for the visit, not stored.
+- Map clustering already groups pins; the filter simply feeds it fewer.
+
+## 17. Invites: WhatsApp and QR
+
+Added to the Share dialog from Part 1:
+
+- **WhatsApp** button opening `https://wa.me/?text=...` with a ready message: "Join me for {title}, {day} at {time} near {area}. {link}". The message uses only the public fields (never the exact venue).
+- **QR code** of the share link, drawn in the dialog, with **Download** (PNG, 1024 px, with the title above and "Scan to join" below) for posters at cafes and campuses.
+- The `qrcode` package is loaded lazily, only when the dialog's QR section opens.
+- Out of scope: reading the phone's contacts (not available in browsers except Android Chrome, and a privacy cost).
+
+## 18. Data model (migration `004_trust_and_reach.sql`)
+
+```
+users          + bio text default '', suspended_at timestamptz, notify_follows boolean default true
+spark_series   id, host_id, title, description, category, exact_point, fuzzed_point, area_label,
+               venue_text, duration_min, capacity, join_mode, next_starts_at, remaining int null,
+               status ('active'|'ended'), created_at
+sparks         + series_id uuid null references spark_series
+follows        user_id, kind, target, lat, lng, radius_km, created_at   PK (user_id, kind, target)
+reports        + reason_code text; target_type allows 'message'; unique open (reporter, target)
+messages       + hidden_at timestamptz
+notifications  new types: followed_spark, series_next
+```
+
+## 19. API additions
+
+```
+GET    /users/:id                       profile
+PATCH  /me                              + bio, notifyFollows
+POST   /sparks                          + repeat: { every: 'week', times?: 4|8|12 }
+POST   /sparks/:id/end-series           host ends the series
+GET    /follows   POST /follows   DELETE /follows/:kind/:target
+POST   /reports                         + targetType 'message', reasonCode
+GET    /admin/reports                   + preview, reportCount
+POST   /admin/reports/:id/action        { action: 'cancel_spark' | 'suspend_user' | 'unsuspend_user' | 'hide_message' }
+```
+
+## 20. Order of work and how we will know it works
+
+Order: migration, profiles, reports and moderation, recurring Sparks, follows, place input, time filter, invites. Each piece gets server tests (where it has an API), component tests, and the e2e specs extended for: profile visible from a host link, report and admin action, recurring creation, follow then notification, time filter, WhatsApp and QR in the share dialog.
+Done when `npm test` passes in `server` and `web`, `tsc` and the build are clean, and the e2e desktop and phone projects pass.
