@@ -7,6 +7,7 @@ import { maskPhone } from '../../format';
 import { useColorScheme } from '../../lib/media';
 import { enablePush, prefetchPushKey, pushStatus, pushSupported, type PushStatus } from '../../push';
 import { setThemeWithWipe } from '../../lib/theme';
+import { Onboarding } from '../onboarding/Onboarding';
 import { useBrowseOptional } from '../shell/ShellContext';
 import { RADIUS_OPTIONS_KM } from '../sparks/useBrowseState';
 import './profile.css';
@@ -48,6 +49,7 @@ export function Profile() {
   const [push, setPush] = useState<PushStatus | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNote, setPushNote] = useState('');
+  const [tour, setTour] = useState(false);
 
   useEffect(() => {
     setPrefs({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true });
@@ -237,6 +239,11 @@ export function Profile() {
           <span>Inbox</span>
           <Icon name="chevron-left" size={16} />
         </Link>
+        <button type="button" className="sp-profile__row" onClick={() => setTour(true)}>
+          <Icon name="compass" size={18} />
+          <span>How Spark works</span>
+          <Icon name="chevron-left" size={16} />
+        </button>
         {user.isAdmin && (
           <Link to="/admin" className="sp-profile__row">
             <Icon name="shield" size={18} />
@@ -255,6 +262,8 @@ export function Profile() {
           <Button onClick={() => void signOut()}>Sign in with your number</Button>
         </div>
       )}
+      {tour && <Onboarding onFinish={() => setTour(false)} />}
+
       <Button variant="danger" onClick={() => void signOut()}>
         {user.isGuest ? 'Leave guest session' : 'Sign out'}
       </Button>

@@ -8,6 +8,7 @@ import { MapCanvas } from '../map/MapCanvas';
 import { BrowseFilters } from '../sparks/BrowseFilters';
 import { BrowsePanel } from '../sparks/BrowsePanel';
 import { useBrowseState } from '../sparks/useBrowseState';
+import { OnboardingGate } from '../onboarding/OnboardingGate';
 import { ShellContext } from './ShellContext';
 import { Sheet } from './Sheet';
 import { SidePanel } from './SidePanel';
@@ -53,6 +54,7 @@ export function AppShell() {
 
   return (
     <ShellContext.Provider value={browse}>
+      <OnboardingGate />
       <div className="sp-shell" data-bp={bp}>
         <MapCanvas
           sparks={browse.visibleSparks}

@@ -11,6 +11,7 @@ const auth = vi.hoisted(() => ({
 vi.mock('../../auth', () => ({ useAuth: () => ({ ...auth, loading: false, error: null }) }));
 
 const push = vi.hoisted(() => ({ status: 'off' as string, enable: vi.fn() }));
+vi.mock('../onboarding/useInstallPrompt', () => ({ useInstallPrompt: () => ({ mode: 'none', install: vi.fn() }) }));
 vi.mock('../../push', () => ({
   pushStatus: () => Promise.resolve(push.status),
   enablePush: (...a: unknown[]) => push.enable(...a),
@@ -238,5 +239,14 @@ describe('Profile', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Turn on notifications' }));
       expect(await screen.findByText(/blocked in your browser/i)).toBeInTheDocument();
     });
+  });
+
+  it('can replay the tour from "How Spark works", and closing it changes nothing', async () => {
+    const f = page();
+    await userEvent.click(screen.getByRole('button', { name: 'How Spark works' }));
+    expect(await screen.findByRole('heading', { name: 'Small meetups, close to you' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByRole('heading', { name: 'Small meetups, close to you' })).not.toBeInTheDocument();
+    expect(f.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false); // replaying does not rewrite the account
   });
 });
