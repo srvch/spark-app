@@ -12,6 +12,8 @@ export interface User {
   isGuest: boolean;
   notifyReminders?: boolean;
   notifyChat?: boolean;
+  notifyFollows?: boolean;
+  bio?: string;
   onboarded?: boolean;
 }
 

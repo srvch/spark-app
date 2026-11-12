@@ -1,29 +1,42 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Button, Icon } from '../../design';
 import type { Place } from '../../format';
 import { PlaceList } from './PlaceList';
+import { PlaceMapDialog } from './PlaceMapDialog';
 import { usePlaceSearch } from './usePlaceSearch';
 
-/** Shows the chosen place; "Change" opens an inline place search. Used by the Create form. */
+export const AUTOCOMPLETE_PAUSE_MS = 350;
+const AUTOCOMPLETE_MIN_CHARS = 3;
+
+/** Shows the chosen place. "Change" searches as you type; "Pick on map" drops a pin. Used by the Create form. */
 export function PlacePicker({ value, onChange }: { value: Place; onChange: (p: Place) => void }) {
   const [editing, setEditing] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [q, setQ] = useState('');
   const places = usePlaceSearch();
+  const { search, clear } = places;
+
+  // Autocomplete: search after a short pause once there are a few characters. Enter still searches at once.
+  useEffect(() => {
+    if (!editing || q.trim().length < AUTOCOMPLETE_MIN_CHARS) return;
+    const t = setTimeout(() => void search(q), AUTOCOMPLETE_PAUSE_MS);
+    return () => clearTimeout(t);
+  }, [q, editing, search]);
 
   function pick(p: Place) {
     onChange(p);
     setEditing(false);
     setQ('');
-    places.clear();
+    clear();
   }
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       e.preventDefault(); // never submit the Create form from here
-      if (q.trim().length >= 2) void places.search(q);
+      if (q.trim().length >= 2) void search(q);
     }
     if (e.key === 'Escape') {
       setEditing(false);
-      places.clear();
+      clear();
     }
   }
 
@@ -37,6 +50,9 @@ export function PlacePicker({ value, onChange }: { value: Place; onChange: (p: P
           <Button variant="ghost" size="sm" onClick={() => setEditing(true)} aria-label="Change area">
             Change
           </Button>
+          <Button variant="ghost" size="sm" onClick={() => setMapOpen(true)}>
+            Pick on map
+          </Button>
         </div>
       ) : (
         <div className="sp-places">
@@ -46,12 +62,12 @@ export function PlacePicker({ value, onChange }: { value: Place; onChange: (p: P
               type="search"
               role="searchbox"
               aria-label="Search for a place"
-              placeholder="Neighbourhood, town or landmark, then press Enter"
+              placeholder="Neighbourhood, town or landmark"
               value={q}
               autoFocus
               onChange={(e) => {
                 setQ(e.target.value);
-                places.clear();
+                clear();
               }}
               onKeyDown={onKeyDown}
             />
@@ -60,6 +76,15 @@ export function PlacePicker({ value, onChange }: { value: Place; onChange: (p: P
         </div>
       )}
       <span className="sp-field__hint">Shown on the map as an approximate area</span>
+      <PlaceMapDialog
+        open={mapOpen}
+        onOpenChange={setMapOpen}
+        start={value}
+        onPick={(p) => {
+          onChange(p);
+          setEditing(false);
+        }}
+      />
     </div>
   );
 }

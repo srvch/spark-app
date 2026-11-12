@@ -145,7 +145,7 @@ export function useBrowseState(): BrowseState {
     api<SparkSummary[]>(scope === 'mine' ? '/sparks/mine' : `/sparks?${q}`)
       .then((r) => {
         if (cancelled) return;
-        setSparks(r);
+        setSparks(Array.isArray(r) ? r : []);
         setError('');
       })
       .catch((e: unknown) => {

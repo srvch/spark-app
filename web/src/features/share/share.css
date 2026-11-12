@@ -3,3 +3,5 @@
 .sp-share__link { font-family: var(--font-mono); font-size: 13px; }
 .sp-share__actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .sp-share__actions .sp-btn { flex: 1 1 auto; }
+.sp-share__qr { display: grid; justify-items: start; gap: 10px; }
+.sp-share__qr img { border-radius: 14px; border: 1px solid var(--border); background: #fff; }

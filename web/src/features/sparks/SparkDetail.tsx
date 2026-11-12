@@ -7,6 +7,7 @@ import { formatStart, isHostPanelOpen, startLabel } from '../../format';
 import { categoryMeta } from '../../lib/categories';
 import { ChatPanel } from '../chat/ChatPanel';
 import { ShareDialog } from '../share/ShareDialog';
+import { whenText } from '../../lib/share';
 import { ReportDialog, type ReportTarget } from '../trust/ReportDialog';
 import { useChat } from '../chat/useChat';
 import { HostPanel, type HostMember } from './HostPanel';
@@ -17,6 +18,8 @@ import './detail.css';
 interface Detail {
   id: string;
   title: string;
+  recurring: boolean;
+  seriesActive: boolean;
   description: string;
   category: string;
   areaLabel: string;
@@ -173,6 +176,7 @@ export function SparkDetail() {
             {meta.label}
           </Chip>
           {s.status === 'active' && when.tone !== 'muted' && <Badge tone={when.tone === 'live' ? 'ok' : 'soon'}>{when.text}</Badge>}
+          {s.recurring && <Badge tone="info">{s.seriesActive ? 'Weekly' : 'Weekly · ended'}</Badge>}
         </div>
         <h1 className="sp-detail__title sp-title">{s.title}</h1>
         <ul className="sp-detail__facts">
@@ -266,6 +270,14 @@ export function SparkDetail() {
         <JoinBar spark={s} busy={busy} onJoin={() => void act('/join')} onLeave={() => void act('/leave')} />
       )}
 
+      {isHost && s.recurring && s.seriesActive && s.status === 'active' && (
+        <div className="sp-detail__footer">
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void act('/end-series')}>
+            Stop repeating
+          </Button>
+        </div>
+      )}
+
       {isHost && panelOpen && (
         <HostPanel
           key={s.id}
@@ -282,7 +294,7 @@ export function SparkDetail() {
       )}
         </>
       )}
-      <ShareDialog open={sharing} onOpenChange={setSharing} spark={{ id: s.id, title: s.title }} justCreated={s.myStatus === 'host'} />
+      <ShareDialog open={sharing} onOpenChange={setSharing} spark={{ id: s.id, title: s.title }} justCreated={s.myStatus === 'host'} details={{ when: whenText(s.startsAt), area: s.areaLabel }} />
           <ReportDialog target={reporting} onClose={() => setReporting(null)} onSent={() => setNotice('Thanks, we will review this.')} />
     </article>
   );

@@ -12,3 +12,4 @@
 .sp-report__reasons { border: 0; padding: 0; margin: 0; }
 .sp-report__reason { display: flex; gap: 10px; align-items: center; min-height: 40px; }
 .sp-report { display: grid; gap: 14px; }
+.sp-followcat { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

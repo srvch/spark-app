@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
-import { Button, Chip, Field, Segmented } from '../../design';
+import { Button, Chip, Field, PillSelect, Segmented } from '../../design';
 import { FALLBACK_PLACE, type Place } from '../../format';
 import { CATEGORY_META, CATEGORY_ORDER, type Category } from '../../lib/categories';
 import { useBrowseOptional } from '../shell/ShellContext';
@@ -39,6 +39,8 @@ export function CreateSpark() {
   const [durationMin, setDurationMin] = useState(60);
   const [capacity, setCapacity] = useState(6);
   const [joinMode, setJoinMode] = useState<'instant' | 'approval'>('instant');
+  const [repeat, setRepeat] = useState<'none' | 'week'>('none');
+  const [weeks, setWeeks] = useState<'4' | '8' | '12' | 'open'>('4');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -52,6 +54,7 @@ export function CreateSpark() {
           title, description, category, areaLabel: place.name, venueText: venue,
           lat: place.lat, lng: place.lng, startsAt: new Date(startsAt).toISOString(),
           durationMin, capacity, joinMode,
+          repeat: repeat === 'week' ? (weeks === 'open' ? { every: 'week' } : { every: 'week', times: Number(weeks) }) : undefined,
         },
       });
       navigate(`/sparks/${id}?share=1`); // land on the Spark with the share dialog open
@@ -105,6 +108,35 @@ export function CreateSpark() {
       <div className="sp-field">
         <span className="sp-field__label">Duration</span>
         <Segmented label="Duration" value={durationMin} options={DURATIONS} onChange={setDurationMin} />
+      </div>
+
+      <div className="sp-field">
+        <span className="sp-field__label">Repeat</span>
+        <Segmented
+          label="Repeat"
+          value={repeat}
+          options={[
+            { value: 'none' as const, label: 'Does not repeat' },
+            { value: 'week' as const, label: 'Every week' },
+          ]}
+          onChange={setRepeat}
+        />
+        {repeat === 'week' && (
+          <>
+            <PillSelect
+              label="For"
+              value={weeks}
+              options={[
+                { value: '4' as const, label: '4 weeks' },
+                { value: '8' as const, label: '8 weeks' },
+                { value: '12' as const, label: '12 weeks' },
+                { value: 'open' as const, label: 'Until I stop' },
+              ]}
+              onChange={setWeeks}
+            />
+            <p className="sp-muted">Each week is created a week ahead. People who came last time get a note to join.</p>
+          </>
+        )}
       </div>
 
       <div className="sp-field">

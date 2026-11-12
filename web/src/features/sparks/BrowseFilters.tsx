@@ -7,6 +7,7 @@ import { PlaceList } from './PlaceList';
 import { usePlaceSearch } from './usePlaceSearch';
 import { RADIUS_OPTIONS_KM } from './useBrowseState';
 import { WHEN_OPTIONS } from '../../lib/whenFilter';
+import { FollowCategory } from '../trust/FollowCategory';
 
 export function ScopeToggle() {
   const b = useBrowse();
@@ -125,6 +126,9 @@ export function BrowseFilters({ floating = false, onBottomChange }: { floating?:
           <PillSelect label="Distance" value={b.radiusKm} options={RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }))} onChange={b.setRadiusKm} />
         )}
       </div>
+      {b.category && b.scope === 'nearby' && (
+        <FollowCategory category={b.category} center={b.center} radiusKm={b.radiusKm} areaLabel={b.place.name} />
+      )}
       {b.locationDenied && !floating && (
         <p className="sp-note">Location is off. Search for a place above to explore Sparks there.</p>
       )}

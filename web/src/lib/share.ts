@@ -1,7 +1,19 @@
 /** Where a Spark's shareable link points: the server renders a preview page there, then sends people on to the app. */
 export const sparkShareUrl = (id: string, origin: string = window.location.origin): string => `${origin}/s/${id}`;
 
-export const shareMessage = (title: string): string => `Join me at "${title}" on Spark`;
+export interface ShareDetails {
+  /** When it starts, already formatted for people, e.g. "Sat 7:00 am". */
+  when: string;
+  area: string;
+}
+
+/** The invite text. With details it names the day, time and area; never the exact venue. */
+export const shareMessage = (title: string, details?: ShareDetails): string =>
+  details ? `Join me for "${title}", ${details.when}, near ${details.area}, on Spark` : `Join me at "${title}" on Spark`;
+
+/** "Sat 7:00 am" in the viewer's language and time zone. */
+export const whenText = (iso: string): string =>
+  new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 export const whatsappHref = (text: string, url: string): string => `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
 

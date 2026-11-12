@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { useAuth } from '../../auth';
 import { Button, Field, Icon, PillSelect, Segmented, Toggle } from '../../design';
+import { categoryMeta, type Category } from '../../lib/categories';
+import { useFollows } from '../trust/useFollows';
 import { maskPhone } from '../../format';
 import { useColorScheme } from '../../lib/media';
 import { enablePush, prefetchPushKey, pushStatus, pushSupported, type PushStatus } from '../../push';
@@ -44,16 +46,25 @@ export function Profile() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [prefs, setPrefs] = useState({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true });
+  const [prefs, setPrefs] = useState({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true, notifyFollows: user?.notifyFollows ?? true });
   const [prefError, setPrefError] = useState('');
   const [push, setPush] = useState<PushStatus | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNote, setPushNote] = useState('');
   const [tour, setTour] = useState(false);
+  const follows = useFollows();
+  const [bioDraft, setBioDraft] = useState(user?.bio ?? '');
+  const [bioBusy, setBioBusy] = useState(false);
+  const [bioError, setBioError] = useState('');
+  const [bioSaved, setBioSaved] = useState(false);
 
   useEffect(() => {
-    setPrefs({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true });
-  }, [user?.notifyReminders, user?.notifyChat]);
+    setPrefs({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true, notifyFollows: user?.notifyFollows ?? true });
+  }, [user?.notifyReminders, user?.notifyChat, user?.notifyFollows]);
+
+  useEffect(() => {
+    setBioDraft(user?.bio ?? '');
+  }, [user?.bio]);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,7 +111,24 @@ export function Profile() {
     }
   }
 
-  async function setPref(key: 'notifyReminders' | 'notifyChat', value: boolean) {
+  async function saveBio(e: FormEvent) {
+    e.preventDefault();
+    if (bioBusy) return;
+    setBioBusy(true);
+    setBioError('');
+    setBioSaved(false);
+    try {
+      await api('/me', { method: 'PATCH', body: { bio: bioDraft.trim() } });
+      await refresh();
+      setBioSaved(true);
+    } catch (err) {
+      setBioError(err instanceof ApiError ? err.message : 'Could not save your bio');
+    } finally {
+      setBioBusy(false);
+    }
+  }
+
+  async function setPref(key: 'notifyReminders' | 'notifyChat' | 'notifyFollows', value: boolean) {
     setPrefError('');
     const before = prefs;
     setPrefs({ ...prefs, [key]: value }); // show it at once; put it back if saving fails
@@ -208,10 +236,46 @@ export function Profile() {
         )}
       </div>
 
+      <form className="sp-profile__card" onSubmit={saveBio}>
+        <span className="sp-eyebrow">About you</span>
+        <label className="sp-field">
+          <span className="sp-field__label">Short bio</span>
+          <textarea className="sp-input" rows={3} maxLength={160} value={bioDraft} onChange={(e) => setBioDraft(e.target.value)} placeholder="Badminton on weekends, all levels welcome" />
+          <span className="sp-field__hint">{bioDraft.length}/160 · shown on your profile page to people you meet</span>
+        </label>
+        {bioError && <p className="sp-banner sp-banner--danger" role="alert">{bioError}</p>}
+        {bioSaved && <p className="sp-muted" role="status">Saved.</p>}
+        <Button type="submit" variant="secondary" size="sm" loading={bioBusy}>Save bio</Button>
+      </form>
+
+      <div className="sp-profile__card">
+        <span className="sp-eyebrow">Following</span>
+        {follows.error && <p className="sp-banner sp-banner--danger" role="alert">{follows.error}</p>}
+        {follows.items.length === 0 ? (
+          <p className="sp-muted">You are not following anyone yet. Follow a host from their profile, or a category from Browse.</p>
+        ) : (
+          <ul className="sp-profile__follows">
+            {follows.items.map((f) => (
+              <li key={`${f.kind}:${f.target}`}>
+                <span>
+                  {f.kind === 'host' ? (
+                    <Link to={`/people/${f.target}`}>{f.label ?? 'A host'}</Link>
+                  ) : (
+                    <>{categoryMeta(f.target as Category).label} nearby</>
+                  )}
+                </span>
+                <Button variant="ghost" size="sm" onClick={() => void follows.unfollow(f.kind, f.target)}>Unfollow</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="sp-profile__card">
         <span className="sp-eyebrow">Notifications</span>
         <Toggle label="Reminders before Sparks start" hint="1 hour and 15 minutes before" checked={prefs.notifyReminders} onChange={(v) => void setPref('notifyReminders', v)} />
         <Toggle label="Messages in Spark chats" hint="At most one alert per Spark every 10 minutes" checked={prefs.notifyChat} onChange={(v) => void setPref('notifyChat', v)} />
+        <Toggle label="New Sparks from people and categories you follow" hint="Only from hosts you follow, or categories near where you follow them" checked={prefs.notifyFollows} onChange={(v) => void setPref('notifyFollows', v)} />
         {prefError && (
           <p className="sp-banner sp-banner--danger" role="alert">
             {prefError}
