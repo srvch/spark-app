@@ -81,6 +81,7 @@ export function CreateSpark() {
         <span className="cs-hero__summary">{summary}</span>
       </section>
 
+      <div className="cs-sheet">
       <label className="cs-title">
         <span className="sp-sr-only">Title</span>
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} required placeholder="Name your Spark" />
@@ -195,6 +196,8 @@ export function CreateSpark() {
           <textarea className="sp-input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
         </Field>
       </section>
+
+      </div>
 
       {error && (
         <p className="sp-banner sp-banner--danger" role="alert">

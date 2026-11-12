@@ -85,3 +85,29 @@
 .sp-dialog:has(.cs) { width: min(640px, calc(100vw - 32px)); }
 .sp-dialog .sp-modal__scroll:has(.cs) { padding: 28px 24px 24px; }
 .cs .cs-bar { position: sticky; margin: 6px -24px -24px; padding-left: 24px; padding-right: 24px; border-radius: 0 0 26px 26px; }
+
+/* Single screen, map-and-sheet layout: a live preview card on top, the controls on a sheet that overlaps it */
+.cs-hero { margin-bottom: -26px; padding-bottom: 42px; }
+.cs-sheet {
+  position: relative; display: grid; gap: 14px; padding: 22px 16px 16px; border-radius: 30px 30px 0 0;
+  background: var(--surface-1); box-shadow: 0 -10px 26px -22px rgba(20, 18, 14, 0.45);
+}
+.cs-sheet::before { content: ''; display: block; justify-self: center; width: 40px; height: 4px; border-radius: 4px; background: var(--border-strong); margin: -10px 0 4px; }
+@media (prefers-reduced-motion: reduce) { .cs-cat { transition: none; } }
+
+/* Layout fix: grid columns may shrink to the screen, so the category strip scrolls inside its card instead of widening the page */
+.cs, .cs-sheet, .cs-block, .cs-card, .cs-title { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
+.cs > *, .cs-sheet > *, .cs-block > *, .cs-card > * { min-width: 0; max-width: 100%; }
+.cs .cs-cats { max-width: 100%; }
+
+/* polish: softer cards, sharper hierarchy */
+.cs-card { border-radius: 24px; padding: 20px; border-color: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: 0 1px 0 rgba(255,255,255,0.7) inset, 0 18px 34px -30px rgba(20, 18, 14, 0.5); }
+.cs-block__title, .cs-card__title { font: 700 17px var(--font-head); letter-spacing: -0.02em; }
+.cs-cat { width: 98px; border-radius: 26px; padding: 14px 6px 12px; }
+.cs-cat img { width: 64px; height: 64px; }
+.cs-cat span { font-weight: 600; }
+.cs-cat[aria-pressed='true'] { border-color: var(--cat); box-shadow: 0 14px 24px -18px var(--cat); animation: cs-pop .4s cubic-bezier(.2,.8,.2,1); }
+@keyframes cs-pop { 0% { transform: scale(.9); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
+.cs-bar { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: color-mix(in srgb, var(--surface-1) 92%, transparent); }
+@media (prefers-reduced-motion: reduce) { .cs-cat[aria-pressed='true'] { animation: none; } }
+.cs-sheet::before { display: none; }
