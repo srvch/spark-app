@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type CSSProperties, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../../api';
-import { Button, Chip, Field, PillSelect, Segmented } from '../../design';
+import { Button, Field, Icon, PillSelect, Segmented } from '../../design';
 import { FALLBACK_PLACE, type Place } from '../../format';
 import { CATEGORY_META, CATEGORY_ORDER, type Category } from '../../lib/categories';
 import { useBrowseOptional } from '../shell/ShellContext';
@@ -69,6 +69,16 @@ export function CreateSpark() {
 
   return (
     <form className="sp-form" onSubmit={submit}>
+      <div className="sp-create__hero" style={{ '--cat': `var(${CATEGORY_META[category].cssVar})` } as CSSProperties}>
+        <span className="sp-create__heroIcon" aria-hidden="true">
+          <Icon name={CATEGORY_META[category].icon} size={34} />
+        </span>
+        <span className="sp-create__heroText">
+          <span className="sp-create__heroKicker">{CATEGORY_META[category].label}</span>
+          <strong>{title.trim() || `${CATEGORY_META[category].label} Spark`}</strong>
+        </span>
+      </div>
+
       <header className="sp-form__head">
         <span className="sp-eyebrow">New Spark</span>
         <h2 className="sp-form__title sp-title">Create a Spark</h2>
@@ -80,12 +90,22 @@ export function CreateSpark() {
       </Field>
 
       <div className="sp-field">
-        <span className="sp-field__label">Category</span>
-        <div className="sp-chips sp-chips--wrap" role="group" aria-label="Category">
+        <span className="sp-field__label">What is it?</span>
+        <div className="sp-cattiles" role="group" aria-label="Category">
           {CATEGORY_ORDER.map((c) => (
-            <Chip key={c} icon={CATEGORY_META[c].icon} selected={category === c} onClick={() => setCategory(c)}>
-              {CATEGORY_META[c].label}
-            </Chip>
+            <button
+              key={c}
+              type="button"
+              className="sp-cattile"
+              style={{ '--cat': `var(${CATEGORY_META[c].cssVar})` } as CSSProperties}
+              aria-pressed={category === c}
+              onClick={() => setCategory(c)}
+            >
+              <span className="sp-cattile__icon" aria-hidden="true">
+                <Icon name={CATEGORY_META[c].icon} size={22} />
+              </span>
+              <span className="sp-cattile__label">{CATEGORY_META[c].label}</span>
+            </button>
           ))}
         </div>
       </div>

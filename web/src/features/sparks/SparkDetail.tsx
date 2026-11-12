@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { useAuth } from '../../auth';
@@ -134,7 +134,7 @@ export function SparkDetail() {
   if (error && !s) {
     return (
       <div className="sp-detail">
-        <LinkButton to="/" variant="ghost" size="sm">
+        <LinkButton to="/" variant="ghost" size="sm" className="sp-detail__back">
           <Icon name="chevron-left" size={16} />
           Back
         </LinkButton>
@@ -165,10 +165,13 @@ export function SparkDetail() {
   const full = s.joinedCount >= s.capacity;
 
   return (
-    <article className="sp-detail">
+    <article className="sp-detail" style={{ '--cat': `var(${meta.cssVar})` } as CSSProperties}>
+      <div className="sp-detail__hero" aria-hidden="true">
+        <Icon name={meta.icon} size={56} />
+      </div>
       <header className="sp-detail__head">
         <div className="sp-detail__top">
-          <LinkButton to="/" variant="ghost" size="sm">
+          <LinkButton to="/" variant="ghost" size="sm" className="sp-detail__back">
             <Icon name="chevron-left" size={16} />
             Back
           </LinkButton>

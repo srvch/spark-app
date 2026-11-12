@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { AnimatePresence } from 'motion/react';
+import { Outlet, useLocation, useMatch, useNavigate, useOutlet } from 'react-router-dom';
 import { Icon, Modal } from '../../design';
 import { shellInsets } from '../../lib/mapInsets';
 import { useBreakpoint } from '../../lib/media';
@@ -16,6 +17,7 @@ import { BrowseViewToggle, snapForView, type BrowseView } from './BrowseView';
 import { snapHeights, type Snap } from './sheetSnap';
 import { TabBar } from './TabBar';
 import { TopActions } from './TopActions';
+import { PhoneScreen, screenKind } from './PhoneScreen';
 import './shell.css';
 
 /** Routes that open over the map as a dialog/drawer on tablet and desktop (a full sheet on phones). */
@@ -32,6 +34,9 @@ export function AppShell() {
   const { pathname } = useLocation();
   const selectedId = useMatch('/sparks/:id')?.params.id ?? null;
   const isBrowse = pathname === '/';
+  // On a phone each route is its own screen; the map and its sheet are the home screen only.
+  const kind = screenKind(pathname);
+  const outlet = useOutlet();
   const overlay = bp !== 'phone' ? OVERLAYS[pathname] : undefined;
   const [snap, setSnap] = useState<Snap>('half');
   const [view, setView] = useState<BrowseView>('split');
@@ -65,6 +70,7 @@ export function AppShell() {
     <ShellContext.Provider value={browse}>
       <OnboardingGate />
       <div className="sp-shell" data-bp={bp}>
+        {(bp !== 'phone' || kind === 'explore') && (
         <MapCanvas
           sparks={browse.visibleSparks}
           selectedId={selectedId}
@@ -80,26 +86,32 @@ export function AppShell() {
           }}
           onLocate={browse.centreOnMe}
         />
+        )}
         {fullMap && (
           <button type="button" className="sp-mapback" aria-label="Close map" onClick={() => chooseView('split')}>
             <Icon name="close" size={20} />
           </button>
         )}
         {bp === 'phone' ? (
-          !fullMap && (
-            <>
-              {isBrowse && <BrowseFilters floating onBottomChange={setFiltersBottom} />}
-              <Sheet
-                snap={snap}
-                onSnapChange={setSnap}
-                label="Sparks"
-                header={isBrowse ? <BrowseViewToggle className="sp-viewtoggle--sheet" value={view} onChange={chooseView} /> : undefined}
-              >
-                <Outlet />
-              </Sheet>
-              <TabBar />
-            </>
-          )
+          <>
+            {kind === 'explore' && !fullMap && (
+              <>
+                <BrowseFilters floating onBottomChange={setFiltersBottom} />
+                <Sheet
+                  snap={snap}
+                  onSnapChange={setSnap}
+                  label="Sparks"
+                  header={<BrowseViewToggle className="sp-viewtoggle--sheet" value={view} onChange={chooseView} />}
+                >
+                  <Outlet />
+                </Sheet>
+              </>
+            )}
+            <AnimatePresence initial={false}>
+              {kind !== 'explore' && <PhoneScreen key={pathname} kind={kind} content={outlet} />}
+            </AnimatePresence>
+            {((kind === 'explore' && !fullMap) || kind === 'tab') && <TabBar />}
+          </>
         ) : (
           !fullMap && (
             <>

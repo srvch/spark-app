@@ -12,6 +12,7 @@ import { MotionRoot } from './lib/MotionRoot';
 import './styles/srvch.css';
 import './styles/depth.css';
 import './styles/mobile.css';
+import './styles/polish.css';
 import { initTheme } from './lib/theme';
 import { installPointerEffects } from './lib/effects';
 

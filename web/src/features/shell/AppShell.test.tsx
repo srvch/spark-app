@@ -67,11 +67,13 @@ describe('AppShell', () => {
     expect(tabs).toHaveTextContent('Inbox');
   });
 
-  it('phone: non-browse routes open the sheet fully and hide the floating filters', () => {
+  it('phone: other routes are full screens with their own title bar, and no map, sheet or filters', () => {
     setViewport({ width: 390 });
     renderShell('/create');
-    expect(screen.getByRole('region', { name: 'Sparks' })).toHaveAttribute('data-snap', 'full');
+    expect(screen.getByRole('region', { name: 'New Spark' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Sparks' })).not.toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('map')).not.toBeInTheDocument();
   });
 
   it('selecting a map pin navigates to the Spark and marks it selected', async () => {
@@ -96,11 +98,27 @@ describe('AppShell', () => {
     expect(await screen.findByRole('dialog', { name: 'Inbox' })).toHaveClass('sp-drawer');
   });
 
-  it('phone: create stays inside the full sheet instead of a dialog', () => {
+  it('phone: create is a full screen with a cross, and no dialog', () => {
     setViewport({ width: 390 });
     renderShell('/create');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Sparks' })).toHaveTextContent('create outlet');
+    expect(screen.getByRole('region', { name: 'New Spark' })).toHaveTextContent('create outlet');
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+  });
+
+  it('phone: a Spark opens as its own screen with a back arrow, and Inbox keeps the tab bar', () => {
+    setViewport({ width: 390 });
+    renderShell('/sparks/a');
+    expect(screen.getByRole('region', { name: 'Spark' })).toHaveTextContent('detail outlet');
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
+  });
+
+  it('phone: Inbox is a tab screen and keeps the tab bar', () => {
+    setViewport({ width: 390 });
+    renderShell('/inbox');
+    expect(screen.getByRole('region', { name: 'Inbox' })).toHaveTextContent('inbox outlet');
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
   });
 
   it('Map view on a phone is the map alone, with a cross that brings the list back', async () => {

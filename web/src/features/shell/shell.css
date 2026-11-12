@@ -49,3 +49,21 @@
 /* Full map view: the map and a single way back, nothing else */
 .sp-mapback { position: fixed; top: 12px; left: 12px; z-index: var(--z-ui); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid var(--border); background: var(--glass); color: var(--text); cursor: pointer; box-shadow: var(--shadow-float); }
 .sp-mapback:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Phone screens: each page is a full screen with its own title bar, like a native app */
+.sp-screen { position: fixed; inset: 0; z-index: var(--z-ui); display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
+.sp-screen__bar {
+  display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 4px;
+  padding: calc(env(safe-area-inset-top) + 6px) 8px 6px; border-bottom: 1px solid var(--border); background: var(--bg);
+}
+.sp-screen__title { margin: 0; text-align: center; font: 600 17px var(--font-head); color: var(--text); letter-spacing: -0.01em; }
+.sp-screen__btn {
+  width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: var(--text); cursor: pointer;
+}
+.sp-screen__btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sp-screen__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); }
+.sp-screen--tab { padding-top: env(safe-area-inset-top); }
+.sp-screen--tab .sp-screen__body { padding-top: 12px; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+.sp-screen--modal { border-radius: 0; }
+.sp-screen .sp-detail__back { display: none; }

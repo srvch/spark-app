@@ -6,6 +6,7 @@ import { categoryMeta } from '../../lib/categories';
 
 const STATUS_LABEL = { host: 'Hosting', joined: 'Joined', requested: 'Requested' } as const;
 
+/** One Spark as a cover card: the category colour on top with its icon and start time, then the details. */
 export function SparkRow({ spark, index, selected = false, onHover }: { spark: SparkSummary; index: number; selected?: boolean; onHover?: (id: string | null) => void }) {
   const meta = categoryMeta(spark.category);
   const when = startLabel(spark.startsAt, spark.endsAt);
@@ -18,22 +19,25 @@ export function SparkRow({ spark, index, selected = false, onHover }: { spark: S
       onFocus={() => onHover?.(spark.id)}
       onBlur={() => onHover?.(null)}
       style={{ '--i': index, '--cat': `var(${meta.cssVar})` } as CSSProperties}>
-      <Link to={`/sparks/${spark.id}`} className="sp-row__link" aria-current={selected ? 'true' : undefined}>
-        <span className="sp-row__icon">
-          <Icon name={meta.icon} size={20} />
-        </span>
-        <span className="sp-row__main">
-          <strong>{spark.title}</strong>
-          <span className="sp-row__meta">{`${spark.areaLabel} · ${spark.myStatus ? STATUS_LABEL[spark.myStatus] : formatDistance(spark.distanceM ?? 0)}`}</span>
-          {spark.joinMode === 'approval' && !full && <span className="sp-row__meta">Host approval</span>}
-        </span>
-        <span className="sp-row__side">
+      <Link to={`/sparks/${spark.id}`} className="sp-card" aria-current={selected ? 'true' : undefined}>
+        <span className="sp-card__cover">
+          <span className="sp-card__icon" aria-hidden="true">
+            <Icon name={meta.icon} size={26} />
+          </span>
           {when.tone === 'muted' ? (
-            <span className="sp-row__time">{when.text}</span>
+            <span className="sp-card__when sp-card__when--muted">{when.text}</span>
           ) : (
-            <Badge tone={when.tone === 'live' ? 'ok' : 'soon'}>{when.text}</Badge>
+            <span className={`sp-card__when${when.tone === 'live' ? ' sp-card__when--live' : ''}`}>{when.text}</span>
           )}
-          {full ? <Badge tone="muted">Full</Badge> : <CapacityBar joined={spark.joinedCount} capacity={spark.capacity} compact showLabel={false} />}
+        </span>
+        <span className="sp-card__body">
+          <strong className="sp-card__title">{spark.title}</strong>
+          <span className="sp-card__meta">{`${spark.areaLabel} · ${spark.myStatus ? STATUS_LABEL[spark.myStatus] : formatDistance(spark.distanceM ?? 0)}`}</span>
+          <span className="sp-card__foot">
+            {full ? <Badge tone="muted">Full</Badge> : <CapacityBar joined={spark.joinedCount} capacity={spark.capacity} compact showLabel={false} />}
+            <span className="sp-card__count">{`${spark.joinedCount} of ${spark.capacity}`}</span>
+            {spark.joinMode === 'approval' && !full && <span className="sp-card__chip">Host approval</span>}
+          </span>
         </span>
       </Link>
     </li>
