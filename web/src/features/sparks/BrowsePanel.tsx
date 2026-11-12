@@ -3,7 +3,6 @@ import { useBreakpoint } from '../../lib/media';
 import { useCountUp } from '../../lib/useCountUp';
 import { useBrowse } from '../shell/ShellContext';
 import { BrowseFilters, ScopeToggle } from './BrowseFilters';
-import { SparkFlow } from './SparkFlow';
 import { SparkList } from './SparkList';
 import './sparks.css';
 
@@ -44,7 +43,6 @@ export function BrowsePanel() {
         </div>
         <span className="sp-browse__count">{shown}</span>
       </header>
-      <SparkFlow />
       <BrowseFilters />
       <SparkList />
     </div>
