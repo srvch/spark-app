@@ -5,7 +5,7 @@ They keep the existing look (see "Theme" below). No new colours, fonts or compon
 
 - Date: 2026-11-12
 - Scope: web app (PWA) and API in this repo
-- Status: designed here, implemented in the same change
+- Status: implemented (see "As built" at the end for the few places the build differs from this design)
 
 ---
 
@@ -261,3 +261,18 @@ Alerts for new Sparks near me, ratings, waitlist and recurring Sparks, SMS/Whats
 - Server: tests for membership rules, blocking, rate limits, windows, retention, reminder timing and de-duplication, calendar output, public data never containing the venue, and the share page's tags.
 - Web: tests for each screen's states (empty, sending, failed, closed, signed out) and keyboard behaviour.
 - Live: checked on a phone-sized and a desktop-sized browser, light and dark.
+
+---
+
+## 10. As built: differences from the design above
+
+- **Chat cursor** is a per-message sequence number (`seq`), not a timestamp, so a message is never returned twice.
+- **Chat polling** always does the first load even when the page starts hidden (for example opened in a background tab), then skips ticks while hidden, and catches up the moment the page is visible again.
+- **Scrolling in chat** stops above the composer (and the tab bar on phones) so the newest message is never hidden under them.
+- **Notification titles** for chat and reminders name the Spark; the Inbox builds the same text from the Spark's current title. Pushes carry a `url` (only paths inside the app are honoured) so a chat push opens the Chat tab.
+- **Share links** need two settings when hosted: route `/s/*` to the API, and set `PUBLIC_ORIGIN` (for example `https://spark.example`) so previews use the real address. In development, Vite proxies `/s/<id>` to the API. The preview image is `web/public/og-spark.png`.
+- **Public Spark page** reuses the sign-in card layout; a signed-out visitor who taps Join goes to sign-in (guest is offered) and returns to the Spark.
+- **Profile**: the inbox link is labelled "Inbox" so it does not repeat the new Notifications card; "How Spark works" replays the tour without changing the account.
+- **Onboarding** treats only an explicit `onboarded: false` as "not seen" (older accounts count as done). Skipping, finishing and closing the dialog all save it, and a failed save never keeps the dialog open.
+- **Calendar file** works for the host and joined members, includes the exact venue, and marks cancelled Sparks `STATUS:CANCELLED`.
+- **Data retention**: chat messages are deleted 30 days after a Spark ends, by the same daily job as the exact-location purge.
