@@ -16,14 +16,15 @@ const subscribeSchema = z.object({
 export function registerNotificationRoutes(app: FastifyInstance, deps: Deps): void {
   app.get('/notifications', { preHandler: requireAuth }, async (req) => {
     const { rows } = await deps.db.query(
-      `SELECT id, type, spark_id, read_at, created_at FROM notifications
-       WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
+      `SELECT n.id, n.type, n.spark_id, n.read_at, n.created_at, s.title AS spark_title
+       FROM notifications n LEFT JOIN sparks s ON s.id = n.spark_id
+       WHERE n.user_id = $1 ORDER BY n.created_at DESC LIMIT 100`,
       [req.userId],
     );
     const items = rows.map((r) => ({
       id: r.id,
       type: r.type as NotificationType,
-      title: titleFor(r.type),
+      title: titleFor(r.type, r.spark_title ?? undefined),
       sparkId: r.spark_id,
       read: r.read_at !== null,
       createdAt: r.created_at,

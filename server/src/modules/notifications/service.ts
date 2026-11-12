@@ -9,12 +9,17 @@ export type NotificationType =
   | 'request_declined'
   | 'spark_edited'
   | 'spark_cancelled'
-  | 'removed_from_spark';
+  | 'removed_from_spark'
+  | 'chat_message'
+  | 'reminder_60'
+  | 'reminder_15';
 
 export interface NotificationInput {
   userId: string;
   type: NotificationType;
   sparkId: string;
+  /** Title of the Spark, for notification types whose text mentions it. */
+  sparkTitle?: string;
 }
 
 const TITLES: Record<NotificationType, string> = {
@@ -25,7 +30,21 @@ const TITLES: Record<NotificationType, string> = {
   spark_edited: 'A Spark you joined was updated',
   spark_cancelled: 'A Spark you joined was cancelled',
   removed_from_spark: 'You were removed from a Spark',
+  chat_message: 'New messages in a Spark',
+  reminder_60: 'A Spark starts in 1 hour',
+  reminder_15: 'A Spark starts in 15 minutes',
 };
+
+/** Types whose text names the Spark ('Starts in 1 hour: Board games'). */
+const TITLE_WITH_SPARK: Partial<Record<NotificationType, (sparkTitle: string) => string>> = {
+  chat_message: (t) => `New messages in ${t}`,
+  reminder_60: (t) => `Starts in 1 hour: ${t}`,
+  reminder_15: (t) => `Starts in 15 minutes: ${t}`,
+};
+
+/** Where tapping the push should land. Chat goes straight to the chat tab. */
+export const urlFor = (type: NotificationType, sparkId: string): string =>
+  type === 'chat_message' ? `/sparks/${sparkId}?tab=chat` : `/sparks/${sparkId}`;
 
 const PUSH_HOSTS = ['fcm.googleapis.com', 'push.apple.com', 'updates.push.services.mozilla.com', 'notify.windows.com'];
 
@@ -44,7 +63,8 @@ export function isAllowedPushEndpoint(raw: string): boolean {
   return PUSH_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
 }
 
-export const titleFor = (type: NotificationType): string => TITLES[type];
+export const titleFor = (type: NotificationType, sparkTitle?: string): string =>
+  (sparkTitle && TITLE_WITH_SPARK[type]?.(sparkTitle)) || TITLES[type];
 
 export async function withNotifications<T>(
   deps: Deps,
@@ -89,7 +109,7 @@ async function sendPushes(deps: Deps, items: NotificationInput[]): Promise<void>
           rows.map(async (sub) => {
             try {
               await withTimeout(
-                deps.push.send(sub, { type: n.type, sparkId: n.sparkId, title: titleFor(n.type) }),
+                deps.push.send(sub, { type: n.type, sparkId: n.sparkId, title: titleFor(n.type, n.sparkTitle), url: urlFor(n.type, n.sparkId) }),
                 timeoutMs,
               );
             } catch (err) {
