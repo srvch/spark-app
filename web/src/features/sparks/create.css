@@ -111,3 +111,12 @@
 .cs-bar { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); background: color-mix(in srgb, var(--surface-1) 92%, transparent); }
 @media (prefers-reduced-motion: reduce) { .cs-cat[aria-pressed='true'] { animation: none; } }
 .cs-sheet::before { display: none; }
+
+/* Clean options: one line each, no descriptions; one column for the fields */
+.cs .cs-row { grid-template-columns: minmax(0, 1fr); }
+.cs .sp-seg__opt { min-height: 48px; padding: 0 14px; flex-direction: row; align-items: center; justify-content: center; gap: 0; text-align: center; border-radius: 16px; }
+.cs .sp-seg__hint { display: none; }
+.cs .sp-seg__label { font: 600 14px var(--font-head); }
+.cs .sp-seg { gap: 8px; }
+.cs-field { gap: 10px; }
+.cs-card { gap: 20px; }

@@ -23,8 +23,8 @@ const DURATIONS = [
 ];
 
 const JOIN_MODES = [
-  { value: 'instant' as const, label: 'Anyone joins', hint: 'Join straight away' },
-  { value: 'approval' as const, label: 'I approve', hint: 'You accept each person' },
+  { value: 'instant' as const, label: 'Anyone joins' },
+  { value: 'approval' as const, label: 'I approve' },
 ];
 
 /** The whole Create screen, top to bottom: a hero that follows the form, then the questions in order, and a summary bar with the button. */
@@ -138,8 +138,8 @@ export function CreateSpark() {
             label="Repeat"
             value={repeat}
             options={[
-              { value: 'none' as const, label: 'One time', hint: 'Just this once' },
-              { value: 'week' as const, label: 'Every week', hint: 'Same time, every week' },
+              { value: 'none' as const, label: 'One time' },
+              { value: 'week' as const, label: 'Every week' },
             ]}
             onChange={setRepeat}
           />
@@ -166,9 +166,9 @@ export function CreateSpark() {
             label="Level"
             value={skill}
             options={[
-              { value: 'any' as const, label: 'Any level', hint: 'Everyone welcome' },
-              { value: 'beginner' as const, label: 'Beginner', hint: 'New to it' },
-              { value: 'intermediate' as const, label: 'Intermediate', hint: 'Some experience' },
+              { value: 'any' as const, label: 'Any level' },
+              { value: 'beginner' as const, label: 'Beginner' },
+              { value: 'intermediate' as const, label: 'Intermediate' },
             ]}
             onChange={setSkill}
           />
@@ -179,8 +179,8 @@ export function CreateSpark() {
             label="Who can join"
             value={audience}
             options={[
-              { value: 'everyone' as const, label: 'Anyone', hint: 'Any neighbour' },
-              { value: 'verified' as const, label: 'Verified only', hint: 'Phone-verified members' },
+              { value: 'everyone' as const, label: 'Anyone' },
+              { value: 'verified' as const, label: 'Verified only' },
             ]}
             onChange={setAudience}
           />
