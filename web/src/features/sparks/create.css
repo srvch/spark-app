@@ -177,3 +177,6 @@
 
 /* thin edge on the unselected white pills so they stay visible on the white card */
 .cs .sp-seg__opt:not(.sp-seg__opt--on), .cs .sp-pillselect__btn { border: 1px solid var(--border); }
+
+/* thin edge on the white input boxes too */
+.cs .sp-input, .cs input[type='datetime-local'], .cs input[type='number'], .cs textarea { border: 1px solid var(--border); }
