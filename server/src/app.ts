@@ -10,6 +10,7 @@ import { registerJoinRoutes } from './modules/joins/routes';
 import { registerChatRoutes } from './modules/chat/routes';
 import { registerGeoRoutes } from './modules/geo/routes';
 import { registerPublicApiRoutes, registerSharePage } from './modules/public/routes';
+import { registerUserRoutes } from './modules/users/routes';
 import { registerSafetyRoutes } from './modules/safety/routes';
 import type { Deps } from './deps';
 
@@ -52,6 +53,7 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
       registerSparkRoutes(api, deps);
       registerJoinRoutes(api, deps);
       registerSafetyRoutes(api, deps);
+      registerUserRoutes(api, deps);
       registerGeoRoutes(api, deps);
       registerChatRoutes(api, deps);
       registerPublicApiRoutes(api, deps);

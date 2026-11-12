@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { tx } from '../../db';
 import { AppError } from '../../errors';
 import { fuzzPoint } from '../../lib/fuzz';
+import { assertNotSuspended } from '../../lib/suspension';
 import type { Deps } from '../../deps';
 import { withNotifications } from '../notifications/service';
 import type { Category, SparkInput } from './schema';
@@ -26,6 +27,7 @@ export async function createSpark(deps: Deps, hostId: string, input: SparkInput,
 
   return tx(deps.db, async (c) => {
     await c.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [hostId]);
+    await assertNotSuspended(c, hostId);
     const { rows: counts } = await c.query(
       `SELECT count(*)::int AS n FROM sparks WHERE host_id = $1 AND status = 'active' AND ends_at > $2`,
       [hostId, now],
@@ -167,17 +169,17 @@ export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
   members?: { userId: string; displayName: string | null; status: string }[];
 };
 
-const SUMMARY_COLS = `
+export const SUMMARY_COLS = `
   s.id, s.title, s.category, s.area_label, s.starts_at, s.ends_at, s.capacity, s.join_mode,
   ST_Y(s.fuzzed_point::geometry) AS lat, ST_X(s.fuzzed_point::geometry) AS lng,
   (SELECT count(*)::int FROM joins j WHERE j.spark_id = s.id AND j.status = 'joined') AS joined_count`;
 
 /** `viewer` is the SQL placeholder (e.g. '$5') that holds the viewing user's id. */
-const notBlockedSql = (viewer: string) => `NOT EXISTS (
+export const notBlockedSql = (viewer: string) => `NOT EXISTS (
   SELECT 1 FROM blocks b
   WHERE (b.blocker_id = ${viewer} AND b.blocked_id = s.host_id) OR (b.blocker_id = s.host_id AND b.blocked_id = ${viewer}))`;
 
-function toDetailBase(r: Record<string, any>): Omit<SparkSummary, 'distanceM'> {
+export function toDetailBase(r: Record<string, any>): Omit<SparkSummary, 'distanceM'> {
   return {
     id: r.id,
     title: r.title,

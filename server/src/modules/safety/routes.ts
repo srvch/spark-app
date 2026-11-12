@@ -3,12 +3,25 @@ import { z } from 'zod';
 import { AppError } from '../../errors';
 import { requireAdmin, requireAuth } from '../../lib/auth';
 import type { Deps } from '../../deps';
+import { withNotifications } from '../notifications/service';
 
-const reportSchema = z.object({
-  targetType: z.enum(['spark', 'user']),
-  targetId: z.string().uuid(),
-  reason: z.string().trim().min(1).max(500),
-});
+export const REPORT_REASONS = ['spam', 'unsafe', 'harassment', 'other'] as const;
+const REASON_LABEL: Record<(typeof REPORT_REASONS)[number], string> = {
+  spam: 'Spam or scam',
+  unsafe: 'Feels unsafe',
+  harassment: 'Harassment or abuse',
+  other: 'Something else',
+};
+
+const reportSchema = z
+  .object({
+    targetType: z.enum(['spark', 'user', 'message']),
+    targetId: z.string().uuid(),
+    reasonCode: z.enum(REPORT_REASONS).optional(),
+    reason: z.string().trim().max(500).default(''),
+  })
+  .refine((v) => v.reasonCode !== undefined || v.reason.length > 0, { message: 'Say why you are reporting this' });
+const actionSchema = z.object({ action: z.enum(['cancel_spark', 'suspend_user', 'unsuspend_user', 'hide_message']) });
 const blockSchema = z.object({ userId: z.string().uuid() });
 const statusSchema = z.object({ status: z.enum(['reviewed', 'dismissed']) });
 const listSchema = z.object({ status: z.enum(['open', 'reviewed', 'dismissed']).default('open') });
@@ -16,14 +29,29 @@ const listSchema = z.object({ status: z.enum(['open', 'reviewed', 'dismissed']).
 export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
   app.post('/reports', { preHandler: requireAuth }, async (req, reply) => {
     const r = reportSchema.parse(req.body);
-    const table = r.targetType === 'spark' ? 'sparks' : 'users';
-    const found = await deps.db.query(`SELECT 1 FROM ${table} WHERE id = $1`, [r.targetId]);
-    if (found.rowCount === 0) throw new AppError(404, 'not_found', 'Target not found');
-    await deps.db.query(
-      'INSERT INTO reports (reporter_id, target_type, target_id, reason) VALUES ($1, $2, $3, $4)',
-      [req.userId, r.targetType, r.targetId, r.reason],
+    if (r.targetType === 'message') {
+      const { rows } = await deps.db.query(
+        `SELECT s.host_id, (SELECT j.status FROM joins j WHERE j.spark_id = s.id AND j.user_id = $2) AS my_join
+         FROM messages m JOIN sparks s ON s.id = m.spark_id WHERE m.id = $1`,
+        [r.targetId, req.userId],
+      );
+      if (!rows[0]) throw new AppError(404, 'not_found', 'Target not found');
+      if (rows[0].host_id !== req.userId && rows[0].my_join !== 'joined') {
+        throw new AppError(403, 'not_member', 'Only people in this Spark can report its messages');
+      }
+    } else {
+      const table = r.targetType === 'spark' ? 'sparks' : 'users';
+      const found = await deps.db.query(`SELECT 1 FROM ${table} WHERE id = $1`, [r.targetId]);
+      if (found.rowCount === 0) throw new AppError(404, 'not_found', 'Target not found');
+    }
+    const code = r.reasonCode ?? 'other';
+    const ins = await deps.db.query(
+      `INSERT INTO reports (reporter_id, target_type, target_id, reason, reason_code) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (reporter_id, target_type, target_id) WHERE status = 'open' DO NOTHING RETURNING id`,
+      [req.userId, r.targetType, r.targetId, r.reason || REASON_LABEL[code], code],
     );
-    return reply.status(201).send({ ok: true });
+    // A repeat report of the same thing is accepted but not stored twice.
+    return reply.status(ins.rowCount === 0 ? 200 : 201).send({ ok: true });
   });
 
   app.post('/blocks', { preHandler: requireAuth }, async (req) => {
@@ -48,7 +76,16 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
   app.get('/admin/reports', { preHandler: admin }, async (req) => {
     const { status } = listSchema.parse(req.query);
     const { rows } = await deps.db.query(
-      `SELECT r.id, r.target_type, r.target_id, r.reason, r.status, r.created_at, u.display_name AS reporter_name
+      `SELECT r.id, r.target_type, r.target_id, r.reason, r.reason_code, r.status, r.created_at, u.display_name AS reporter_name,
+         (SELECT count(*)::int FROM reports o WHERE o.target_type = r.target_type AND o.target_id = r.target_id AND o.status = r.status) AS report_count,
+         CASE r.target_type
+           WHEN 'spark' THEN (SELECT json_build_object('title', s.title, 'hostName', hu.display_name, 'status', s.status)
+                              FROM sparks s JOIN users hu ON hu.id = s.host_id WHERE s.id = r.target_id)
+           WHEN 'user' THEN (SELECT json_build_object('displayName', tu.display_name, 'bio', tu.bio, 'suspended', tu.suspended_at IS NOT NULL)
+                             FROM users tu WHERE tu.id = r.target_id)
+           WHEN 'message' THEN (SELECT json_build_object('body', m.body, 'sparkTitle', ms.title, 'authorName', mu.display_name, 'hidden', m.hidden_at IS NOT NULL)
+                                FROM messages m JOIN sparks ms ON ms.id = m.spark_id JOIN users mu ON mu.id = m.user_id WHERE m.id = r.target_id)
+         END AS preview
        FROM reports r JOIN users u ON u.id = r.reporter_id
        WHERE r.status = $1 ORDER BY r.created_at ASC LIMIT 200`,
       [status],
@@ -58,9 +95,12 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
       targetType: r.target_type,
       targetId: r.target_id,
       reason: r.reason,
+      reasonCode: r.reason_code,
       status: r.status,
       createdAt: r.created_at,
       reporterName: r.reporter_name,
+      reportCount: r.report_count,
+      preview: r.preview,
     }));
   });
 
@@ -71,6 +111,44 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
       (req.params as { id: string }).id,
     ]);
     if (res.rowCount === 0) throw new AppError(404, 'not_found', 'Report not found');
+    return { ok: true };
+  });
+
+  // Acts on what was reported, then closes every open report about the same thing.
+  const ACTION_TARGET = { cancel_spark: 'spark', suspend_user: 'user', unsuspend_user: 'user', hide_message: 'message' } as const;
+  app.post('/admin/reports/:id/action', { preHandler: admin }, async (req) => {
+    const { action } = actionSchema.parse(req.body);
+    const { rows } = await deps.db.query('SELECT target_type, target_id FROM reports WHERE id = $1', [(req.params as { id: string }).id]);
+    const report = rows[0];
+    if (!report) throw new AppError(404, 'not_found', 'Report not found');
+    if (ACTION_TARGET[action] !== report.target_type) {
+      throw new AppError(422, 'invalid_action', `"${action}" does not apply to a reported ${report.target_type}`);
+    }
+    const targetId = report.target_id as string;
+
+    await withNotifications(deps, async (c, notify) => {
+      const cancel = async (sparkId: string) => {
+        const res = await c.query(`UPDATE sparks SET status = 'cancelled', updated_at = now() WHERE id = $1 AND status = 'active' RETURNING host_id`, [sparkId]);
+        if (res.rowCount === 0) return;
+        const members = await c.query(
+          `SELECT user_id FROM joins WHERE spark_id = $1 AND status IN ('joined','requested') AND user_id <> $2`,
+          [sparkId, res.rows[0].host_id],
+        );
+        for (const m of members.rows) notify({ userId: m.user_id, type: 'spark_cancelled', sparkId });
+      };
+      if (action === 'cancel_spark') await cancel(targetId);
+      if (action === 'suspend_user') {
+        await c.query('UPDATE users SET suspended_at = COALESCE(suspended_at, now()) WHERE id = $1', [targetId]);
+        const hosted = await c.query(`SELECT id FROM sparks WHERE host_id = $1 AND status = 'active' AND ends_at > now()`, [targetId]);
+        for (const sp of hosted.rows) await cancel(sp.id);
+      }
+      if (action === 'unsuspend_user') await c.query('UPDATE users SET suspended_at = NULL WHERE id = $1', [targetId]);
+      if (action === 'hide_message') await c.query('UPDATE messages SET hidden_at = COALESCE(hidden_at, now()) WHERE id = $1', [targetId]);
+      await c.query(
+        `UPDATE reports SET status = 'reviewed' WHERE target_type = $1 AND target_id = $2 AND status = 'open'`,
+        [report.target_type, targetId],
+      );
+    });
     return { ok: true };
   });
 }

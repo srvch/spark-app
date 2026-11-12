@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { AppError } from '../../errors';
 import type { Deps } from '../../deps';
+import { assertNotSuspended } from '../../lib/suspension';
 import { withNotifications } from '../notifications/service';
 
 const JOIN_GRACE_MS = 15 * 60_000;
@@ -38,6 +39,7 @@ export async function joinSpark(
   now = new Date(),
 ): Promise<{ status: 'joined' | 'requested' }> {
   return withNotifications(deps, async (c, notify) => {
+    await assertNotSuspended(c, userId);
     const spark = await lockSpark(c, sparkId);
     if (await isBlockedEitherWay(c, userId, spark.host_id)) throw new AppError(404, 'not_found', 'Spark not found');
     if (spark.status !== 'active' || now.getTime() > new Date(spark.starts_at).getTime() + JOIN_GRACE_MS) {

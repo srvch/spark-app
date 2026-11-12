@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Deps } from '../../deps';
 import { AppError } from '../../errors';
+import { assertNotSuspended } from '../../lib/suspension';
 import { withNotifications } from '../notifications/service';
 
 export const CHAT_CLOSES_AFTER_END_MS = 12 * 3_600_000;
@@ -20,6 +21,7 @@ export interface ChatMessage {
   userId: string;
   displayName: string | null;
   body: string;
+  hidden?: boolean;
   createdAt: string;
 }
 
@@ -58,13 +60,13 @@ export async function listMessages(
   const { rows } =
     q.after !== undefined
       ? await deps.db.query(
-          `SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.created_at FROM messages m JOIN users u ON u.id = m.user_id
+          `SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.hidden_at, m.created_at FROM messages m JOIN users u ON u.id = m.user_id
            WHERE m.spark_id = $2 AND m.seq > $3 AND ${hideBlocked} ORDER BY m.seq ASC LIMIT $4`,
           [userId, sparkId, q.after, q.limit],
         )
       : await deps.db.query(
           `SELECT * FROM (
-             SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.created_at FROM messages m JOIN users u ON u.id = m.user_id
+             SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.hidden_at, m.created_at FROM messages m JOIN users u ON u.id = m.user_id
              WHERE m.spark_id = $2 AND ${hideBlocked} ORDER BY m.seq DESC LIMIT $3
            ) latest ORDER BY seq ASC`,
           [userId, sparkId, q.limit],
@@ -77,13 +79,15 @@ export async function listMessages(
       seq: Number(r.seq),
       userId: r.user_id,
       displayName: r.display_name,
-      body: r.body,
+      body: r.hidden_at ? '' : r.body,
+      ...(r.hidden_at ? { hidden: true } : {}),
       createdAt: new Date(r.created_at).toISOString(),
     })),
   };
 }
 
 export async function postMessage(deps: Deps, userId: string, sparkId: string, body: string): Promise<ChatMessage> {
+  await assertNotSuspended(deps.db, userId);
   const a = await access(deps, userId, sparkId);
   if (!a.open) throw new AppError(409, 'chat_closed', a.closedReason === 'cancelled' ? 'This Spark was cancelled' : 'Chat has closed');
 

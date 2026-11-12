@@ -18,6 +18,8 @@ const patchSchema = z
     displayName: z.string().trim().min(1).max(40),
     notifyReminders: z.boolean(),
     notifyChat: z.boolean(),
+    notifyFollows: z.boolean(),
+    bio: z.string().trim().max(160),
     onboarded: z.literal(true),
   })
   .partial()
@@ -101,7 +103,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.get('/me', { preHandler: requireAuth }, async (req) => {
-    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest, notify_reminders, notify_chat, onboarded_at FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at FROM users WHERE id = $1', [req.userId]);
     if (!rows[0]) throw new AppError(401, 'unauthenticated', 'Sign in required');
     return {
       userId: rows[0].id,
@@ -110,6 +112,9 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       isGuest: rows[0].is_guest,
       notifyReminders: rows[0].notify_reminders,
       notifyChat: rows[0].notify_chat,
+      notifyFollows: rows[0].notify_follows,
+      bio: rows[0].bio,
+      suspended: rows[0].suspended_at !== null,
       onboarded: rows[0].onboarded_at !== null,
       isAdmin: rows[0].phone !== null && config.adminPhones.includes(rows[0].phone),
     };
@@ -135,15 +140,19 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
          display_name = COALESCE($2, display_name),
          notify_reminders = COALESCE($3, notify_reminders),
          notify_chat = COALESCE($4, notify_chat),
+         notify_follows = COALESCE($6, notify_follows),
+         bio = COALESCE($7, bio),
          onboarded_at = CASE WHEN $5::boolean THEN COALESCE(onboarded_at, now()) ELSE onboarded_at END
        WHERE id = $1`,
-      [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true],
+      [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true, p.notifyFollows ?? null, p.bio ?? null],
     );
-    const { rows } = await deps.db.query('SELECT display_name, notify_reminders, notify_chat, onboarded_at FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT display_name, notify_reminders, notify_chat, notify_follows, bio, onboarded_at FROM users WHERE id = $1', [req.userId]);
     return {
       displayName: rows[0].display_name,
       notifyReminders: rows[0].notify_reminders,
       notifyChat: rows[0].notify_chat,
+      notifyFollows: rows[0].notify_follows,
+      bio: rows[0].bio,
       onboarded: rows[0].onboarded_at !== null,
     };
   });
