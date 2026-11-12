@@ -67,3 +67,12 @@
 .sp-screen--tab .sp-screen__body { padding-top: 12px; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 .sp-screen--modal { border-radius: 0; }
 .sp-screen .sp-detail__back { display: none; }
+
+/* Full list view: a cross in the top-right that returns to Split */
+.sp-sheethead { position: relative; }
+.sp-listclose {
+  position: absolute; top: 20px; right: 20px; z-index: calc(var(--z-ui) + 1); width: 40px; height: 40px; display: grid; place-items: center;
+  border-radius: 50%; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); cursor: pointer; box-shadow: var(--shadow-float);
+}
+.sp-listclose:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sp-listclose--sheet { top: 2px; right: 12px; }

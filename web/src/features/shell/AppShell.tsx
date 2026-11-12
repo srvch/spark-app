@@ -101,7 +101,16 @@ export function AppShell() {
                   snap={snap}
                   onSnapChange={setSnap}
                   label="Sparks"
-                  header={<BrowseViewToggle className="sp-viewtoggle--sheet" value={view} onChange={chooseView} />}
+                  header={
+                    <div className="sp-sheethead">
+                      <BrowseViewToggle className="sp-viewtoggle--sheet" value={view} onChange={chooseView} />
+                      {view === 'list' && (
+                        <button type="button" className="sp-listclose sp-listclose--sheet" aria-label="Close list view" onClick={() => chooseView('split')}>
+                          <Icon name="close" size={18} />
+                        </button>
+                      )}
+                    </div>
+                  }
                 >
                   <Outlet />
                 </Sheet>
@@ -118,6 +127,11 @@ export function AppShell() {
               <TopActions />
               {isBrowse && <BrowseViewToggle className="sp-viewtoggle--desktop" value={view} onChange={setView} />}
               <SidePanel label="Sparks" mode={isBrowse ? view : 'split'}>{overlay ? <BrowsePanel /> : <Outlet />}</SidePanel>
+              {isBrowse && view === 'list' && (
+                <button type="button" className="sp-listclose" aria-label="Close list view" onClick={() => setView('split')}>
+                  <Icon name="close" size={18} />
+                </button>
+              )}
             {overlay && (
               <Modal
                 open
