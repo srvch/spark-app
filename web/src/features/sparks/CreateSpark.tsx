@@ -68,7 +68,7 @@ export function CreateSpark() {
   }
 
   return (
-    <form className="sp-form" onSubmit={submit}>
+    <form className="sp-form sp-create" onSubmit={submit}>
       <div className="sp-create__hero" style={{ '--cat': `var(${CATEGORY_META[category].cssVar})` } as CSSProperties}>
         <span className="sp-create__heroIcon" aria-hidden="true">
           <img src={CATEGORY_IMAGE[category]} alt="" width={52} height={52} />

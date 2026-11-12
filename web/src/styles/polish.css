@@ -93,3 +93,36 @@
 .sp-filters .sp-pillselect__btn { min-width: 132px; min-height: 48px; padding: 6px 14px; border-radius: 999px; }
 .sp-filters .sp-chip { min-height: 48px; height: 48px; padding: 0 18px; border-radius: 999px; white-space: nowrap; font-size: 15px; }
 .sp-filters .sp-chip[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+
+/* Create form: soft cards per question, filled fields, and big option tiles for the choices */
+.sp-create { gap: 14px; }
+.sp-create .sp-field {
+  padding: 16px; border-radius: 24px; background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 14px 30px -26px rgba(20, 18, 14, 0.4);
+}
+.sp-create .sp-field__label { font: 600 14px var(--font-head); letter-spacing: -0.005em; color: var(--text); text-transform: none; }
+.sp-create .sp-field__hint { font-size: 13px; color: var(--muted); }
+.sp-create .sp-input, .sp-create input[type='datetime-local'], .sp-create input[type='number'], .sp-create textarea {
+  min-height: 54px; border-radius: 18px; border: 0; background: var(--surface-2); padding: 0 16px; font-size: 16px; box-shadow: none;
+}
+.sp-create textarea.sp-input { padding: 14px 16px; min-height: 96px; }
+.sp-create .sp-input:focus, .sp-create input:focus { outline: 2px solid var(--primary); outline-offset: 0; }
+
+/* the choices: equal tiles, selected one is solid */
+.sp-create .sp-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 0; background: transparent; border: 0; }
+.sp-create .sp-seg__opt {
+  min-height: 56px; padding: 0 10px; border-radius: 18px; border: 0; background: var(--surface-2); color: var(--text);
+  font: 600 15px var(--font-head); box-shadow: none; transition: background-color 0.2s, color 0.2s, transform 0.15s;
+}
+.sp-create .sp-seg__opt:active { transform: scale(0.97); }
+.sp-create .sp-seg__opt--on { background: var(--primary); color: var(--on-primary); box-shadow: 0 12px 20px -14px var(--primary); }
+
+/* the "For" length picker, the title of the choices above */
+.sp-create .sp-pillselect__btn { min-height: 54px; border-radius: 18px; border: 0; background: var(--surface-2); }
+
+/* the area card keeps its own look, but matches the rest */
+.sp-create .sp-form__section { border-radius: 24px; background: var(--surface); box-shadow: 0 14px 30px -26px rgba(20, 18, 14, 0.4); }
+
+/* the create button: a big solid pill */
+.sp-create .sp-form__footer .sp-btn { min-height: 56px; border-radius: 999px; font: 600 17px var(--font-head); box-shadow: 0 16px 26px -16px var(--primary); }
+.sp-create .sp-form__row { grid-template-columns: 1.35fr 1fr; gap: 12px; align-items: stretch; }
