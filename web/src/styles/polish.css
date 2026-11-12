@@ -76,3 +76,13 @@
 .sp-shell:not([data-bp='phone']) .sp-filters .sp-pillselect__btn { min-height: 40px; min-width: 0; padding: 4px 12px; }
 .sp-shell:not([data-bp='phone']) .sp-filters .sp-chip { min-height: 40px; height: 40px; font-size: 14px; padding: 0 14px; }
 .sp-shell:not([data-bp='phone']) .sp-filters .sp-filterrow { gap: 6px; }
+
+/* Filters: a tidy 2 by 2 grid of equal pills; the selected scope tab is flat, without the gradient or glow */
+.sp-filters .sp-filterrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow: visible; }
+.sp-filters .sp-filterrow > * { flex: none; width: 100%; min-width: 0; }
+.sp-filters .sp-pillselect { width: 100%; }
+.sp-filters .sp-pillselect__btn { width: 100%; min-width: 0; min-height: 46px; padding: 4px 14px; justify-content: space-between; }
+.sp-filters .sp-chip { width: 100%; min-height: 46px; height: 46px; justify-content: center; padding: 0 12px; font-size: 15px; }
+.sp-filters > .sp-seg .sp-seg__opt.sp-seg__opt--on { background: var(--primary); color: var(--on-primary); box-shadow: none; border-color: var(--primary); }
+.sp-filters > .sp-seg .sp-seg__opt.sp-seg__opt--on:hover { background: var(--primary); }
+.sp-filters > .sp-seg .sp-seg__opt { box-shadow: none; }
