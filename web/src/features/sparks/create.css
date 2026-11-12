@@ -180,3 +180,13 @@
 
 /* thin edge on the white input boxes too */
 .cs .sp-input, .cs input[type='datetime-local'], .cs input[type='number'], .cs textarea { border: 1px solid var(--border); }
+
+/* Selected options in light mode: a soft mint tint with a green edge, not a solid dark green block */
+:root:not([data-theme='dark']) .cs .sp-seg__opt.sp-seg__opt--on,
+:root:not([data-theme='dark']) .cs .sp-seg__opt.sp-seg__opt--on:hover {
+  background: color-mix(in srgb, var(--primary) 12%, #FFFFFF);
+  border: 1.5px solid var(--primary);
+  color: var(--primary);
+  box-shadow: none;
+}
+:root:not([data-theme='dark']) .cs .sp-seg__opt.sp-seg__opt--on .sp-seg__label { color: var(--primary); }
