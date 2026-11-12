@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../../api';
-import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Skeleton } from '../../design';
+import { useAuth } from '../../auth';
+import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Segmented, Skeleton } from '../../design';
 import { formatStart, isHostPanelOpen, startLabel } from '../../format';
 import { categoryMeta } from '../../lib/categories';
+import { ChatPanel } from '../chat/ChatPanel';
+import { useChat } from '../chat/useChat';
 import { HostPanel, type HostMember } from './HostPanel';
 import { JoinBar } from './JoinBar';
 import { VenueCard } from './VenueCard';
@@ -37,6 +40,11 @@ export function SparkDetail() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const isMember = s?.myStatus === 'host' || s?.myStatus === 'joined';
+  const tab = isMember && params.get('tab') === 'chat' ? 'chat' : 'details';
+  const chat = useChat(id ?? '', { enabled: !!id && isMember, active: tab === 'chat', meId: user?.userId ?? null });
 
   const load = useCallback(
     async (isCurrent: () => boolean = () => true) => {
@@ -177,6 +185,32 @@ export function SparkDetail() {
         </ul>
       </header>
 
+      {isMember && (
+        <Segmented
+          label="Spark sections"
+          value={tab}
+          options={[
+            { value: 'details', label: 'Details' },
+            { value: 'chat', label: 'Chat', badge: chat.unread },
+          ]}
+          onChange={(next) =>
+            setParams(
+              (p) => {
+                const q = new URLSearchParams(p);
+                if (next === 'chat') q.set('tab', 'chat');
+                else q.delete('tab');
+                return q;
+              },
+              { replace: true },
+            )
+          }
+        />
+      )}
+
+      {tab === 'chat' ? (
+        <ChatPanel chat={chat} meId={user?.userId ?? ''} />
+      ) : (
+        <>
       {s.status === 'cancelled' && (
         <p className="sp-banner sp-banner--danger" role="status">
           This Spark was cancelled.
@@ -232,6 +266,8 @@ export function SparkDetail() {
           onDecline={(uid) => void act(`/requests/${uid}/decline`)}
           onRemove={(uid) => void act(`/members/${uid}`, 'DELETE')}
         />
+      )}
+        </>
       )}
     </article>
   );

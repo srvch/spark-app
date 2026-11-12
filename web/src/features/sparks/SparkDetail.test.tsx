@@ -222,4 +222,58 @@ describe('SparkDetail', () => {
     expect(report.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(block.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  describe('chat tab', () => {
+    beforeEach(() => localStorage.clear()); // "how far I have read" is remembered per Spark
+    const chatBody = (messages: unknown[] = []) => json({ open: true, closedReason: null, messages });
+    const msg = (seq: number, userId = 'ann', body = `hello ${seq}`) => ({ id: `m${seq}`, seq, userId, displayName: 'Ann', body, createdAt: new Date().toISOString() });
+    const withChat = (detail: object, messages: unknown[] = []) =>
+      route((url) => (url.includes('/messages') ? chatBody(messages) : json(detail)));
+
+    it('is for members: guests and strangers see no tabs', async () => {
+      withChat(spark({ myStatus: null }));
+      renderAt();
+      await screen.findByText('Study jam');
+      expect(screen.queryByRole('radio', { name: 'Chat' })).not.toBeInTheDocument();
+    });
+
+    it('does not even ask for messages when you are not a member', async () => {
+      const f = withChat(spark({ myStatus: 'requested' }));
+      renderAt();
+      await screen.findByText('Study jam');
+      expect(f.mock.calls.some(([u]) => String(u).includes('/messages'))).toBe(false);
+    });
+
+    it('lets a joined member switch between Details and Chat', async () => {
+      withChat(spark({ myStatus: 'joined', venueText: 'Cafe' }), [msg(1)]);
+      renderAt();
+      await screen.findByText('Study jam');
+      await userEvent.click(await screen.findByRole('radio', { name: /^Chat/ }));
+      expect(await screen.findByText('hello 1')).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument();
+      expect(screen.queryByTestId('venue')).not.toBeInTheDocument(); // details are hidden on the Chat tab
+      await userEvent.click(screen.getByRole('radio', { name: 'Details' }));
+      expect(screen.getByTestId('venue')).toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeInTheDocument();
+    });
+
+    it('gives the host the tabs too', async () => {
+      withChat(spark({ myStatus: 'host', members: [] }));
+      renderAt();
+      expect(await screen.findByRole('radio', { name: /^Chat/ })).toBeInTheDocument();
+    });
+
+    it('opens on Chat from a link with ?tab=chat (notifications use this)', async () => {
+      withChat(spark({ myStatus: 'joined' }), [msg(1)]);
+      renderAt('/sparks/s1?tab=chat');
+      expect(await screen.findByText('hello 1')).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: /^Chat/ })).toBeChecked();
+    });
+
+    it('shows how many messages from others you have not read on the Chat tab', async () => {
+      withChat(spark({ myStatus: 'joined' }), [msg(1), msg(2), msg(3, 'someone-else')]);
+      renderAt();
+      expect(await screen.findByRole('radio', { name: /^Chat\s+3$/ })).toBeInTheDocument();
+    });
+  });
 });

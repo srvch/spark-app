@@ -4,6 +4,8 @@ import './Segmented.css';
 export interface SegmentedOption<T extends string | number> {
   value: T;
   label: string;
+  /** A small count shown next to the label, e.g. unread messages. Hidden when 0. */
+  badge?: number;
 }
 
 export interface SegmentedProps<T extends string | number> {
@@ -45,6 +47,8 @@ export function Segmented<T extends string | number>({ label, value, options, on
             onClick={() => onChange(o.value)}
           >
             {o.label}
+            {o.badge ? ' ' : null}
+            {o.badge ? <span className="sp-seg__badge">{o.badge > 99 ? '99+' : o.badge}</span> : null}
           </button>
         );
       })}

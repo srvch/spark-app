@@ -40,4 +40,15 @@ describe('Segmented', () => {
     await userEvent.keyboard('{ArrowLeft}');
     expect(onChange).toHaveBeenLastCalledWith('approval');
   });
+
+  it('shows a count badge on an option when there is something new', () => {
+    render(<Segmented label="Sections" value="a" onChange={() => {}} options={[{ value: 'a', label: 'Details' }, { value: 'b', label: 'Chat', badge: 3 }]} />);
+    expect(screen.getByRole('radio', { name: /^Chat\s+3$/ })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Details' })).toBeInTheDocument();
+  });
+
+  it('shows no badge for zero', () => {
+    render(<Segmented label="Sections" value="a" onChange={() => {}} options={[{ value: 'a', label: 'Details' }, { value: 'b', label: 'Chat', badge: 0 }]} />);
+    expect(screen.getByRole('radio', { name: 'Chat' })).toBeInTheDocument();
+  });
 });
