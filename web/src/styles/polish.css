@@ -61,3 +61,18 @@
 /* Filters wrap onto a second row instead of scrolling sideways */
 .sp-filters .sp-filterrow { flex-wrap: wrap; overflow-x: visible; padding: 2px 2px 6px; }
 .sp-filters .sp-filterrow > * { flex: 0 0 auto; }
+
+/* Desktop and tablet panel: a more compact header and controls, so the list gets more room. Phones keep their sizes. */
+.sp-shell:not([data-bp='phone']) .sp-panel__scroll { padding: 18px 18px 12px; gap: 10px; }
+.sp-shell:not([data-bp='phone']) .sp-browse__head { gap: 10px; }
+.sp-shell:not([data-bp='phone']) .sp-browse__titles { gap: 4px; }
+.sp-shell:not([data-bp='phone']) .sp-browse__head .sp-eyebrow { font-size: 10px; }
+.sp-shell:not([data-bp='phone']) .sp-browse__head h1 { font-size: 22px; line-height: 1.1; }
+.sp-shell:not([data-bp='phone']) .sp-browse__head h1::after { width: 28px; height: 3px; margin-top: 8px; }
+.sp-shell:not([data-bp='phone']) .sp-browse__sub { font-size: 13px; margin: 0; }
+.sp-shell:not([data-bp='phone']) .sp-filters > .sp-seg .sp-seg__opt { min-height: 36px; font-size: 14px; }
+.sp-shell:not([data-bp='phone']) .sp-search { min-height: 38px; }
+.sp-shell:not([data-bp='phone']) .sp-search input { min-height: 36px; font-size: 14px; }
+.sp-shell:not([data-bp='phone']) .sp-filters .sp-pillselect__btn { min-height: 40px; min-width: 0; padding: 4px 12px; }
+.sp-shell:not([data-bp='phone']) .sp-filters .sp-chip { min-height: 40px; height: 40px; font-size: 14px; padding: 0 14px; }
+.sp-shell:not([data-bp='phone']) .sp-filters .sp-filterrow { gap: 6px; }
