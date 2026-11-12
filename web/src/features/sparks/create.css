@@ -190,3 +190,7 @@
   box-shadow: none;
 }
 :root:not([data-theme='dark']) .cs .sp-seg__opt.sp-seg__opt--on .sp-seg__label { color: var(--primary); }
+
+/* No overlap: the hero sits above the form with normal spacing, so the title field is never covered */
+.cs-hero { margin-bottom: 0; padding-bottom: 20px; }
+.cs-sheet { margin-top: 0; padding: 0; border-radius: 0; background: transparent; box-shadow: none; border-top: 0; gap: 16px; }
