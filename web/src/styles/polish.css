@@ -106,3 +106,24 @@
 .sp-filters .sp-chip::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); flex: none; }
 .sp-filters .sp-chip[aria-pressed='true'] { background: color-mix(in srgb, var(--primary) 12%, var(--surface-1)); color: var(--primary); }
 .sp-filters .sp-chip[aria-pressed='true']::before { background: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
+
+/* Filters, minimal: no boxes. Plain text values with a quiet underline; an active filter shows a green dot. */
+.sp-filters .sp-filterrow { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 2px 2px 0; background: none; border: 0; border-radius: 0; overflow: visible; }
+.sp-filters .sp-filterrow > * { width: auto; flex: 0 0 auto; min-width: 0; margin: 0; }
+.sp-filters .sp-pillselect { width: auto; }
+.sp-filters .sp-pillselect__btn {
+  width: auto; min-width: 0; min-height: 40px; padding: 0 0 2px; background: transparent; border: 0; border-bottom: 1px solid var(--border);
+  border-radius: 0; box-shadow: none; gap: 6px; justify-content: flex-start;
+}
+.sp-filters .sp-pillselect__btn:hover { background: transparent; border-bottom-color: var(--primary); }
+.sp-filters .sp-pillselect__label { font: 500 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.sp-filters .sp-pillselect__value { font: 500 14px var(--font-head); color: var(--text-primary); }
+.sp-filters .sp-chip {
+  width: auto; height: 40px; min-height: 40px; padding: 0 0 2px; background: transparent; border: 0; border-bottom: 1px solid var(--border);
+  border-radius: 0; box-shadow: none; gap: 8px; font: 500 14px var(--font-head); color: var(--text-secondary);
+}
+.sp-filters .sp-chip::before { width: 6px; height: 6px; background: var(--border-strong); box-shadow: none; }
+.sp-filters .sp-chip[aria-pressed='true'] { background: transparent; color: var(--text-primary); border-bottom-color: var(--primary); }
+.sp-filters .sp-chip[aria-pressed='true']::before { background: var(--primary); box-shadow: none; }
+.sp-filters .sp-filterrow .sp-chip { background: transparent; }
+.sp-filters .sp-filterrow .sp-chip[aria-pressed='true'] { background: transparent; }
