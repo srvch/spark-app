@@ -46,7 +46,7 @@ export function Profile() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [prefs, setPrefs] = useState({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true, notifyFollows: user?.notifyFollows ?? true });
+  const [prefs, setPrefs] = useState({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true, notifyFollows: user?.notifyFollows ?? true, quietHours: user?.quietHours ?? true });
   const [prefError, setPrefError] = useState('');
   const [push, setPush] = useState<PushStatus | null>(null);
   const [pushBusy, setPushBusy] = useState(false);
@@ -59,8 +59,8 @@ export function Profile() {
   const [bioSaved, setBioSaved] = useState(false);
 
   useEffect(() => {
-    setPrefs({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true, notifyFollows: user?.notifyFollows ?? true });
-  }, [user?.notifyReminders, user?.notifyChat, user?.notifyFollows]);
+    setPrefs({ notifyReminders: user?.notifyReminders ?? true, notifyChat: user?.notifyChat ?? true, notifyFollows: user?.notifyFollows ?? true, quietHours: user?.quietHours ?? true });
+  }, [user?.notifyReminders, user?.notifyChat, user?.notifyFollows, user?.quietHours]);
 
   useEffect(() => {
     setBioDraft(user?.bio ?? '');
@@ -128,12 +128,14 @@ export function Profile() {
     }
   }
 
-  async function setPref(key: 'notifyReminders' | 'notifyChat' | 'notifyFollows', value: boolean) {
+  async function setPref(key: 'notifyReminders' | 'notifyChat' | 'notifyFollows' | 'quietHours', value: boolean) {
     setPrefError('');
     const before = prefs;
     setPrefs({ ...prefs, [key]: value }); // show it at once; put it back if saving fails
     try {
-      await api('/me', { method: 'PATCH', body: { [key]: value } });
+      // Quiet hours follow the clock of this device, so the time zone is sent with the switch.
+      const body = key === 'quietHours' ? { quietHours: value, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } : { [key]: value };
+      await api('/me', { method: 'PATCH', body });
       await refresh();
     } catch {
       setPrefs(before);
@@ -275,6 +277,7 @@ export function Profile() {
         <span className="sp-eyebrow">Notifications</span>
         <Toggle label="Reminders before Sparks start" hint="1 hour and 15 minutes before" checked={prefs.notifyReminders} onChange={(v) => void setPref('notifyReminders', v)} />
         <Toggle label="Messages in Spark chats" hint="At most one alert per Spark every 10 minutes" checked={prefs.notifyChat} onChange={(v) => void setPref('notifyChat', v)} />
+        <Toggle label="Quiet hours" hint="No pushes from 10 pm to 7 am. Messages still wait in your Inbox" checked={prefs.quietHours} onChange={(v) => void setPref('quietHours', v)} />
         <Toggle label="New Sparks from people and categories you follow" hint="Only from hosts you follow, or categories near where you follow them" checked={prefs.notifyFollows} onChange={(v) => void setPref('notifyFollows', v)} />
         {prefError && (
           <p className="sp-banner sp-banner--danger" role="alert">
@@ -298,6 +301,7 @@ export function Profile() {
       </div>
 
       <nav className="sp-profile__links" aria-label="Account">
+        <Link to="/host" className="sp-profile__row">Host dashboard</Link>
         <Link to="/inbox" className="sp-profile__row">
           <Icon name="bell" size={18} />
           <span>Inbox</span>

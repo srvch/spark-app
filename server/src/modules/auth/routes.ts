@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AppError } from '../../errors';
 import { config } from '../../config';
 import { ConsoleSms } from '../../lib/sms';
+import { isValidTimeZone } from '../../lib/quietHours';
 import { SESSION_COOKIE, requireAuth, signSession } from '../../lib/auth';
 import type { Deps } from '../../deps';
 import { checkOtp, consumeOtp, requestOtp } from './otp';
@@ -20,6 +21,8 @@ const patchSchema = z
     notifyChat: z.boolean(),
     notifyFollows: z.boolean(),
     bio: z.string().trim().max(160),
+    quietHours: z.boolean(),
+    timezone: z.string().max(64).refine(isValidTimeZone, { message: 'Unknown time zone' }),
     onboarded: z.literal(true),
   })
   .partial()
@@ -103,7 +106,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.get('/me', { preHandler: requireAuth }, async (req) => {
-    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone FROM users WHERE id = $1', [req.userId]);
     if (!rows[0]) throw new AppError(401, 'unauthenticated', 'Sign in required');
     return {
       userId: rows[0].id,
@@ -114,6 +117,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       notifyChat: rows[0].notify_chat,
       notifyFollows: rows[0].notify_follows,
       bio: rows[0].bio,
+      quietHours: rows[0].quiet_hours,
+      timezone: rows[0].timezone,
       suspended: rows[0].suspended_at !== null,
       onboarded: rows[0].onboarded_at !== null,
       isAdmin: rows[0].phone !== null && config.adminPhones.includes(rows[0].phone),
@@ -142,12 +147,16 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
          notify_chat = COALESCE($4, notify_chat),
          notify_follows = COALESCE($6, notify_follows),
          bio = COALESCE($7, bio),
+         quiet_hours = COALESCE($8, quiet_hours),
+         timezone = COALESCE($9, timezone),
          onboarded_at = CASE WHEN $5::boolean THEN COALESCE(onboarded_at, now()) ELSE onboarded_at END
        WHERE id = $1`,
-      [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true, p.notifyFollows ?? null, p.bio ?? null],
+      [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true, p.notifyFollows ?? null, p.bio ?? null, p.quietHours ?? null, p.timezone ?? null],
     );
-    const { rows } = await deps.db.query('SELECT display_name, notify_reminders, notify_chat, notify_follows, bio, onboarded_at FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT display_name, notify_reminders, notify_chat, notify_follows, bio, quiet_hours, timezone, onboarded_at FROM users WHERE id = $1', [req.userId]);
     return {
+      quietHours: rows[0].quiet_hours,
+      timezone: rows[0].timezone,
       displayName: rows[0].display_name,
       notifyReminders: rows[0].notify_reminders,
       notifyChat: rows[0].notify_chat,

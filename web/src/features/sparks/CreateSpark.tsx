@@ -39,6 +39,8 @@ export function CreateSpark() {
   const [durationMin, setDurationMin] = useState(60);
   const [capacity, setCapacity] = useState(6);
   const [joinMode, setJoinMode] = useState<'instant' | 'approval'>('instant');
+  const [skill, setSkill] = useState<'any' | 'beginner' | 'intermediate'>('any');
+  const [audience, setAudience] = useState<'everyone' | 'verified'>('everyone');
   const [repeat, setRepeat] = useState<'none' | 'week'>('none');
   const [weeks, setWeeks] = useState<'4' | '8' | '12' | 'open'>('4');
   const [error, setError] = useState('');
@@ -53,7 +55,7 @@ export function CreateSpark() {
         body: {
           title, description, category, areaLabel: place.name, venueText: venue,
           lat: place.lat, lng: place.lng, startsAt: new Date(startsAt).toISOString(),
-          durationMin, capacity, joinMode,
+          durationMin, capacity, joinMode, skill, audience,
           repeat: repeat === 'week' ? (weeks === 'open' ? { every: 'week' } : { every: 'week', times: Number(weeks) }) : undefined,
         },
       });
@@ -137,6 +139,34 @@ export function CreateSpark() {
             <p className="sp-muted">Each week is created a week ahead. People who came last time get a note to join.</p>
           </>
         )}
+      </div>
+
+      <div className="sp-field">
+        <span className="sp-field__label">Level</span>
+        <Segmented
+          label="Level"
+          value={skill}
+          options={[
+            { value: 'any' as const, label: 'Any level' },
+            { value: 'beginner' as const, label: 'Beginner' },
+            { value: 'intermediate' as const, label: 'Intermediate' },
+          ]}
+          onChange={setSkill}
+        />
+        <span className="sp-field__hint">Helps people turn up prepared</span>
+      </div>
+
+      <div className="sp-field">
+        <span className="sp-field__label">Who can join</span>
+        <Segmented
+          label="Who can join"
+          value={audience}
+          options={[
+            { value: 'everyone' as const, label: 'Anyone' },
+            { value: 'verified' as const, label: 'Verified members only' },
+          ]}
+          onChange={setAudience}
+        />
       </div>
 
       <div className="sp-field">

@@ -16,7 +16,7 @@ const spark = (id: string, title: string): SparkSummary => ({
 function state(over: Partial<BrowseState> = {}): BrowseState {
   return {
     center: { lat: 12.97, lng: 77.59 }, place: { name: 'Bengaluru', lat: 12.97, lng: 77.59 }, setPlace: vi.fn(), centreOnMe: vi.fn(), userLocation: null,
-    locationDenied: false, category: '', setCategory: vi.fn(), when: 'any', setWhen: vi.fn(), query: '', setQuery: vi.fn(),
+    locationDenied: false, category: '', setCategory: vi.fn(), when: 'any', setWhen: vi.fn(), verifiedOnly: false, setVerifiedOnly: vi.fn(), query: '', setQuery: vi.fn(),
     sparks: [], visibleSparks: [], loading: false, error: '', radiusKm: 5, setRadiusKm: vi.fn(), hoveredId: null, setHoveredId: vi.fn(), scope: 'nearby', setScope: vi.fn(), ...over,
   };
 }

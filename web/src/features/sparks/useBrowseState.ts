@@ -46,6 +46,9 @@ export interface BrowseState {
   /** When the Sparks start. Kept for the visit only. */
   when: WhenFilter;
   setWhen: (w: WhenFilter) => void;
+  /** Only Sparks that are open to verified members. */
+  verifiedOnly: boolean;
+  setVerifiedOnly: (v: boolean) => void;
   query: string;
   setQuery: (q: string) => void;
   sparks: SparkSummary[];
@@ -99,6 +102,7 @@ export function useBrowseState(): BrowseState {
   const [scope, setScope] = useState<BrowseScope>('nearby');
   const [category, setCategory] = useState<Category | ''>('');
   const [when, setWhen] = useState<WhenFilter>('any');
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [query, setQuery] = useState('');
   const [sparks, setSparks] = useState<SparkSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -195,15 +199,15 @@ export function useBrowseState(): BrowseState {
     // Nearby filters by category on the server; My Sparks is a small list, so filter here.
     const byCategory = scope === 'mine' && category ? sparks.filter((s) => s.category === category) : sparks;
     const now = new Date();
-    const byWhen = byCategory.filter((s) => matchesWhen(s, when, now));
+    const byWhen = byCategory.filter((s) => matchesWhen(s, when, now) && (!verifiedOnly || s.audience === 'verified'));
     if (!term) return byWhen;
     return byWhen.filter((s) =>
       [s.title, s.areaLabel, categoryMeta(s.category).label].some((f) => f.toLowerCase().includes(term)),
     );
-  }, [sparks, query, scope, category, when]);
+  }, [sparks, query, scope, category, when, verifiedOnly]);
 
   return {
     center, place, setPlace, centreOnMe, userLocation, locationDenied,
-    radiusKm, setRadiusKm, hoveredId, setHoveredId, scope, setScope, category, setCategory, when, setWhen, query, setQuery, sparks, visibleSparks, loading, error,
+    radiusKm, setRadiusKm, hoveredId, setHoveredId, scope, setScope, category, setCategory, when, setWhen, verifiedOnly, setVerifiedOnly, query, setQuery, sparks, visibleSparks, loading, error,
   };
 }

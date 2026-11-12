@@ -14,6 +14,8 @@ export interface User {
   notifyChat?: boolean;
   notifyFollows?: boolean;
   bio?: string;
+  quietHours?: boolean;
+  timezone?: string;
   onboarded?: boolean;
 }
 

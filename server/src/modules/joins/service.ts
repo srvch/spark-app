@@ -1,10 +1,29 @@
 import type { PoolClient } from 'pg';
+import { tx } from '../../db';
 import { AppError } from '../../errors';
 import type { Deps } from '../../deps';
 import { assertNotSuspended } from '../../lib/suspension';
-import { withNotifications } from '../notifications/service';
+import { withNotifications, type NotificationInput } from '../notifications/service';
 
 const JOIN_GRACE_MS = 15 * 60_000;
+const CHECK_IN_LEAD_MS = 30 * 60_000;
+
+/** "I'm here" at the venue: from 30 minutes before the start until the Spark ends. The first tap is kept. */
+export async function checkIn(deps: Deps, userId: string, sparkId: string, now = new Date()): Promise<void> {
+  await tx(deps.db, async (c) => {
+    const spark = await lockSpark(c, sparkId);
+    if (spark.status !== 'active') throw new AppError(410, 'spark_closed', 'This Spark is cancelled or has ended');
+    const start = new Date(spark.starts_at).getTime();
+    if (now.getTime() < start - CHECK_IN_LEAD_MS || now.getTime() > new Date(spark.ends_at).getTime()) {
+      throw new AppError(422, 'checkin_closed', 'Check-in opens 30 minutes before the start');
+    }
+    const res = await c.query(
+      `UPDATE joins SET checked_in_at = COALESCE(checked_in_at, now()) WHERE spark_id = $1 AND user_id = $2 AND status = 'joined'`,
+      [sparkId, userId],
+    );
+    if (res.rowCount === 0) throw new AppError(403, 'not_member', 'Only people in this Spark can check in');
+  });
+}
 
 async function lockSpark(c: PoolClient, sparkId: string) {
   const { rows } = await c.query('SELECT * FROM sparks WHERE id = $1 FOR UPDATE', [sparkId]);
@@ -25,6 +44,33 @@ async function joinedCount(c: PoolClient, sparkId: string): Promise<number> {
   return rows[0].n;
 }
 
+/** 1-based place in the queue: people who joined the waitlist earlier are ahead. */
+async function waitPosition(c: PoolClient, sparkId: string, userId: string): Promise<number> {
+  const { rows } = await c.query(
+    `SELECT count(*)::int AS n FROM joins
+     WHERE spark_id = $1 AND status = 'waitlisted'
+       AND updated_at <= (SELECT updated_at FROM joins WHERE spark_id = $1 AND user_id = $2)`,
+    [sparkId, userId],
+  );
+  return rows[0].n;
+}
+
+/** Moves the people at the front of the waitlist into free places, oldest first, and tells each one. */
+export async function promoteWaitlist(c: PoolClient, notify: (n: NotificationInput) => void, sparkId: string, sparkTitle: string): Promise<void> {
+  const cap = (await c.query('SELECT capacity FROM sparks WHERE id = $1', [sparkId])).rows[0]?.capacity ?? 0;
+  for (;;) {
+    if ((await joinedCount(c, sparkId)) >= cap) return;
+    const { rows } = await c.query(
+      `SELECT user_id FROM joins WHERE spark_id = $1 AND status = 'waitlisted'
+       ORDER BY updated_at, user_id LIMIT 1 FOR UPDATE SKIP LOCKED`,
+      [sparkId],
+    );
+    if (rows.length === 0) return;
+    await upsertJoin(c, sparkId, rows[0].user_id, 'joined');
+    notify({ userId: rows[0].user_id, type: 'waitlist_promoted', sparkId, sparkTitle });
+  }
+}
+
 const upsertJoin = (c: PoolClient, sparkId: string, userId: string, status: string) =>
   c.query(
     `INSERT INTO joins (spark_id, user_id, status) VALUES ($1, $2, $3)
@@ -37,17 +83,22 @@ export async function joinSpark(
   userId: string,
   sparkId: string,
   now = new Date(),
-): Promise<{ status: 'joined' | 'requested' }> {
+): Promise<{ status: 'joined' | 'requested' } | { status: 'waitlisted'; position: number }> {
   return withNotifications(deps, async (c, notify) => {
     await assertNotSuspended(c, userId);
     const spark = await lockSpark(c, sparkId);
     if (await isBlockedEitherWay(c, userId, spark.host_id)) throw new AppError(404, 'not_found', 'Spark not found');
+    if (spark.audience === 'verified') {
+      const me = (await c.query('SELECT (phone IS NULL OR is_guest) AS unverified FROM users WHERE id = $1', [userId])).rows[0];
+      if (me?.unverified) throw new AppError(403, 'verified_only', 'Only verified members can join this Spark');
+    }
     if (spark.status !== 'active' || now.getTime() > new Date(spark.starts_at).getTime() + JOIN_GRACE_MS) {
       throw new AppError(410, 'join_closed', 'This Spark is no longer open to join');
     }
 
     const existing = (await c.query('SELECT status FROM joins WHERE spark_id = $1 AND user_id = $2', [sparkId, userId])).rows[0]?.status;
     if (existing === 'joined' || existing === 'requested') return { status: existing };
+    if (existing === 'waitlisted') return { status: 'waitlisted' as const, position: await waitPosition(c, sparkId, userId) };
     if (existing === 'removed' || existing === 'declined') {
       throw new AppError(403, 'join_forbidden', 'You cannot join this Spark');
     }
@@ -58,7 +109,11 @@ export async function joinSpark(
       return { status: 'requested' as const };
     }
 
-    if ((await joinedCount(c, sparkId)) >= spark.capacity) throw new AppError(409, 'spark_full', 'This Spark is full');
+    if ((await joinedCount(c, sparkId)) >= spark.capacity) {
+      // Full: queue up instead of refusing. A place opening later moves the first person in.
+      await upsertJoin(c, sparkId, userId, 'waitlisted');
+      return { status: 'waitlisted' as const, position: await waitPosition(c, sparkId, userId) };
+    }
     await upsertJoin(c, sparkId, userId, 'joined');
     notify({ userId: spark.host_id, type: 'member_joined', sparkId });
     return { status: 'joined' as const };
@@ -66,13 +121,15 @@ export async function joinSpark(
 }
 
 export async function leaveSpark(deps: Deps, userId: string, sparkId: string): Promise<void> {
-  await withNotifications(deps, async (c) => {
+  await withNotifications(deps, async (c, notify) => {
     const spark = await lockSpark(c, sparkId);
     if (spark.host_id === userId) throw new AppError(422, 'host_cannot_leave', 'Hosts can cancel the Spark instead');
+    const was = (await c.query('SELECT status FROM joins WHERE spark_id = $1 AND user_id = $2 FOR UPDATE', [sparkId, userId])).rows[0]?.status;
     await c.query(
-      `UPDATE joins SET status = 'left', updated_at = now() WHERE spark_id = $1 AND user_id = $2 AND status IN ('joined','requested')`,
+      `UPDATE joins SET status = 'left', updated_at = now() WHERE spark_id = $1 AND user_id = $2 AND status IN ('joined','requested','waitlisted')`,
       [sparkId, userId],
     );
+    if (was === 'joined') await promoteWaitlist(c, notify, sparkId, spark.title);
   });
 }
 
@@ -113,11 +170,13 @@ export async function removeMember(deps: Deps, hostId: string, sparkId: string, 
     const spark = await lockSpark(c, sparkId);
     if (spark.host_id !== hostId) throw new AppError(403, 'forbidden', 'Only the host can do this');
     if (userId === hostId) throw new AppError(422, 'host_cannot_leave', 'Hosts cannot remove themselves');
+    const was = (await c.query('SELECT status FROM joins WHERE spark_id = $1 AND user_id = $2 FOR UPDATE', [sparkId, userId])).rows[0]?.status;
     const res = await c.query(
-      `UPDATE joins SET status = 'removed', updated_at = now() WHERE spark_id = $1 AND user_id = $2 AND status IN ('joined','requested')`,
+      `UPDATE joins SET status = 'removed', updated_at = now() WHERE spark_id = $1 AND user_id = $2 AND status IN ('joined','requested','waitlisted')`,
       [sparkId, userId],
     );
     if (res.rowCount === 0) throw new AppError(404, 'not_found', 'Member not found');
     notify({ userId, type: 'removed_from_spark', sparkId });
+    if (was === 'joined') await promoteWaitlist(c, notify, sparkId, spark.title);
   });
 }

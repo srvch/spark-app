@@ -106,7 +106,8 @@ describe('SparkDetail', () => {
 
     route(() => json(spark({ joinedCount: 6 })));
     renderAt();
-    expect(await screen.findByRole('button', { name: 'Spark is full' })).toBeDisabled();
+    // a full Spark queues people instead of refusing them
+    expect(await screen.findByRole('button', { name: 'Join the waitlist' })).toBeEnabled();
   });
 
   it('shows a cancelled banner and no join controls for a cancelled Spark', async () => {

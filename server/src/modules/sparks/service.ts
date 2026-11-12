@@ -5,6 +5,7 @@ import { fuzzPoint } from '../../lib/fuzz';
 import { assertNotSuspended } from '../../lib/suspension';
 import type { Deps } from '../../deps';
 import { withNotifications } from '../notifications/service';
+import { promoteWaitlist } from '../joins/service';
 import type { Category, Repeat, SparkInput } from './schema';
 
 const MAX_ACTIVE_HOSTED = 5;
@@ -38,12 +39,12 @@ export async function createSpark(deps: Deps, hostId: string, input: SparkInput,
     }
     const { rows } = await c.query(
       `INSERT INTO sparks (host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
-         starts_at, duration_min, ends_at, capacity, join_mode)
-       VALUES ($1, $2, $3, $4, ${point(input.lat, input.lng)}, ${point(f.lat, f.lng)}, $5, $6, $7, $8, $9, $10, $11)
+         starts_at, duration_min, ends_at, capacity, join_mode, skill, audience)
+       VALUES ($1, $2, $3, $4, ${point(input.lat, input.lng)}, ${point(f.lat, f.lng)}, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING id`,
       [
         hostId, input.title, input.description, input.category, input.areaLabel, input.venueText,
-        input.startsAt, input.durationMin, endsAt, input.capacity, input.joinMode,
+        input.startsAt, input.durationMin, endsAt, input.capacity, input.joinMode, input.skill, input.audience,
       ],
     );
     await c.query(`INSERT INTO joins (spark_id, user_id, status) VALUES ($1, $2, 'joined')`, [rows[0].id, hostId]);
@@ -53,9 +54,9 @@ export async function createSpark(deps: Deps, hostId: string, input: SparkInput,
       const next = new Date(input.startsAt.getTime() + 7 * 86_400_000);
       const { rows: series } = await c.query(
         `INSERT INTO spark_series (host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
-           duration_min, capacity, join_mode, next_starts_at, remaining)
+           duration_min, capacity, join_mode, skill, audience, next_starts_at, remaining)
          SELECT host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
-           duration_min, capacity, join_mode, $2, $3 FROM sparks WHERE id = $1 RETURNING id`,
+           duration_min, capacity, join_mode, skill, audience, $2, $3 FROM sparks WHERE id = $1 RETURNING id`,
         [rows[0].id, next, repeat.times ? repeat.times - 1 : null],
       );
       await c.query('UPDATE sparks SET series_id = $1 WHERE id = $2', [series[0].id, rows[0].id]);
@@ -123,6 +124,8 @@ export async function updateSpark(
     sets.push('updated_at = now()');
     vals.push(sparkId);
     await c.query(`UPDATE sparks SET ${sets.join(', ')} WHERE id = $${vals.length}`, vals);
+    // A bigger capacity opens places: move waiting people in.
+    if (patch.capacity !== undefined) await promoteWaitlist(c, notify, sparkId, spark.title);
 
     const material =
       patch.startsAt !== undefined || patch.durationMin !== undefined || patch.venueText !== undefined ||
@@ -142,7 +145,7 @@ export async function cancelSpark(deps: Deps, hostId: string, sparkId: string, n
     await lockHostedSpark(c, hostId, sparkId, now);
     await c.query(`UPDATE sparks SET status = 'cancelled', updated_at = now() WHERE id = $1`, [sparkId]);
     const { rows } = await c.query(
-      `SELECT user_id FROM joins WHERE spark_id = $1 AND status IN ('joined','requested') AND user_id <> $2`,
+      `SELECT user_id FROM joins WHERE spark_id = $1 AND status IN ('joined','requested','waitlisted') AND user_id <> $2`,
       [sparkId, hostId],
     );
     for (const r of rows) notify({ userId: r.user_id, type: 'spark_cancelled', sparkId });
@@ -165,6 +168,8 @@ export interface SparkSummary {
   endsAt: string;
   capacity: number;
   joinMode: string;
+  skill: string;
+  audience: string;
   joinedCount: number;
   lat: number;
   lng: number;
@@ -183,10 +188,13 @@ export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
   members?: { userId: string; displayName: string | null; status: string }[];
   recurring: boolean;
   seriesActive: boolean;
+  waitlistCount?: number;
+  checkedInCount?: number;
+  myCheckedIn?: boolean;
 };
 
 export const SUMMARY_COLS = `
-  s.id, s.title, s.category, s.area_label, s.starts_at, s.ends_at, s.capacity, s.join_mode,
+  s.id, s.title, s.category, s.area_label, s.starts_at, s.ends_at, s.capacity, s.join_mode, s.skill, s.audience,
   ST_Y(s.fuzzed_point::geometry) AS lat, ST_X(s.fuzzed_point::geometry) AS lng,
   (SELECT count(*)::int FROM joins j WHERE j.spark_id = s.id AND j.status = 'joined') AS joined_count`;
 
@@ -205,6 +213,8 @@ export function toDetailBase(r: Record<string, any>): Omit<SparkSummary, 'distan
     endsAt: new Date(r.ends_at).toISOString(),
     capacity: r.capacity,
     joinMode: r.join_mode,
+    skill: r.skill,
+    audience: r.audience,
     joinedCount: r.joined_count,
     lat: r.lat,
     lng: r.lng,
@@ -227,7 +237,7 @@ export async function listNearby(deps: Deps, viewerId: string, q: NearbyQuery): 
   return rows.map((r) => ({ ...toDetailBase(r), distanceM: Math.round(r.distance_m) }));
 }
 
-export type MineSummary = Omit<SparkSummary, 'distanceM'> & { myStatus: 'host' | 'joined' | 'requested' };
+export type MineSummary = Omit<SparkSummary, 'distanceM'> & { myStatus: 'host' | 'joined' | 'requested' | 'waitlisted' };
 
 /** Sparks the viewer hosts, has joined, or has asked to join; upcoming plus the last 7 days. */
 export async function listMine(deps: Deps, viewerId: string): Promise<MineSummary[]> {
@@ -236,7 +246,7 @@ export async function listMine(deps: Deps, viewerId: string): Promise<MineSummar
        CASE WHEN s.host_id = $1 THEN 'host' ELSE (SELECT j.status FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1) END AS my_status
      FROM sparks s
      WHERE s.status = 'active' AND s.ends_at > now() - interval '7 days'
-       AND (s.host_id = $1 OR EXISTS (SELECT 1 FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1 AND j.status IN ('joined','requested')))
+       AND (s.host_id = $1 OR EXISTS (SELECT 1 FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1 AND j.status IN ('joined','requested','waitlisted')))
      ORDER BY s.starts_at ASC
      LIMIT 100`,
     [viewerId],
@@ -269,6 +279,20 @@ export async function getSpark(deps: Deps, viewerId: string, sparkId: string): P
     recurring: r.series_id !== null,
     seriesActive: r.series_active === true,
   };
+  if (r.my_join === 'joined') {
+    const mine = await deps.db.query('SELECT checked_in_at IS NOT NULL AS ok FROM joins WHERE spark_id = $1 AND user_id = $2', [sparkId, viewerId]);
+    detail.myCheckedIn = mine.rows[0]?.ok === true;
+  }
+  if (isHost) {
+    const counts = await deps.db.query(
+      `SELECT count(*) FILTER (WHERE status = 'waitlisted')::int AS waiting,
+              count(*) FILTER (WHERE checked_in_at IS NOT NULL)::int AS checked_in
+       FROM joins WHERE spark_id = $1`,
+      [sparkId],
+    );
+    detail.waitlistCount = counts.rows[0].waiting;
+    detail.checkedInCount = counts.rows[0].checked_in;
+  }
   if (isHost || r.my_join === 'joined') {
     if (r.venue_text !== null) detail.venueText = r.venue_text;
     if (r.exact_lat !== null) {

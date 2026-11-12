@@ -131,7 +131,7 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
         const res = await c.query(`UPDATE sparks SET status = 'cancelled', updated_at = now() WHERE id = $1 AND status = 'active' RETURNING host_id`, [sparkId]);
         if (res.rowCount === 0) return;
         const members = await c.query(
-          `SELECT user_id FROM joins WHERE spark_id = $1 AND status IN ('joined','requested') AND user_id <> $2`,
+          `SELECT user_id FROM joins WHERE spark_id = $1 AND status IN ('joined','requested','waitlisted') AND user_id <> $2`,
           [sparkId, res.rows[0].host_id],
         );
         for (const m of members.rows) notify({ userId: m.user_id, type: 'spark_cancelled', sparkId });

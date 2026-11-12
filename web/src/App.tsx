@@ -1,4 +1,5 @@
 import { ProfilePage } from './features/trust/ProfilePage';
+import { HostDashboard } from './features/host/HostDashboard';
 import { Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './auth';
 import { AppShell } from './features/shell/AppShell';
@@ -28,6 +29,7 @@ export function AppRoutes() {
         <Route path="sparks/:id" element={<SparkDetail />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="host" element={<HostDashboard />} />
         <Route path="admin" element={<AdminReports />} />
         <Route path="people/:id" element={<ProfilePage />} />
       </Route>

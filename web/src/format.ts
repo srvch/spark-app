@@ -2,6 +2,8 @@ export interface SparkSummary {
   id: string;
   title: string;
   category: string;
+  /** 'everyone' or 'verified' (verified members only). */
+  audience?: string;
   areaLabel: string;
   startsAt: string;
   endsAt: string;

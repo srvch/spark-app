@@ -122,6 +122,9 @@ export function BrowseFilters({ floating = false, onBottomChange }: { floating?:
           options={WHEN_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
           onChange={b.setWhen}
         />
+        <button type="button" className={`sp-chip${b.verifiedOnly ? ' sp-chip--on' : ''}`} aria-pressed={b.verifiedOnly} onClick={() => b.setVerifiedOnly(!b.verifiedOnly)}>
+          Verified only
+        </button>
         {b.scope === 'nearby' && (
           <PillSelect label="Distance" value={b.radiusKm} options={RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }))} onChange={b.setRadiusKm} />
         )}

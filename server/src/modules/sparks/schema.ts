@@ -15,6 +15,8 @@ export interface SparkInput {
   durationMin: number;
   capacity: number;
   joinMode: 'instant' | 'approval';
+  skill: 'any' | 'beginner' | 'intermediate';
+  audience: 'everyone' | 'verified';
 }
 
 // Sparks can be anywhere on Earth; only reject coordinates that are not on it.
@@ -33,6 +35,8 @@ export const createSparkSchema = z.object({
   durationMin: z.number().int().min(30).max(90),
   capacity: z.number().int().min(2).max(20).default(6),
   joinMode: z.enum(['instant', 'approval']),
+  skill: z.enum(['any', 'beginner', 'intermediate']).default('any'),
+  audience: z.enum(['everyone', 'verified']).default('everyone'),
 });
 
 export const updateSparkSchema = createSparkSchema.partial().refine(

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { requireAuth } from '../../lib/auth';
 import type { Deps } from '../../deps';
-import { decideRequest, joinSpark, leaveSpark, removeMember } from './service';
+import { checkIn, decideRequest, joinSpark, leaveSpark, removeMember } from './service';
 
 type P = { id: string; userId?: string };
 
@@ -9,6 +9,10 @@ export function registerJoinRoutes(app: FastifyInstance, deps: Deps): void {
   app.post('/sparks/:id/join', { preHandler: requireAuth }, async (req) =>
     joinSpark(deps, req.userId, (req.params as P).id),
   );
+  app.post('/sparks/:id/checkin', { preHandler: requireAuth }, async (req) => {
+    await checkIn(deps, req.userId, (req.params as P).id);
+    return { checkedIn: true };
+  });
   app.post('/sparks/:id/leave', { preHandler: requireAuth }, async (req) => {
     await leaveSpark(deps, req.userId, (req.params as P).id);
     return { ok: true };

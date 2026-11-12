@@ -28,15 +28,15 @@ describe('instant join', () => {
     expect(n.rows).toEqual([{ user_id: h.userId, type: 'member_joined' }]);
   });
 
-  it('returns 409 when full', async () => {
+  it('queues people on the waitlist when full, instead of refusing them', async () => {
     const h = await t.login('+919876543210', 'Host');
     const u = await t.login('+919876543211', 'User');
     const id = await insertSpark(t.deps.db, { hostId: h.userId, capacity: 2 });
     const first = await t.login('+919876543212', 'First');
     await post(first.cookie, `/api/sparks/${id}/join`);
     const res = await post(u.cookie, `/api/sparks/${id}/join`);
-    expect(res.statusCode).toBe(409);
-    expect(res.json().code).toBe('spark_full');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ status: 'waitlisted', position: 1 });
   });
 
   it('never exceeds capacity under concurrent joins', async () => {
@@ -46,9 +46,13 @@ describe('instant join', () => {
       Array.from({ length: 12 }, (_, i) => t.login(`+9198765432${String(20 + i)}`, `U${i}`)),
     );
     const results = await Promise.allSettled(users.map((u) => joinSpark(t.deps, u.userId, id)));
-    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(3); // host holds 1 of 4
-    const { rows } = await t.deps.db.query(`SELECT count(*)::int AS n FROM joins WHERE spark_id = $1 AND status = 'joined'`, [id]);
-    expect(rows[0].n).toBe(4);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(12); // everyone is either in or queued
+    const { rows } = await t.deps.db.query(
+      `SELECT count(*) FILTER (WHERE status = 'joined')::int AS joined, count(*) FILTER (WHERE status = 'waitlisted')::int AS waiting
+       FROM joins WHERE spark_id = $1`,
+      [id],
+    );
+    expect(rows[0]).toEqual({ joined: 4, waiting: 9 }); // host holds 1 of 4; never more than 4 in
   });
 
   it('returns 410 for cancelled Sparks and after the 15-minute grace window', async () => {
@@ -245,10 +249,9 @@ describe('accept concurrency', () => {
       decideRequest(t.deps, h.userId, id, requester.userId, true),
       joinSpark(t.deps, joiner.userId, id),
     ]);
-    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    const rejected = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')!;
-    expect(rejected.reason).toMatchObject({ status: 409, code: 'spark_full' });
+    // Whichever runs second, the place is never double-booked: 2 joined in total, and the other person is queued or refused.
     const { rows } = await t.deps.db.query(`SELECT count(*)::int AS n FROM joins WHERE spark_id = $1 AND status = 'joined'`, [id]);
     expect(rows[0].n).toBe(2);
+    expect(results.every((r) => r.status === 'fulfilled' || (r.reason as { code?: string }).code === 'spark_full')).toBe(true);
   });
 });

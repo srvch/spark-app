@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { tx } from '../../db';
 import type { Deps } from '../../deps';
+import { isQuietHour } from '../../lib/quietHours';
 
 export type NotificationType =
   | 'join_requested'
@@ -14,7 +15,8 @@ export type NotificationType =
   | 'reminder_60'
   | 'reminder_15'
   | 'followed_spark'
-  | 'series_next';
+  | 'series_next'
+  | 'waitlist_promoted';
 
 export interface NotificationInput {
   userId: string;
@@ -37,6 +39,7 @@ const TITLES: Record<NotificationType, string> = {
   reminder_15: 'A Spark starts in 15 minutes',
   followed_spark: 'A new Spark from someone you follow',
   series_next: 'Your regular Spark is on again',
+  waitlist_promoted: 'A place opened up: you are in',
 };
 
 /** Types whose text names the Spark ('Starts in 1 hour: Board games'). */
@@ -46,6 +49,7 @@ const TITLE_WITH_SPARK: Partial<Record<NotificationType, (sparkTitle: string) =>
   reminder_15: (t) => `Starts in 15 minutes: ${t}`,
   followed_spark: (t) => `New Spark: ${t}`,
   series_next: (t) => `On again: ${t}`,
+  waitlist_promoted: (t) => `You're in: ${t}`,
 };
 
 /** Where tapping the push should land. Chat goes straight to the chat tab. */
@@ -107,6 +111,9 @@ async function sendPushes(deps: Deps, items: NotificationInput[]): Promise<void>
   await Promise.allSettled(
     items.map(async (n) => {
       try {
+        // Quiet hours: nothing is pushed at night. The notification still waits in the Inbox.
+        const pref = (await deps.db.query('SELECT quiet_hours, timezone FROM users WHERE id = $1', [n.userId])).rows[0];
+        if (pref?.quiet_hours && isQuietHour(new Date(), pref.timezone)) return;
         const { rows } = await deps.db.query(
           'SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1',
           [n.userId],

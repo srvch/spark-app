@@ -39,6 +39,8 @@ export async function buildTestApp(): Promise<TestCtx> {
         payload: { phone, code, displayName: name },
       });
       if (res.statusCode !== 200) throw new Error(`login failed: ${res.body}`);
+      // Quiet hours depend on the real clock; tests that expect pushes turn them off (quiet-hours tests set their own).
+      await deps.db.query('UPDATE users SET quiet_hours = false WHERE id = $1', [res.json().userId]);
       const setCookie = res.headers['set-cookie'];
       const raw = Array.isArray(setCookie) ? setCookie[0] : String(setCookie);
       const cookie = raw.split(';')[0];

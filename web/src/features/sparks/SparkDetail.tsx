@@ -5,6 +5,7 @@ import { useAuth } from '../../auth';
 import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Segmented, Skeleton, buttonClass } from '../../design';
 import { formatStart, isHostPanelOpen, startLabel } from '../../format';
 import { categoryMeta } from '../../lib/categories';
+import { isCheckInOpen, SKILL_LABELS } from '../../lib/checkIn';
 import { ChatPanel } from '../chat/ChatPanel';
 import { ShareDialog } from '../share/ShareDialog';
 import { whenText } from '../../lib/share';
@@ -20,6 +21,11 @@ interface Detail {
   title: string;
   recurring: boolean;
   seriesActive: boolean;
+  skill: 'any' | 'beginner' | 'intermediate';
+  audience: 'everyone' | 'verified';
+  myCheckedIn?: boolean;
+  waitlistCount?: number;
+  checkedInCount?: number;
   description: string;
   category: string;
   areaLabel: string;
@@ -177,6 +183,10 @@ export function SparkDetail() {
           </Chip>
           {s.status === 'active' && when.tone !== 'muted' && <Badge tone={when.tone === 'live' ? 'ok' : 'soon'}>{when.text}</Badge>}
           {s.recurring && <Badge tone="info">{s.seriesActive ? 'Weekly' : 'Weekly · ended'}</Badge>}
+          {s.skill !== 'any' && <Badge tone="muted">{SKILL_LABELS[s.skill]}</Badge>}
+          {s.audience === 'verified' && <Badge tone="info" icon="check">Verified members only</Badge>}
+          {isHost && s.checkedInCount !== undefined && <Badge tone="ok">{s.checkedInCount} checked in</Badge>}
+          {isHost && (s.waitlistCount ?? 0) > 0 && <Badge tone="soon">{s.waitlistCount} waiting</Badge>}
         </div>
         <h1 className="sp-detail__title sp-title">{s.title}</h1>
         <ul className="sp-detail__facts">
@@ -261,6 +271,18 @@ export function SparkDetail() {
           {!blocked && (
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => void blockHost(s.hostId)}>
               Block host
+            </Button>
+          )}
+        </div>
+      )}
+
+      {isMember && s.status === 'active' && isCheckInOpen(s) && (
+        <div className="sp-checkin">
+          {s.myCheckedIn ? (
+            <Badge tone="ok" icon="check">You are checked in</Badge>
+          ) : (
+            <Button size="lg" disabled={busy} onClick={() => void act('/checkin')}>
+              I&apos;m here
             </Button>
           )}
         </div>

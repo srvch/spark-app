@@ -56,10 +56,10 @@ export async function generateDueOccurrences(deps: Deps, now = new Date()): Prom
       const ends = new Date(next.getTime() + s.duration_min * 60_000);
       const ins = await c.query(
         `INSERT INTO sparks (host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
-           starts_at, duration_min, ends_at, capacity, join_mode, series_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+           starts_at, duration_min, ends_at, capacity, join_mode, skill, audience, series_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
         [s.host_id, s.title, s.description, s.category, s.exact_point, s.fuzzed_point, s.area_label, s.venue_text,
-          next, s.duration_min, ends, s.capacity, s.join_mode, id],
+          next, s.duration_min, ends, s.capacity, s.join_mode, s.skill, s.audience, id],
       );
       const sparkId = ins.rows[0].id as string;
       await c.query(`INSERT INTO joins (spark_id, user_id, status) VALUES ($1, $2, 'joined')`, [sparkId, s.host_id]);
@@ -103,7 +103,7 @@ export async function endSeries(deps: Deps, hostId: string, sparkId: string, now
     );
     for (const sp of upcoming.rows) {
       const members = await c.query(
-        `SELECT user_id FROM joins WHERE spark_id = $1 AND status IN ('joined','requested') AND user_id <> $2`,
+        `SELECT user_id FROM joins WHERE spark_id = $1 AND status IN ('joined','requested','waitlisted') AND user_id <> $2`,
         [sp.id, hostId],
       );
       for (const m of members.rows) notify({ userId: m.user_id, type: 'spark_cancelled', sparkId: sp.id });

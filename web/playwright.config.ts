@@ -7,8 +7,8 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: 'http://localhost:5173' },
   projects: [
-    { name: 'desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /(happy-path|engagement|trust)\.spec\.ts/ },
-    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /(happy-path|engagement|trust)\.spec\.ts/ },
+    { name: 'desktop', use: { viewport: { width: 1440, height: 900 } }, testMatch: /(happy-path|engagement|trust|features2)\.spec\.ts/ },
+    { name: 'phone', use: { ...devices['Pixel 7'] }, testMatch: /(happy-path|engagement|trust|features2)\.spec\.ts/ },
     { name: 'smoke', testMatch: /visual-smoke\.spec\.ts/ },
   ],
   webServer: [
