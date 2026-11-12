@@ -15,10 +15,10 @@ describe('HostDashboard', () => {
     })));
     render(<MemoryRouter><HostDashboard /></MemoryRouter>);
     expect(await screen.findByRole('link', { name: 'Badminton' })).toBeInTheDocument();
-    expect(screen.getByText('4/6')).toBeInTheDocument();
+    expect(screen.getByText('4 of 6 joined')).toBeInTheDocument();
     expect(screen.getByText('Waitlist')).toBeInTheDocument();
-    expect(screen.getByText('3 more')).toBeInTheDocument();
-    expect(screen.getByText('4 of 5 checked in')).toBeInTheDocument();
+    expect(screen.getByText('3 more to come')).toBeInTheDocument();
+    expect(screen.getByLabelText(/4 of 5 checked in/)).toBeInTheDocument();
   });
 
   it('says so when there is nothing scheduled', async () => {
