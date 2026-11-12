@@ -160,3 +160,10 @@
   --primary: #3DDC97;
   --on-primary: #06140E;
 }
+
+/* Input boxes: white in light mode; the dark surface in dark mode */
+.cs .sp-input, .cs input[type='datetime-local'], .cs input[type='number'], .cs textarea { background: #FFFFFF; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .cs .sp-input, :root:not([data-theme='light']) .cs input[type='datetime-local'], :root:not([data-theme='light']) .cs input[type='number'], :root:not([data-theme='light']) .cs textarea { background: var(--surface-0); }
+}
+:root[data-theme='dark'] .cs .sp-input, :root[data-theme='dark'] .cs input[type='datetime-local'], :root[data-theme='dark'] .cs input[type='number'], :root[data-theme='dark'] .cs textarea { background: var(--surface-0); }
