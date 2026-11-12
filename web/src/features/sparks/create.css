@@ -1,11 +1,87 @@
-.sp-form { display: grid; gap: 16px; animation: sp-rise var(--dur-slow) var(--ease-out) both; }
-.sp-form__title { margin: 0; font-size: 22px; font-weight: 600; padding-right: 40px; }
-.sp-form__row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.sp-chips--wrap { flex-wrap: wrap; overflow: visible; }
-@media (max-width: 420px) { .sp-form__row { grid-template-columns: 1fr; } }
+/* Create Spark: one screen, top to bottom. A hero that follows the form, then grouped cards,
+   and a summary bar with the button pinned at the foot. Built on the app's colours and type. */
 
-.sp-form__head { display: grid; gap: 4px; padding-right: 40px; }
-.sp-form__title { font-size: 26px; font-weight: 600; }
-.sp-form__section { display: grid; gap: 16px; padding: 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--text) 4%, transparent); border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
-.sp-form__footer { position: sticky; bottom: -20px; margin: 4px -20px -20px; padding: 14px 20px 20px; background: linear-gradient(to top, color-mix(in srgb, var(--surface) 92%, transparent) 60%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.sp-form__footer .sp-btn { width: 100%; }
+.cs { display: grid; gap: 14px; padding-bottom: 96px; }
+
+/* hero */
+.cs-hero {
+  position: relative; display: grid; justify-items: start; gap: 4px; padding: 22px 20px 20px; overflow: hidden;
+  border-radius: 28px; border: 1px solid color-mix(in srgb, var(--cat) 30%, transparent);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--cat) 26%, var(--surface)) 0%, color-mix(in srgb, var(--cat) 8%, var(--surface)) 70%);
+}
+.cs-hero__art { position: absolute; right: -6px; top: -6px; width: 112px; height: 112px; filter: drop-shadow(0 10px 14px rgba(20, 18, 14, 0.2)); pointer-events: none; }
+.cs-hero__kicker { font: 600 12px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: color-mix(in srgb, var(--cat) 80%, var(--text)); }
+.cs-hero__title { margin: 6px 0 0; max-width: 62%; font: 700 26px var(--font-head); letter-spacing: -0.03em; line-height: 1.1; color: var(--text); overflow-wrap: anywhere; }
+.cs-hero__summary { margin-top: 10px; padding: 6px 12px; border-radius: 999px; background: var(--surface); font: 500 12px var(--font-mono); color: var(--muted); border: 1px solid var(--border); }
+
+/* title: a big field that reads like the headline */
+.cs-title { display: block; }
+.cs-title input {
+  width: 100%; min-height: 60px; padding: 0 20px; border-radius: 22px; border: 2px solid transparent;
+  background: var(--surface); box-shadow: 0 12px 26px -22px rgba(20, 18, 14, 0.5); font: 600 20px var(--font-head); color: var(--text); letter-spacing: -0.01em;
+}
+.cs-title input::placeholder { color: var(--muted); font-weight: 500; }
+.cs-title input:focus { outline: none; border-color: var(--primary); }
+
+/* category strip */
+.cs-block { display: grid; gap: 10px; }
+.cs-block__title, .cs-card__title { margin: 0; font: 700 16px var(--font-head); letter-spacing: -0.01em; color: var(--text); }
+.cs-cats { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; margin: 0 -2px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.cs-cats::-webkit-scrollbar { display: none; }
+.cs-cat {
+  flex: none; display: grid; justify-items: center; gap: 6px; width: 92px; padding: 12px 6px 10px; border-radius: 24px; cursor: pointer;
+  background: var(--surface); border: 2px solid transparent; color: var(--text); font: 600 13px var(--font-head);
+  box-shadow: 0 10px 20px -18px rgba(20, 18, 14, 0.5); transition: transform 0.2s var(--ease-out), border-color 0.2s, background-color 0.2s;
+}
+.cs-cat img { width: 60px; height: 60px; object-fit: contain; }
+.cs-cat:active { transform: scale(0.95); }
+.cs-cat[aria-pressed='true'] { border-color: var(--cat); background: color-mix(in srgb, var(--cat) 12%, var(--surface)); }
+
+/* grouped cards */
+.cs-card {
+  display: grid; gap: 16px; padding: 18px; border-radius: 26px; background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 16px 30px -26px rgba(20, 18, 14, 0.45);
+}
+.cs-card .sp-field, .cs-field { display: grid; gap: 8px; }
+.cs-card .sp-field__label, .cs-field__label { font: 600 13px var(--font-head); color: var(--muted); }
+.cs-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
+.cs-row .sp-field { min-width: 0; }
+.cs-note { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+/* inputs: filled and tall */
+.cs .sp-input, .cs input[type='datetime-local'], .cs input[type='number'], .cs textarea {
+  min-height: 54px; border-radius: 18px; border: 0; background: var(--surface-2); padding: 0 16px; font: 500 16px var(--font-body, inherit); color: var(--text); box-shadow: none;
+}
+.cs textarea.sp-input { padding: 14px 16px; min-height: 96px; }
+.cs .sp-input:focus, .cs input:focus { outline: 2px solid var(--primary); outline-offset: 0; }
+
+/* choices: big option tiles; the selected one is solid */
+.cs .sp-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 0; background: transparent; border: 0; }
+.cs .sp-seg__opt {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; min-height: 68px; padding: 12px 14px;
+  border-radius: 18px; border: 0; background: var(--surface-2); color: var(--text); text-align: left; box-shadow: none;
+  transition: background-color 0.2s, color 0.2s, transform 0.15s;
+}
+.cs .sp-seg__opt:active { transform: scale(0.97); }
+.cs .sp-seg__label { font: 600 15px var(--font-head); }
+.cs .sp-seg__hint { font: 400 12px var(--font-body, inherit); color: var(--muted); line-height: 1.3; }
+.cs .sp-seg__opt.sp-seg__opt--on { background: var(--primary); border-color: transparent; color: var(--on-primary); box-shadow: 0 12px 20px -14px var(--primary); }
+.cs .sp-seg__opt.sp-seg__opt--on .sp-seg__hint { color: rgba(255, 255, 255, 0.82); }
+.cs .sp-seg__opt.sp-seg__opt--on .sp-seg__label { color: var(--on-primary); }
+.cs .sp-pillselect__btn { min-height: 54px; border-radius: 18px; border: 0; background: var(--surface-2); }
+
+/* the summary bar, pinned to the foot of the screen */
+.cs-bar {
+  position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); margin: 6px -16px -32px; padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -14px 26px -22px rgba(20, 18, 14, 0.4);
+}
+.cs-bar__summary { display: grid; gap: 2px; min-width: 0; }
+.cs-bar__summary strong { font: 600 15px var(--font-head); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 52vw; }
+.cs-bar__summary span { font: 400 12px var(--font-mono); color: var(--muted); }
+.cs-bar .sp-btn { min-height: 52px; padding: 0 22px; border-radius: 999px; font: 600 16px var(--font-head); box-shadow: 0 14px 22px -14px var(--primary); white-space: nowrap; }
+
+/* desktop: a wider dialog */
+.sp-dialog:has(.cs) { width: min(640px, calc(100vw - 32px)); }
+.sp-dialog .sp-modal__scroll:has(.cs) { padding: 28px 24px 24px; }
+.cs .cs-bar { position: sticky; margin: 6px -24px -24px; padding-left: 24px; padding-right: 24px; border-radius: 0 0 26px 26px; }
