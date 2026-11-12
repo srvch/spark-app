@@ -137,3 +137,18 @@
 .sp-filters .sp-filterrow .sp-chip::before { display: none; }
 .sp-filters .sp-filterrow .sp-chip::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); opacity: 0; transition: opacity 0.2s; }
 .sp-filters .sp-filterrow .sp-chip[aria-pressed='true']::after { opacity: 1; }
+
+/* Filters: "Verified only" gets the same two-line shape as the others (small label above, value below) so all four align */
+.sp-filters .sp-filterrow .sp-chip {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+  height: 56px; min-height: 56px; padding: 0 0 4px; font: 500 15px var(--font-head); color: var(--text-primary);
+}
+.sp-filters .sp-filterrow .sp-chip::before {
+  content: 'Access'; display: block; font: 500 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.sp-filters .sp-filterrow .sp-chip::after {
+  content: ''; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 6px; height: 6px; border-radius: 50%;
+  background: var(--primary); opacity: 0; transition: opacity 0.2s;
+}
+.sp-filters .sp-filterrow .sp-chip[aria-pressed='true']::after { opacity: 1; }
+.sp-filters .sp-filterrow .sp-pillselect__btn { min-height: 56px; }
