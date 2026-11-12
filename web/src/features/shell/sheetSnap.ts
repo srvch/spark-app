@@ -8,7 +8,7 @@ export interface SnapHeights {
 }
 
 export function snapHeights(viewportHeight: number): SnapHeights {
-  return { peek: 112, half: Math.round(viewportHeight * 0.52), full: Math.round(viewportHeight * 0.92) };
+  return { peek: 184, half: Math.round(viewportHeight * 0.52), full: Math.round(viewportHeight * 0.92) };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
-import { Modal } from '../../design';
+import { Icon, Modal } from '../../design';
 import { shellInsets } from '../../lib/mapInsets';
 import { useBreakpoint } from '../../lib/media';
 import { useViewportHeight } from '../../lib/useViewportHeight';
@@ -12,6 +12,7 @@ import { OnboardingGate } from '../onboarding/OnboardingGate';
 import { ShellContext } from './ShellContext';
 import { Sheet } from './Sheet';
 import { SidePanel } from './SidePanel';
+import { BrowseViewToggle, snapForView, type BrowseView } from './BrowseView';
 import { snapHeights, type Snap } from './sheetSnap';
 import { TabBar } from './TabBar';
 import { TopActions } from './TopActions';
@@ -33,24 +34,32 @@ export function AppShell() {
   const isBrowse = pathname === '/';
   const overlay = bp !== 'phone' ? OVERLAYS[pathname] : undefined;
   const [snap, setSnap] = useState<Snap>('half');
+  const [view, setView] = useState<BrowseView>('split');
+  const chooseView = (v: BrowseView) => {
+    setView(v);
+    setSnap(snapForView(v));
+  };
   const viewportH = useViewportHeight();
   const [filtersBottom, setFiltersBottom] = useState(0);
 
   // What covers the map right now, so it centres on the part you can actually see.
+  // Map view: the map alone, with nothing over it except a way back.
+  const fullMap = isBrowse && view === 'map';
+
   const insets = useMemo(
     () =>
       shellInsets({
         bp,
-        filtersBottom: bp === 'phone' && isBrowse && filtersBottom ? filtersBottom + 8 : 0,
+        filtersBottom: bp === 'phone' && isBrowse && !fullMap && filtersBottom ? filtersBottom + 8 : 0,
         // At full height the sheet hides nearly all of the map: ignore it rather than squeeze the map into nothing.
-        sheetVisible: bp === 'phone' && snap !== 'full' ? snapHeights(viewportH)[snap] : 0,
+        sheetVisible: bp === 'phone' && !fullMap && snap !== 'full' ? snapHeights(viewportH)[snap] : 0,
       }),
-    [bp, isBrowse, filtersBottom, snap, viewportH],
+    [bp, isBrowse, fullMap, filtersBottom, snap, viewportH],
   );
 
   useEffect(() => {
-    setSnap(isBrowse ? 'half' : 'full');
-  }, [isBrowse]);
+    setSnap(isBrowse ? snapForView(view) : 'full');
+  }, [isBrowse]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <ShellContext.Provider value={browse}>
@@ -64,21 +73,39 @@ export function AppShell() {
           center={browse.center}
           userLocation={browse.userLocation}
           insets={insets}
-          onSelect={(id) => navigate(`/sparks/${id}`)}
+          onSelect={(id) => {
+            // Tapping a pin on the full map brings the list back, with that Spark's details.
+            if (fullMap) chooseView('split');
+            navigate(`/sparks/${id}`);
+          }}
           onLocate={browse.centreOnMe}
         />
+        {fullMap && (
+          <button type="button" className="sp-mapback" aria-label="Close map" onClick={() => chooseView('split')}>
+            <Icon name="close" size={20} />
+          </button>
+        )}
         {bp === 'phone' ? (
-          <>
-            {isBrowse && <BrowseFilters floating onBottomChange={setFiltersBottom} />}
-            <Sheet snap={snap} onSnapChange={setSnap} label="Sparks">
-              <Outlet />
-            </Sheet>
-            <TabBar />
-          </>
+          !fullMap && (
+            <>
+              {isBrowse && <BrowseFilters floating onBottomChange={setFiltersBottom} />}
+              <Sheet
+                snap={snap}
+                onSnapChange={setSnap}
+                label="Sparks"
+                header={isBrowse ? <BrowseViewToggle className="sp-viewtoggle--sheet" value={view} onChange={chooseView} /> : undefined}
+              >
+                <Outlet />
+              </Sheet>
+              <TabBar />
+            </>
+          )
         ) : (
-          <>
-            <TopActions />
-            <SidePanel label="Sparks">{overlay ? <BrowsePanel /> : <Outlet />}</SidePanel>
+          !fullMap && (
+            <>
+              <TopActions />
+              {isBrowse && <BrowseViewToggle className="sp-viewtoggle--desktop" value={view} onChange={setView} />}
+              <SidePanel label="Sparks" mode={isBrowse ? view : 'split'}>{overlay ? <BrowsePanel /> : <Outlet />}</SidePanel>
             {overlay && (
               <Modal
                 open
@@ -91,7 +118,8 @@ export function AppShell() {
                 <Outlet />
               </Modal>
             )}
-          </>
+            </>
+          )
         )}
       </div>
     </ShellContext.Provider>

@@ -102,4 +102,16 @@ describe('AppShell', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Sparks' })).toHaveTextContent('create outlet');
   });
+
+  it('Map view on a phone is the map alone, with a cross that brings the list back', async () => {
+    setViewport({ width: 390 });
+    renderShell('/');
+    await userEvent.click(await screen.findByRole('radio', { name: 'Map' }));
+    expect(screen.queryByRole('region', { name: 'Sparks' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Close map' })).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox', { name: 'Search Sparks' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close map' }));
+    expect(screen.getByRole('region', { name: 'Sparks' })).toBeInTheDocument();
+  });
 });
