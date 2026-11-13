@@ -12,6 +12,7 @@ import { registerGeoRoutes } from './modules/geo/routes';
 import { registerPublicApiRoutes, registerSharePage } from './modules/public/routes';
 import { registerFollowRoutes } from './modules/follows/routes';
 import { registerHostingRoutes } from './modules/hosting/routes';
+import { registerFeedbackRoutes } from './modules/feedback/routes';
 import { registerUserRoutes } from './modules/users/routes';
 import { registerSafetyRoutes } from './modules/safety/routes';
 import type { Deps } from './deps';
@@ -58,6 +59,7 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
       registerUserRoutes(api, deps);
       registerFollowRoutes(api, deps);
       registerHostingRoutes(api, deps);
+      registerFeedbackRoutes(api, deps);
       registerGeoRoutes(api, deps);
       registerChatRoutes(api, deps);
       registerPublicApiRoutes(api, deps);

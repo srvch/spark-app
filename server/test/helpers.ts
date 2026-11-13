@@ -48,7 +48,7 @@ export async function buildTestApp(): Promise<TestCtx> {
     },
     async reset() {
       await deps.db.query(
-        'TRUNCATE reports, blocks, push_subscriptions, notifications, joins, sparks, users RESTART IDENTITY CASCADE',
+        'TRUNCATE reports, blocks, push_subscriptions, notifications, joins, sparks, feedback, users RESTART IDENTITY CASCADE',
       );
       await deps.redis.flushdb();
       push.sent = [];
