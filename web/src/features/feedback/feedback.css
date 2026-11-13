@@ -1,0 +1,4 @@
+.fb { display: grid; gap: 14px; }
+.fb__head { display: grid; gap: 4px; padding-right: 40px; }
+.fb__title { margin: 0; font: 600 22px var(--font-head); letter-spacing: -0.02em; }
+.fb__done { margin: 0; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--primary) 10%, var(--surface-1)); color: var(--text-primary); }

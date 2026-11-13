@@ -26,3 +26,4 @@
 .sp-profile__guest .sp-muted { font-size: 14px; line-height: 1.55; }
 
 button.sp-profile__row { width: 100%; margin: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.sp-profile__feedback { display: flex; flex-wrap: wrap; gap: 8px; }

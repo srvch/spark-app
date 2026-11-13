@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { api as apiCall } from '../../api';
 import { api } from '../../api';
 import { Badge, Button } from '../../design';
 import './admin.css';
@@ -41,8 +42,11 @@ function previewLine(r: Report): string {
   return '';
 }
 
+interface FeedbackItem { id: string; kind: 'feature' | 'bug'; title: string; body: string; page: string | null; author: string | null; createdAt: string }
+
 export function AdminReports() {
   const [reports, setReports] = useState<Report[]>([]);
+  const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -50,6 +54,20 @@ export function AdminReports() {
     api<Report[]>('/admin/reports').then(setReports).catch((e) => setError(e.message));
   }, []);
   useEffect(load, [load]);
+
+  const loadFeedback = useCallback(() => {
+    apiCall<FeedbackItem[]>('/admin/feedback').then((r) => setFeedback(Array.isArray(r) ? r : [])).catch(() => setFeedback([]));
+  }, []);
+  useEffect(loadFeedback, [loadFeedback]);
+
+  async function markFeedbackDone(id: string) {
+    try {
+      await apiCall(`/admin/feedback/${id}`, { method: 'PATCH', body: { status: 'done' } });
+      loadFeedback();
+    } catch {
+      setError('Could not update that feedback');
+    }
+  }
 
   async function run(fn: () => Promise<unknown>, done: string) {
     setError('');
@@ -106,6 +124,25 @@ export function AdminReports() {
           </li>
         ))}
       </ul>
+      <h2 className="sp-admin__title sp-title">Feedback</h2>
+      {feedback.length === 0 ? <p className="sp-muted">No open feedback.</p> : (
+        <ul className="sp-admin__list">
+          {feedback.map((f) => (
+            <li className="sp-admin__card" key={f.id}>
+              <div className="sp-admin__head">
+                <Badge>{f.kind === 'bug' ? 'Bug' : 'Feature'}</Badge>
+                {f.page && <code>{f.page}</code>}
+              </div>
+              <p className="sp-admin__reason"><strong>{f.title}</strong></p>
+              <p className="sp-muted">{f.body}</p>
+              <p className="sp-muted">From {f.author ?? 'someone'}</p>
+              <div className="sp-admin__actions">
+                <Button size="sm" onClick={() => void markFeedbackDone(f.id)}>Mark done</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

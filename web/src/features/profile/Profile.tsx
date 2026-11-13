@@ -10,6 +10,7 @@ import { useColorScheme } from '../../lib/media';
 import { enablePush, prefetchPushKey, pushStatus, pushSupported, type PushStatus } from '../../push';
 import { setThemeWithWipe } from '../../lib/theme';
 import { Onboarding } from '../onboarding/Onboarding';
+import { FeedbackDialog, type FeedbackKind } from '../feedback/FeedbackDialog';
 import { useBrowseOptional } from '../shell/ShellContext';
 import { RADIUS_OPTIONS_KM } from '../sparks/useBrowseState';
 import './profile.css';
@@ -52,6 +53,7 @@ export function Profile() {
   const [pushBusy, setPushBusy] = useState(false);
   const [pushNote, setPushNote] = useState('');
   const [tour, setTour] = useState(false);
+  const [feedback, setFeedback] = useState<FeedbackKind | null>(null);
   const follows = useFollows();
   const [bioDraft, setBioDraft] = useState(user?.bio ?? '');
   const [bioBusy, setBioBusy] = useState(false);
@@ -299,6 +301,15 @@ export function Profile() {
         )}
         {pushNote && <p className="sp-muted">{pushNote}</p>}
       </div>
+
+      <div className="sp-profile__card">
+        <span className="sp-eyebrow">Help us improve</span>
+        <div className="sp-profile__feedback">
+          <Button variant="secondary" size="sm" onClick={() => setFeedback('feature')}>Request a feature</Button>
+          <Button variant="secondary" size="sm" onClick={() => setFeedback('bug')}>Report a bug</Button>
+        </div>
+      </div>
+      <FeedbackDialog kind={feedback ?? 'feature'} open={feedback !== null} onOpenChange={(o) => !o && setFeedback(null)} />
 
       <nav className="sp-profile__links" aria-label="Account">
         <Link to="/host" className="sp-profile__row">Host dashboard</Link>
