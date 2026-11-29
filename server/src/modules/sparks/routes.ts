@@ -8,6 +8,7 @@ import { notifyFollowers } from '../follows/service';
 import { buildIcs } from './calendar';
 import { endSeries } from './series';
 import { cancelSpark, createSpark, getSpark, listMine, listNearby, updateSpark } from './service';
+import { feedSchema, listFeed } from './feed';
 
 const nearbySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -24,6 +25,12 @@ const nearbySchema = z.object({
 });
 
 export function registerSparkRoutes(app: FastifyInstance, deps: Deps): void {
+  // Cursor-paged list for the Starting soon screen: { items, nextCursor, total }.
+  app.get('/sparks/feed', { preHandler: requireAuth }, async (req) => {
+    const q = feedSchema.parse(req.query);
+    return listFeed(deps, req.userId, q);
+  });
+
   app.get('/sparks', { preHandler: requireAuth }, async (req) => {
     const q = nearbySchema.parse(req.query);
     return listNearby(deps, req.userId, q);

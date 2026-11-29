@@ -1,0 +1,40 @@
+# Render Blueprint: the API and its Redis (both services), and the Postgres database.
+# Render reads this file from the repository root when you choose "New > Blueprint".
+services:
+  - type: web
+    name: spark-api
+    runtime: docker
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    plan: starter
+    envVars:
+      # Development mode for the demo: sign-in codes go to the logs, guest sign-in is on.
+      # Do not use this for public sign-ups; see DEPLOY.md.
+      - key: NODE_ENV
+        value: development
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: spark-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: spark-redis
+          property: connectionString
+      # Set this to the API's public address after the first deploy, e.g. https://spark-api.onrender.com
+      - key: PUBLIC_ORIGIN
+        sync: false
+
+  - type: redis
+    name: spark-redis
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
+
+databases:
+  - name: spark-db
+    databaseName: spark
+    plan: free

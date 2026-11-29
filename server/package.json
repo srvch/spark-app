@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@fastify/cookie": "^9.3.1",
+    "@fastify/websocket": "^8.3.1",
     "fastify": "^4.28.1",
     "ioredis": "^5.4.1",
     "jsonwebtoken": "^9.0.2",

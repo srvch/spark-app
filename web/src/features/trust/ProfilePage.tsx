@@ -4,6 +4,7 @@ import { api, ApiError } from '../../api';
 import { Badge, Button } from '../../design';
 import { useAuth } from '../../auth';
 import { formatStart } from '../../format';
+import { reliabilityLine, type Reliability } from '../../lib/reliability';
 import { ReportDialog, type ReportTarget } from './ReportDialog';
 import './trust.css';
 
@@ -15,6 +16,7 @@ export interface PublicProfile {
   joinedAt: string;
   hostedCount: number;
   attendedCount: number;
+  reliability?: Reliability;
   followerCount: number;
   iFollow: boolean;
   upcoming: { id: string; title: string; startsAt: string; endsAt: string; areaLabel: string }[];
@@ -75,6 +77,7 @@ export function ProfilePage() {
         <div><dt>Attended</dt><dd>{profile.attendedCount}</dd></div>
         <div><dt>Followers</dt><dd>{profile.followerCount}</dd></div>
       </dl>
+      {reliabilityLine(profile.reliability) && <p className="sp-profile__reliability">{reliabilityLine(profile.reliability)}</p>}
       <div className="sp-profile__actions">
         <Button onClick={() => void toggleFollow()} variant={profile.iFollow ? 'secondary' : 'primary'}>
           {profile.iFollow ? 'Following' : 'Follow'}

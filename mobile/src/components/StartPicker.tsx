@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   off: { opacity: 0.35 },
   columns: { flexDirection: 'row', gap: space.sm },
   column: { flex: 1, gap: 6 },
-  colTitle: { fontSize: 11, fontWeight: '700', color: colors.muted, textAlign: 'center', letterSpacing: 0.6 },
+  colTitle: { fontSize: 12, fontWeight: '700', color: colors.muted, textAlign: 'center', letterSpacing: 0.6 },
   wheel: { height: ITEM_H * 5, borderRadius: radius.md, backgroundColor: colors.bg, overflow: 'hidden' },
   highlight: { position: 'absolute', left: 0, right: 0, top: ITEM_H * 2, height: ITEM_H, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, zIndex: 1 },
   item: { height: ITEM_H, alignItems: 'center', justifyContent: 'center' },

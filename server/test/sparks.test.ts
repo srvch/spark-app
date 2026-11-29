@@ -60,7 +60,7 @@ describe('create Spark', () => {
 
   it.each([
     ['duration 20', { durationMin: 20 }],
-    ['duration 120', { durationMin: 120 }],
+    ['duration 250', { durationMin: 250 }],
     ['capacity 1', { capacity: 1 }],
     ['capacity 21', { capacity: 21 }],
     ['bad category', { category: 'karaoke' }],

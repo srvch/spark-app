@@ -13,13 +13,15 @@ import type { SparkSummary } from '../types';
 import { distanceLabel, formatWhen } from '../components/SparkCard';
 import { useNotifications } from '../notifications';
 import { useBrowsePlace } from '../areaStore';
+import { setTarget } from '../tour/targets';
+import { addSearch, clearSearches, loadFilters, loadSearches, saveFilters } from '../browsePrefs';
 import { Toggle } from '../components/Toggle';
 
 type Sort = 'soonest' | 'nearest' | 'spots';
 type Place = { name: string; label: string; lat: number; lng: number };
 type When = 'any' | 'now' | 'today' | 'weekend';
 
-interface Filters {
+export interface Filters {
   when: When;
   radiusKm: 1 | 3 | 5 | 10;
   verifiedOnly: boolean;
@@ -27,7 +29,7 @@ interface Filters {
   sort: Sort;
 }
 
-const DEFAULT_FILTERS: Filters = { when: 'any', radiusKm: 5, verifiedOnly: false, hasSpots: false, sort: 'soonest' };
+export const DEFAULT_FILTERS: Filters = { when: 'any', radiusKm: 5, verifiedOnly: false, hasSpots: false, sort: 'soonest' };
 const PAGE = 20;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -39,6 +41,28 @@ type BrowseNav = {
   navigate: (...args: [keyof RootStackParamList, object?]) => void;
 };
 
+/** Empty category: say there is nothing nearby yet, and offer to start one in that category. */
+function EmptyCategory({ category, onStart, onShowAll }: { category: Category | null; onStart: () => void; onShowAll: () => void }) {
+  const label = category ? CATEGORY_LABEL[category] : 'Spark';
+  return (
+    <View style={styles.emptyCard}>
+      {category ? <Image source={CATEGORY_IMAGE[category]} style={styles.emptyArt} resizeMode="contain" /> : null}
+      <Text style={styles.emptyTitle}>{category ? `No ${label} Sparks nearby` : 'No Sparks nearby yet'}</Text>
+      <Text style={styles.emptySub}>
+        {category ? `Nobody has started a ${label.toLowerCase()} Spark here yet. Start the first one and people nearby can join.` : 'Start one and people nearby can join.'}
+      </Text>
+      <Pressable onPress={onStart} accessibilityRole="button" style={({ pressed }) => [styles.emptyPrimary, pressed && styles.pressed]}>
+        <Text style={styles.emptyPrimaryText}>{category ? `Start a ${label} Spark` : 'Start a Spark'}</Text>
+      </Pressable>
+      {category ? (
+        <Pressable onPress={onShowAll} accessibilityRole="button" hitSlop={8}>
+          <Text style={styles.emptyLink}>Show all categories</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 /** Browse: search, filters, sort, your own Sparks, and the nearby list with empty and error states. */
 export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
   const [point, setPoint] = useState<Point>(FALLBACK_LOCATION);
@@ -46,6 +70,9 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
   const [bannerOpen, setBannerOpen] = useState(true);
   const [category, setCategory] = useState<Category | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [prefsReady, setPrefsReady] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [pickedName, setPickedName] = useState<string | null>(null);
   const browsePlace = useBrowsePlace();
@@ -60,14 +87,27 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
   const { unread } = useNotifications();
   const requestId = useRef(0);
 
+  // Restore the saved filters and recent searches once, then keep the filters saved as they change.
+  useEffect(() => {
+    void (async () => {
+      setFilters(await loadFilters(DEFAULT_FILTERS));
+      setRecentSearches(await loadSearches());
+      setPrefsReady(true);
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (prefsReady) void saveFilters(filters);
+  }, [filters, prefsReady]);
+
   // Search updates after the person stops typing for 300 ms.
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => clearTimeout(t);
   }, [query]);
 
+  // The badge counts the sheet's filters only; the category has its own row.
   const activeCount =
-    (category ? 1 : 0) +
     (filters.when !== 'any' ? 1 : 0) +
     (filters.radiusKm !== 5 ? 1 : 0) +
     (filters.verifiedOnly ? 1 : 0) +
@@ -171,7 +211,7 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
 
   const place = pickedName ?? (denied ? 'Bengaluru' : (sparks?.[0]?.areaLabel ?? 'Bengaluru'));
   const [featured, ...rest] = sparks ?? [];
-  const filtering = activeCount > 0 || debouncedQuery !== '';
+  const filtering = activeCount > 0 || category !== null || debouncedQuery !== '';
 
   const header = (
     <View>
@@ -181,7 +221,7 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
             <Ionicons name="flash" size={18} color={colors.onPrimary} />
           </View>
           <View>
-            <Text style={styles.deliverTo}>Near you</Text>
+            <Text style={styles.deliverTo}>{'Near you'}</Text>
             <View style={styles.placeRow}>
               <Text style={styles.place}>{place}</Text>
               <Ionicons name="chevron-down" size={14} color={colors.ink} />
@@ -196,18 +236,24 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
 
       <Text style={styles.heading}>
         Find your{'\n'}
-        <Text style={styles.accent}>next Spark</Text>
+        <Text style={styles.accent}>{'next Spark'}</Text>
       </Text>
 
-      <View style={styles.search}>
+      <View ref={(v) => setTarget('search', v)} style={styles.search}>
         <Ionicons name="search" size={18} color={colors.muted} />
         <TextInput
           style={styles.searchInput}
           value={query}
           onChangeText={setQuery}
-          placeholder="Search Sparks, places, people"
+          placeholder={'Search Sparks, places, people'}
           placeholderTextColor={colors.faint}
           returnKeyType="search"
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
+          onSubmitEditing={() => {
+            const q = query.trim();
+            if (q.length >= 2) void addSearch(q).then(setRecentSearches);
+          }}
           accessibilityLabel="Search Sparks"
         />
         <Pressable onPress={() => setSheetOpen(true)} accessibilityRole="button" accessibilityLabel="Filters" style={styles.filterBtn}>
@@ -216,7 +262,24 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
         </Pressable>
       </View>
 
-      <View style={styles.catGrid}>
+      {searchFocused && query.trim() === '' && recentSearches.length > 0 && (
+        <View style={styles.recentBox}>
+          <View style={styles.recentHead}>
+            <Text style={styles.recentLabel}>Recent searches</Text>
+            <Pressable onPress={() => void clearSearches().then(() => setRecentSearches([]))} accessibilityRole="button" hitSlop={8}>
+              <Text style={styles.recentClear}>Clear</Text>
+            </Pressable>
+          </View>
+          {recentSearches.map((r) => (
+            <Pressable key={r} onPress={() => setQuery(r)} accessibilityRole="button" style={styles.recentRow}>
+              <Ionicons name="time-outline" size={16} color={colors.muted} />
+              <Text style={styles.recentText}>{r}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
+      <View ref={(v) => setTarget('categories', v)} style={styles.catGrid}>
         {[null, ...CATEGORIES].map((item) => {
           const active = item === category;
           const label = item ? CATEGORY_LABEL[item] : 'All';
@@ -250,19 +313,19 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
       {mine.length > 0 && (
         <>
           <View style={styles.sectionRow}>
-            <Text style={styles.sectionTitle}>Your Sparks</Text>
-            <Text style={styles.sectionHint}>Next 7 days</Text>
+            <Text style={styles.sectionTitle}>{'Your Sparks'}</Text>
+            <Pressable onPress={() => navigation.navigate('MySparks')} accessibilityRole="button" accessibilityLabel={`See all ${mine.length} Sparks`} hitSlop={10}>
+              <Text style={styles.seeAll}>See all{mine.length > 1 ? ` (${mine.length})` : ''}</Text>
+            </Pressable>
           </View>
-          {mine.map((s) => (
-            <CompactRow key={`mine-${s.id}`} spark={s} onPress={() => navigation.navigate('Spark', { id: s.id, title: s.title })} />
-          ))}
+          <CompactRow spark={mine[0]} onPress={() => navigation.navigate('Spark', { id: mine[0].id, title: mine[0].title })} />
         </>
       )}
 
       <View style={styles.sectionRow}>
-        <Text style={styles.sectionTitle}>{debouncedQuery ? 'Results' : 'Starting soon'}</Text>
+        <Text ref={(v) => setTarget('sparks', v)} style={styles.sectionTitle}>{debouncedQuery ? 'Results' : 'Starting soon'}</Text>
         <Pressable onPress={() => navigation.navigate('AllSparks', point)} accessibilityRole="button" accessibilityLabel="See all Sparks" hitSlop={10}>
-          <Text style={styles.seeAll}>See all</Text>
+          <Text style={styles.seeAll}>{'See all'}</Text>
         </Pressable>
       </View>
 
@@ -319,17 +382,21 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
         ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : undefined}
         ListEmptyComponent={
           sparks !== null && (sparks.length === 0 || (debouncedQuery && listRows.length === 0)) && error === '' ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>{filtering ? 'No Sparks match' : 'No Sparks here yet'}</Text>
-              <Text style={styles.emptySub}>
-                {filtering ? 'Try a wider distance or a different day.' : 'Start one and people nearby can join.'}
-              </Text>
-              {filtering && (
+            activeCount > 0 || debouncedQuery !== '' ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyTitle}>No Sparks match</Text>
+                <Text style={styles.emptySub}>Try a wider distance or a different day.</Text>
                 <Pressable onPress={clearFilters} accessibilityRole="button" style={styles.emptyBtn}>
                   <Text style={styles.emptyBtnText}>Clear filters</Text>
                 </Pressable>
-              )}
-            </View>
+              </View>
+            ) : (
+              <EmptyCategory
+                category={category}
+                onStart={() => navigation.navigate('Create', { category: category ?? undefined })}
+                onShowAll={() => setCategory(null)}
+              />
+            )
           ) : undefined
         }
       />
@@ -346,7 +413,7 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
 }
 
 /** Filter sheet: when, distance, verified hosts, spots. Changes apply straight away. Category stays in the chip row. */
-function FilterSheet({
+export function FilterSheet({
   visible,
   filters,
   onChange,
@@ -449,13 +516,15 @@ function FeaturedCard({ spark, onPress }: { spark: SparkSummary; onPress: () => 
         <View style={styles.metaRow}>
           <Ionicons name="location-outline" size={14} color={colors.muted} />
           <Text style={styles.meta}>
-            {spark.areaLabel} · {distanceLabel(spark.distanceM)}
+            {spark.areaLabel}{typeof spark.distanceM === "number" ? ` · ${distanceLabel(spark.distanceM)}` : ""}
           </Text>
         </View>
         <View style={styles.footRow}>
           <View style={styles.avatars}>
             {Array.from({ length: going }).map((_, i) => (
-              <View key={i} style={[styles.avatar, { marginLeft: i === 0 ? 0 : -8, backgroundColor: AVATAR_TINTS[i % AVATAR_TINTS.length] }]} />
+              <View key={i} style={[styles.avatar, { marginLeft: i === 0 ? 0 : -8, backgroundColor: AVATAR_TINTS[i % AVATAR_TINTS.length] }]}>
+                <Text style={styles.avatarInitial}>{(spark.goingNames?.[i] ?? '?').slice(0, 1).toUpperCase()}</Text>
+              </View>
             ))}
             {spark.joinedCount > going && <Text style={styles.moreCount}>+{spark.joinedCount - going}</Text>}
           </View>
@@ -490,7 +559,7 @@ function CompactRow({ spark, onPress }: { spark: SparkSummary; onPress: () => vo
           {spark.title}
         </Text>
         <Text style={styles.meta} numberOfLines={1}>
-          {spark.areaLabel} · {distanceLabel(spark.distanceM)}
+          {spark.areaLabel}{typeof spark.distanceM === "number" ? ` · ${distanceLabel(spark.distanceM)}` : ""}
         </Text>
       </View>
       <View style={styles.rowSide}>
@@ -510,7 +579,7 @@ const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logo: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  deliverTo: { fontSize: 11, fontWeight: '600', color: colors.muted },
+  deliverTo: { fontSize: 12, fontWeight: '600', color: colors.muted },
   placeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   place: { fontSize: 16, fontWeight: '700', color: colors.ink },
   bell: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
@@ -526,6 +595,12 @@ const styles = StyleSheet.create({
   chips: { paddingHorizontal: space.xl, gap: space.sm, paddingVertical: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 14, height: 40, borderRadius: radius.pill, backgroundColor: colors.surface },
   chipOn: { backgroundColor: colors.primary },
+  recentBox: { backgroundColor: colors.surface, borderRadius: 20, paddingHorizontal: space.lg, paddingVertical: space.sm, marginTop: space.sm },
+  recentHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
+  recentLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
+  recentClear: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  recentRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  recentText: { fontSize: 15, color: colors.ink },
   catGrid: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.md },
   catItem: { width: 50, alignItems: 'center', gap: 4 },
   catCircle: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: 'transparent' },
@@ -549,17 +624,17 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 19, fontWeight: '800', letterSpacing: -0.4, color: colors.ink },
   sectionHint: { fontSize: 12, color: colors.muted, fontWeight: '600' },
   seeAll: { fontSize: 13, fontWeight: '600', color: colors.primary },
-  sortRow: { flexDirection: 'row', gap: space.sm },
+  sortRow: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
   sortPill: { height: 32, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.surface, justifyContent: 'center' },
-  sortPillOn: { backgroundColor: colors.primarySoft },
+  sortPillOn: { backgroundColor: colors.primary },
   sortText: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  sortTextOn: { color: colors.primary, fontWeight: '700' },
+  sortTextOn: { color: colors.onPrimary, fontWeight: '700' },
   loader: { marginVertical: 30 },
   errorBox: { padding: space.lg, borderRadius: radius.md, backgroundColor: '#FBE9E7' },
   errorText: { fontSize: 13, fontWeight: '600', color: colors.danger },
   featured: { backgroundColor: colors.surface, borderRadius: 28, padding: 10, marginTop: 8, shadowColor: colors.dark, shadowOpacity: 0.12, shadowRadius: 20, shadowOffset: { width: 0, height: 12 }, elevation: 3 },
-  featuredArt: { height: 132, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  featuredImage: { width: 92, height: 92 },
+  featuredArt: { height: 92, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'flex-end', justifyContent: 'center', paddingRight: space.lg, overflow: 'hidden' },
+  featuredImage: { width: 64, height: 64 },
   timeBadge: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 6 },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   timeBadgeText: { fontSize: 12, fontWeight: '700', color: colors.ink },
@@ -569,7 +644,8 @@ const styles = StyleSheet.create({
   meta: { fontSize: 14, color: colors.muted },
   footRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
   avatars: { flexDirection: 'row', alignItems: 'center' },
-  avatar: { width: 30, height: 30, borderRadius: 15, borderWidth: 2.5, borderColor: colors.surface },
+  avatarInitial: { fontSize: 12, fontWeight: '800', color: colors.ink },
+  avatar: { width: 30, height: 30, borderRadius: 15, borderWidth: 2.5, borderColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   moreCount: { marginLeft: 8, fontSize: 12, fontWeight: '700', color: colors.inkSoft },
   spotsPill: { fontSize: 13, fontWeight: '700', color: colors.ink, backgroundColor: colors.chip, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surface, borderRadius: 24, padding: 12, marginTop: 4 },
@@ -580,10 +656,15 @@ const styles = StyleSheet.create({
   rowSide: { alignItems: 'flex-end', gap: 4 },
   rowTime: { backgroundColor: colors.accentSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
   rowTimeText: { fontSize: 12, fontWeight: '700', color: '#B4480F' },
-  rowTag: { fontSize: 11, fontWeight: '700', color: colors.muted },
+  rowTag: { fontSize: 12, fontWeight: '700', color: colors.muted },
   rowTagFull: { color: colors.danger },
   pressed: { transform: [{ scale: 0.98 }] },
   empty: { alignItems: 'center', gap: space.sm, paddingTop: 30 },
+  emptyCard: { alignItems: 'center', gap: space.sm, backgroundColor: colors.surface, borderRadius: 26, padding: space.xl, marginTop: space.lg },
+  emptyArt: { width: 96, height: 96, marginBottom: space.xs },
+  emptyPrimary: { marginTop: space.sm, height: 50, alignSelf: 'stretch', borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  emptyPrimaryText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
+  emptyLink: { color: colors.primary, fontSize: 14, fontWeight: '700', paddingVertical: 6 },
   emptyTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
   emptySub: { fontSize: 14, color: colors.muted, textAlign: 'center' },
   emptyBtn: { marginTop: space.sm, height: 40, paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: colors.dark, justifyContent: 'center' },

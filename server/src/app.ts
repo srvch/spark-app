@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
+import websocket from '@fastify/websocket';
 import { ZodError } from 'zod';
 import { config } from './config';
 import { AppError } from './errors';
@@ -14,6 +15,7 @@ import { registerFollowRoutes } from './modules/follows/routes';
 import { registerHostingRoutes } from './modules/hosting/routes';
 import { registerFeedbackRoutes } from './modules/feedback/routes';
 import { registerUserRoutes } from './modules/users/routes';
+import { registerReviewRoutes } from './modules/reviews/routes';
 import { registerSafetyRoutes } from './modules/safety/routes';
 import type { Deps } from './deps';
 
@@ -43,6 +45,7 @@ export interface AppOptions {
 export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<FastifyInstance> {
   const app = Fastify({ logger: false, trustProxy: config.trustProxy });
   await app.register(cookie);
+  await app.register(websocket);
 
   app.setErrorHandler(errorHandler);
 
@@ -57,6 +60,7 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
       registerJoinRoutes(api, deps);
       registerSafetyRoutes(api, deps);
       registerUserRoutes(api, deps);
+      registerReviewRoutes(api, deps);
       registerFollowRoutes(api, deps);
       registerHostingRoutes(api, deps);
       registerFeedbackRoutes(api, deps);

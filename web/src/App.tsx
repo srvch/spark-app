@@ -11,6 +11,7 @@ import { Profile } from './features/profile/Profile';
 import { PublicSpark } from './features/public/PublicSpark';
 import { Login } from './features/auth/Login';
 import { SparkDetail } from './features/sparks/SparkDetail';
+import { SparkChatPage } from './features/chat/SparkChatPage';
 
 export function AppRoutes() {
   return (
@@ -27,6 +28,7 @@ export function AppRoutes() {
         <Route index element={<BrowsePanel />} />
         <Route path="create" element={<CreateSpark />} />
         <Route path="sparks/:id" element={<SparkDetail />} />
+        <Route path="sparks/:id/chat" element={<SparkChatPage />} />
         <Route path="inbox" element={<Inbox />} />
         <Route path="profile" element={<Profile />} />
         <Route path="host" element={<HostDashboard />} />

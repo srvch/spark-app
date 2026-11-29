@@ -40,7 +40,7 @@ export function SparkCard({ spark, onPress }: { spark: SparkSummary; onPress: ()
           {spark.title}
         </Text>
         <Text style={styles.meta} numberOfLines={1}>
-          {CATEGORY_LABEL[category] ?? spark.category} · {spark.areaLabel} · {distanceLabel(spark.distanceM)}
+          {CATEGORY_LABEL[category] ?? spark.category} · {spark.areaLabel}{typeof spark.distanceM === 'number' ? ` · ${distanceLabel(spark.distanceM)}` : ''}
         </Text>
         <View style={styles.row}>
           <View style={styles.track}>

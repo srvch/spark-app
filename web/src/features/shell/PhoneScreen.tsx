@@ -31,6 +31,7 @@ const TITLES: [prefix: string, title: string][] = [
 ];
 
 export function screenTitle(pathname: string): string {
+  if (/^\/sparks\/[^/]+\/chat$/.test(pathname)) return 'Chat';
   return TITLES.find(([prefix]) => pathname === prefix || pathname.startsWith(prefix))?.[1] ?? 'Spark';
 }
 

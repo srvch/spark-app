@@ -126,12 +126,9 @@ export function AppShell() {
             <>
               <TopActions />
               {isBrowse && <BrowseViewToggle className="sp-viewtoggle--desktop" value={view} onChange={setView} />}
-              <SidePanel label="Sparks" mode={isBrowse ? view : 'split'}>{overlay ? <BrowsePanel /> : <Outlet />}</SidePanel>
-              {isBrowse && view === 'list' && (
-                <button type="button" className="sp-listclose" aria-label="Close list view" onClick={() => setView('split')}>
-                  <Icon name="close" size={18} />
-                </button>
-              )}
+              <SidePanel label="Sparks" mode={isBrowse ? view : 'split'} onClose={() => setView('split')}>
+                {overlay ? <BrowsePanel /> : <Outlet />}
+              </SidePanel>
             {overlay && (
               <Modal
                 open

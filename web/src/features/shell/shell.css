@@ -76,3 +76,36 @@
 }
 .sp-listclose:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sp-listclose--sheet { top: 2px; right: 12px; }
+/* Desktop list: the content is a readable column, and the cross sits at its top-right corner */
+.sp-panel--wide .sp-panel__scroll { max-width: 960px; margin: 0 auto; position: relative; }
+.sp-panel--wide .sp-listclose { position: absolute; top: 16px; right: 16px; }
+/* Full list view: Sparks sit in two columns, so the wide panel is used without long empty cards */
+.sp-panel--wide .sp-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+
+/* Full-height list view (desktop). The panel fills the window: one header row, one row of filters, and a grid of Sparks. */
+.sp-panel.sp-panel--wide { top: 12px; bottom: 12px; left: 12px; right: 12px; }
+.sp-panel.sp-panel--wide .sp-panel__scroll { max-width: none; margin: 0; padding: 20px 24px 24px; }
+.sp-panel.sp-panel--wide .sp-browse__head { padding-right: 56px; align-items: center; }
+.sp-panel.sp-panel--wide .sp-browse__head .sp-logo,
+.sp-panel.sp-panel--wide .sp-browse__sub { display: none; }
+.sp-panel.sp-panel--wide .sp-browse__head h1 { font-size: 22px; }
+.sp-panel.sp-panel--wide .sp-listclose { top: 14px; right: 16px; }
+/* Filters: four equal fields in one row. Each is a bordered control with a small caption over its value, so they share a height and line up. */
+.sp-panel.sp-panel--wide .sp-filters .sp-filterrow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; overflow: visible; padding: 2px 0 6px; }
+.sp-panel.sp-panel--wide .sp-filters .sp-filterrow > * { flex: none; min-width: 0; width: 100%; }
+.sp-panel.sp-panel--wide .sp-filters .sp-pillselect { width: 100%; min-width: 0; }
+.sp-shell .sp-panel.sp-panel--wide .sp-filters .sp-filterrow .sp-pillselect__btn { width: 100%; min-width: 0; height: 56px; min-height: 56px; box-sizing: border-box; padding: 8px 40px 6px 14px; border-width: 1px; border-style: solid; border-color: var(--border); border-radius: 12px; background: var(--surface); box-shadow: none; }
+.sp-panel.sp-panel--wide .sp-filters .sp-pillselect__label { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.sp-shell .sp-panel.sp-panel--wide .sp-filters .sp-filterrow .sp-chip { width: 100%; height: 56px; min-height: 56px; box-sizing: border-box; padding: 8px 14px 6px; border-width: 1px; border-style: solid; border-color: var(--border); border-radius: 12px; background: var(--surface); box-shadow: none; justify-content: flex-start; text-align: left; }
+.sp-shell .sp-panel.sp-panel--wide .sp-filters .sp-filterrow .sp-chip::after { display: none; }
+/* Sparks: responsive grid of compact cards */
+.sp-panel.sp-panel--wide .sp-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: stretch; }
+.sp-panel.sp-panel--wide .sp-card__cover { min-height: 0; padding: 10px 14px; }
+.sp-panel.sp-panel--wide .sp-card__icon { width: 40px; height: 40px; }
+/* List view: a slimmer Nearby / My Sparks toggle and search field, so the filters and cards get the room */
+.sp-panel.sp-panel--wide .sp-filters > .sp-seg .sp-seg__opt { min-height: 36px; }
+.sp-panel.sp-panel--wide .sp-search { min-height: 38px; }
+.sp-panel.sp-panel--wide .sp-search input { min-height: 36px; font-size: 14px; }
+/* List view: the Nearby / My Sparks toggle is compact, sized to its labels, not stretched across the panel */
+.sp-shell .sp-panel.sp-panel--wide .sp-filters > .sp-seg { display: inline-flex; width: auto; align-self: flex-start; }
+.sp-shell .sp-panel.sp-panel--wide .sp-filters > .sp-seg .sp-seg__opt { flex: none; min-width: 132px; min-height: 34px; padding: 0 16px; font-size: 13px; }

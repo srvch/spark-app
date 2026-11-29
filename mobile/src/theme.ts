@@ -26,6 +26,6 @@ export const type = {
   title: { fontSize: 22, fontWeight: '800' as const, letterSpacing: -0.5 },
   headline: { fontSize: 17, fontWeight: '700' as const, letterSpacing: -0.2 },
   body: { fontSize: 16, fontWeight: '400' as const, lineHeight: 22 },
-  caption: { fontSize: 13, fontWeight: '500' as const, color: colors.muted },
+  caption: { fontSize: 14, fontWeight: '500' as const, color: colors.muted },
   label: { fontSize: 12, fontWeight: '700' as const, letterSpacing: 0.2 },
 } as const;

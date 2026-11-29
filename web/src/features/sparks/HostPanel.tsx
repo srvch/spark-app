@@ -5,6 +5,8 @@ export interface HostMember {
   userId: string;
   displayName: string | null;
   status: string;
+  checkedIn?: boolean;
+  noShow?: boolean;
 }
 
 export interface HostPanelProps {
@@ -12,14 +14,17 @@ export interface HostPanelProps {
   venueText?: string;
   members: HostMember[];
   busy: boolean;
+  /** True once the Spark has ended; no-shows can only be marked then. */
+  ended?: boolean;
   onSaveVenue: (venue: string) => Promise<boolean>;
   onCancelSpark: () => void;
   onAccept: (userId: string) => void;
   onDecline: (userId: string) => void;
   onRemove: (userId: string) => void;
+  onNoShow?: (userId: string) => void;
 }
 
-export function HostPanel({ hostId, venueText = '', members, busy, onSaveVenue, onCancelSpark, onAccept, onDecline, onRemove }: HostPanelProps) {
+export function HostPanel({ hostId, venueText = '', members, busy, ended = false, onSaveVenue, onCancelSpark, onAccept, onDecline, onRemove, onNoShow }: HostPanelProps) {
   const [editing, setEditing] = useState(false);
   const [venue, setVenue] = useState(venueText);
 
@@ -81,8 +86,14 @@ export function HostPanel({ hostId, venueText = '', members, busy, onSaveVenue, 
                 </Button>
               </span>
             )}
+            {m.noShow && <Badge tone="info">No-show</Badge>}
             {m.userId !== hostId && m.status === 'joined' && (
               <span className="sp-person__actions">
+                {ended && !m.checkedIn && !m.noShow && onNoShow && (
+                  <Button size="sm" variant="secondary" disabled={busy} onClick={() => onNoShow(m.userId)}>
+                    Didn't show
+                  </Button>
+                )}
                 <Button size="sm" variant="secondary" disabled={busy} onClick={() => onRemove(m.userId)}>
                   Remove
                 </Button>

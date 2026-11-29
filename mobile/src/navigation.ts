@@ -8,7 +8,12 @@ export type RootStackParamList = {
   Chat: { id: string; title?: string };
   ChatInfo: { id: string };
   Inbox: undefined;
-  Create: { startsAt?: string; place?: Place } | undefined;
+  Interests: undefined;
+  MySparks: undefined;
+  EditSpark: { id: string };
+  AdminReports: undefined;
+  HostProfile: { id: string; name?: string };
+  Create: { startsAt?: string; place?: Place; category?: Category } | undefined;
   AreaPicker: { target: 'browse' | 'create'; current?: string };
   StartTime: { value: string };
   AllSparks: { lat: number; lng: number };

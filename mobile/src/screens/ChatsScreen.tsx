@@ -72,6 +72,9 @@ export function ChatsScreen() {
           ListEmptyComponent={
             error === '' ? (
               <View style={styles.empty}>
+                <View style={styles.emptyIcon}>
+                  <Ionicons name="chatbubbles-outline" size={30} color={colors.primary} />
+                </View>
                 <Text style={styles.emptyTitle}>No chats yet</Text>
                 <Text style={styles.sub}>Join a Spark and its chat opens here.</Text>
               </View>
@@ -124,6 +127,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13, color: colors.muted },
   empty: { alignItems: 'center', gap: space.sm, paddingTop: 80 },
   emptyTitle: { ...type.headline },
+  emptyIcon: { width: 64, height: 64, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   errorBox: { marginHorizontal: space.xl, marginTop: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: '#FBE9E7' },
   errorText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
   pressed: { opacity: 0.85 },

@@ -17,7 +17,10 @@ export function signSession(userId: string): string {
 }
 
 export async function requireAuth(req: FastifyRequest, _reply: FastifyReply): Promise<void> {
-  const token = req.cookies[SESSION_COOKIE];
+  // Web sends the session cookie; the mobile app sends the same token as a Bearer header.
+  const header = req.headers.authorization;
+  const bearer = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+  const token = req.cookies[SESSION_COOKIE] ?? bearer;
   if (!token) throw new AppError(401, 'unauthenticated', 'Sign in required');
   try {
     const payload = jwt.verify(token, config.jwtSecret) as { sub: string };
@@ -35,4 +38,13 @@ export function requireAdmin(db: Db) {
       throw new AppError(403, 'forbidden', 'Admins only');
     }
   };
+}
+
+/** The user id a session token belongs to, or null. Used where headers can't carry the token (WebSocket). */
+export function userIdFromToken(token: string): string | null {
+  try {
+    return (jwt.verify(token, config.jwtSecret) as { sub: string }).sub;
+  } catch {
+    return null;
+  }
 }

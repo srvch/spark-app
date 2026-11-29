@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api, ApiError } from '../api';
+import { useChatSocket } from '../chatSocket';
 import { useSession } from '../session';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootProps } from '../navigation';
 import { colors, radius, space } from '../theme';
 import type { ChatMessage, SparkDetail } from '../types';
 
-const POLL_MS = 4000;
+const POLL_MS = 2000; // used while the live socket is down
+const LIVE_POLL_MS = 30_000; // a slow safety net while the socket is live
 const GROUP_MS = 5 * 60_000;
 const MAX_CHARS = 500;
 
@@ -51,11 +53,13 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
   const [closed, setClosed] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
+  const [announce, setAnnounce] = useState(false);
   const [error, setError] = useState('');
   const [newBelow, setNewBelow] = useState(false);
   const list = useRef<FlatList<Row>>(null);
   const atEnd = useRef(true);
   const seen = useRef(0);
+  const liveRef = useRef(false);
 
   const canModerate = spark?.myRole === 'host' || spark?.myRole === 'admin';
 
@@ -68,6 +72,15 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
       alive = false;
     };
   }, [id]);
+
+  const live = useChatSocket(id, (e) => {
+    if (e.type === 'message') {
+      setMessages((prev) => (prev.some((m) => m.id === e.message.id) ? prev : [...prev, e.message]));
+    } else {
+      setMessages((prev) => prev.map((m) => (m.id === e.id ? { ...m, hidden: true, body: '' } : m)));
+    }
+  });
+  liveRef.current = live;
 
   useEffect(() => {
     let alive = true;
@@ -84,7 +97,7 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
       } finally {
         if (alive) {
           setLoading(false);
-          timer = setTimeout(tick, POLL_MS);
+          timer = setTimeout(tick, liveRef.current ? LIVE_POLL_MS : POLL_MS);
         }
       }
     };
@@ -114,7 +127,7 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
     if (!body) return;
     setText('');
     try {
-      const saved = await api<ChatMessage>(`/sparks/${id}/messages`, { method: 'POST', body: { body } });
+      const saved = await api<ChatMessage>(`/sparks/${id}/${announce ? 'announce' : 'messages'}`, { method: 'POST', body: { body } });
       setMessages((prev) => (prev.some((m) => m.id === saved.id) ? prev : [...prev, saved]));
     } catch (e) {
       setText(body);
@@ -134,6 +147,7 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
             .catch(() => Alert.alert('Could not report', 'Try again in a moment.')),
       },
     ];
+    buttons.push({ text: 'View profile', onPress: () => navigation.navigate('HostProfile', { id: m.userId, name: m.displayName ?? undefined }) });
     if (canModerate) {
       buttons.push({
         text: 'Remove message',
@@ -192,6 +206,16 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
             }
             const { m, head } = item;
             const mine = m.userId === me?.userId;
+            if (m.announcement && !m.hidden) {
+              return (
+                <Pressable onLongPress={() => onLongPress(m)} delayLongPress={350} style={[styles.row, styles.rowFull]}>
+                  <View style={styles.announceCard}>
+                    <Text style={styles.announceLabel}>ANNOUNCEMENT · {m.displayName ?? 'Host'}</Text>
+                    <Text style={styles.announceBody}>{m.body}</Text>
+                  </View>
+                </Pressable>
+              );
+            }
             return (
               <Pressable onLongPress={() => onLongPress(m)} delayLongPress={350} style={[styles.row, mine ? styles.rowMine : styles.rowOther, head && styles.rowHead]}>
                 {!mine && head && <Text style={styles.name}>{m.displayName ?? 'Someone'} · {timeOf(m.createdAt)}</Text>}
@@ -223,12 +247,23 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
         </View>
       ) : (
         <View style={styles.composer}>
+          {spark?.myRole === 'host' && (
+            <Pressable
+              onPress={() => setAnnounce((a) => !a)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: announce }}
+              accessibilityLabel="Message everyone"
+              style={[styles.announceBtn, announce && styles.announceOn]}
+            >
+              <Ionicons name="megaphone-outline" size={18} color={announce ? colors.onPrimary : colors.primary} />
+            </Pressable>
+          )}
           <View style={styles.inputWrap}>
             <TextInput
               style={styles.input}
               value={text}
               onChangeText={(t) => setText(t.slice(0, MAX_CHARS))}
-              placeholder="Message"
+              placeholder={announce ? 'Announce to everyone' : 'Message'}
               placeholderTextColor={colors.faint}
               multiline
               accessibilityLabel="Message"
@@ -271,17 +306,23 @@ const styles = StyleSheet.create({
   bubbleText: { fontSize: 16, lineHeight: 22, color: colors.ink },
   bubbleTextMine: { color: colors.onPrimary },
   hiddenText: { fontStyle: 'italic', color: colors.muted },
-  mineTime: { fontSize: 11, color: colors.faint, marginTop: 2, marginRight: 4 },
+  mineTime: { fontSize: 12, color: colors.faint, marginTop: 2, marginRight: 4 },
   newPill: { alignSelf: 'center', position: 'absolute', bottom: 92, backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, shadowColor: colors.dark, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
   newText: { fontSize: 13, fontWeight: '700', color: colors.primary },
   error: { color: colors.danger, fontSize: 13, paddingHorizontal: space.lg, paddingBottom: space.xs },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, padding: space.md, paddingBottom: 30, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   inputWrap: { flex: 1 },
   input: { maxHeight: 120, minHeight: 44, backgroundColor: colors.bg, borderRadius: 22, paddingHorizontal: space.lg, paddingTop: 11, paddingBottom: 11, fontSize: 16, color: colors.ink },
-  counter: { alignSelf: 'flex-end', fontSize: 11, color: colors.muted, marginTop: 2, marginRight: 6 },
+  counter: { alignSelf: 'flex-end', fontSize: 12, color: colors.muted, marginTop: 2, marginRight: 6 },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   sendOff: { opacity: 0.4 },
   pressed: { transform: [{ scale: 0.95 }] },
+  rowFull: { maxWidth: '100%', alignSelf: 'stretch', marginTop: space.sm },
+  announceBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  announceOn: { backgroundColor: colors.primary },
+  announceCard: { backgroundColor: colors.primarySoft, borderRadius: radius.md, borderWidth: 1, borderColor: colors.primary, padding: space.md, gap: 4 },
+  announceLabel: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 0.6 },
+  announceBody: { fontSize: 15, color: colors.ink, lineHeight: 21 },
   closed: { padding: space.lg, paddingBottom: 34, backgroundColor: colors.surface, alignItems: 'center' },
   closedText: { color: colors.muted, fontSize: 15, fontWeight: '600' },
 });

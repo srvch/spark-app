@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../../api';
 import { useAuth } from '../../auth';
-import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Segmented, Skeleton, buttonClass } from '../../design';
+import { Badge, Button, CapacityBar, Chip, Icon, LinkButton, Skeleton, buttonClass } from '../../design';
 import { formatStart, isHostPanelOpen, startLabel } from '../../format';
 import { CATEGORY_IMAGE, categoryMeta } from '../../lib/categories';
+import { downloadIcs } from '../../lib/calendar';
 import { isCheckInOpen, SKILL_LABELS } from '../../lib/checkIn';
-import { ChatPanel } from '../chat/ChatPanel';
 import { ShareDialog } from '../share/ShareDialog';
 import { whenText } from '../../lib/share';
 import { ReportDialog, type ReportTarget } from '../trust/ReportDialog';
@@ -65,8 +65,14 @@ export function SparkDetail() {
       { replace: true },
     );
   const isMember = s?.myStatus === 'host' || s?.myStatus === 'joined';
-  const tab = isMember && params.get('tab') === 'chat' ? 'chat' : 'details';
-  const chat = useChat(id ?? '', { enabled: !!id && isMember, active: tab === 'chat', meId: user?.userId ?? null });
+  // The chat has its own screen now; here we only need the unread count for the "Open chat" button.
+  const chat = useChat(id ?? '', { enabled: !!id && isMember, active: false, meId: user?.userId ?? null });
+  const navigate = useNavigate();
+  // Older notifications link to /sparks/:id?tab=chat; send them to the chat screen.
+  const legacyChat = params.get('tab') === 'chat';
+  useEffect(() => {
+    if (legacyChat && id) navigate(`/sparks/${id}/chat`, { replace: true });
+  }, [legacyChat, id, navigate]);
 
   const load = useCallback(
     async (isCurrent: () => boolean = () => true) => {
@@ -175,10 +181,31 @@ export function SparkDetail() {
             <Icon name="chevron-left" size={16} />
             Back
           </LinkButton>
-          <Button variant="ghost" size="sm" onClick={() => setSharing(true)}>
-            <Icon name="share" size={16} />
-            Share
-          </Button>
+          <div className="sp-detail__actions">
+            {isMember && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  downloadIcs({
+                    id: s.id,
+                    title: s.title,
+                    start: new Date(s.startsAt),
+                    end: new Date(s.endsAt),
+                    location: s.venueText || s.areaLabel,
+                    description: `${window.location.origin}/sparks/${s.id}`,
+                  }, `${s.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase() || 'spark'}.ics`)
+                }
+              >
+                <Icon name="calendar" size={16} />
+                Add to calendar
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => setSharing(true)}>
+              <Icon name="share" size={16} />
+              Share
+            </Button>
+          </div>
         </div>
         <div className="sp-detail__chips">
           <Chip category={s.category} icon={meta.icon}>
@@ -209,31 +236,13 @@ export function SparkDetail() {
       </header>
 
       {isMember && (
-        <Segmented
-          label="Spark sections"
-          value={tab}
-          options={[
-            { value: 'details', label: 'Details' },
-            { value: 'chat', label: 'Chat', badge: chat.unread },
-          ]}
-          onChange={(next) =>
-            setParams(
-              (p) => {
-                const q = new URLSearchParams(p);
-                if (next === 'chat') q.set('tab', 'chat');
-                else q.delete('tab');
-                return q;
-              },
-              { replace: true },
-            )
-          }
-        />
+        <LinkButton to={`/sparks/${s.id}/chat`} variant="secondary" className="sp-detail__chatlink">
+          <Icon name="send" size={16} />
+          Open chat
+          {chat.unread > 0 && <Badge tone="soon">{chat.unread} new</Badge>}
+        </LinkButton>
       )}
 
-      {tab === 'chat' ? (
-        <ChatPanel chat={chat} meId={user?.userId ?? ''} />
-      ) : (
-        <>
       {s.status === 'cancelled' && (
         <p className="sp-banner sp-banner--danger" role="status">
           This Spark was cancelled.
@@ -314,10 +323,10 @@ export function SparkDetail() {
           onCancelSpark={() => void act('/cancel')}
           onAccept={(uid) => void act(`/requests/${uid}/accept`)}
           onDecline={(uid) => void act(`/requests/${uid}/decline`)}
+          ended={new Date(s.endsAt).getTime() <= Date.now()}
           onRemove={(uid) => void act(`/members/${uid}`, 'DELETE')}
+          onNoShow={(uid) => void act(`/members/${uid}/no-show`)}
         />
-      )}
-        </>
       )}
       <ShareDialog open={sharing} onOpenChange={setSharing} spark={{ id: s.id, title: s.title }} justCreated={s.myStatus === 'host'} details={{ when: whenText(s.startsAt), area: s.areaLabel }} />
           <ReportDialog target={reporting} onClose={() => setReporting(null)} onSent={() => setNotice('Thanks, we will review this.')} />

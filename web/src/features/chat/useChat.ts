@@ -7,6 +7,8 @@ export interface ChatMessage {
   userId: string;
   displayName: string | null;
   body: string;
+  /** Hidden by the moderators: the body is empty and shown as removed. */
+  hidden?: boolean;
   createdAt: string;
 }
 

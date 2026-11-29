@@ -10,7 +10,9 @@ export interface SparkSummary {
   capacity: number;
   joinMode: 'instant' | 'approval';
   audience?: 'everyone' | 'verified';
+  skill?: 'any' | 'beginner' | 'intermediate';
   joinedCount: number;
+  goingNames?: (string | null)[];
   lat: number;
   lng: number;
   distanceM: number;
@@ -29,6 +31,7 @@ export interface SparkDetail extends Omit<SparkSummary, 'distanceM'> {
   myRole?: MyRole;
   status: 'active' | 'cancelled';
   waitlistCount?: number;
+  myWaitPosition?: number;
   checkedInCount?: number;
   myCheckedIn?: boolean;
 }
@@ -41,6 +44,7 @@ export interface ChatMessage {
   body: string;
   hidden?: boolean;
   createdAt: string;
+  announcement?: boolean;
 }
 
 export interface ChatMember {

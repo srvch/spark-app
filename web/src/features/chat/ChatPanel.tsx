@@ -33,7 +33,7 @@ function toRows(messages: UiMessage[]): Row[] {
   return rows;
 }
 
-export function ChatPanel({ chat, meId }: { chat: ChatView; meId: string }) {
+export function ChatPanel({ chat, meId, onReport }: { chat: ChatView; meId: string; onReport?: (m: UiMessage) => void }) {
   const { messages, open, closedReason, loading, send, retry } = chat;
   const [text, setText] = useState('');
   const [newBelow, setNewBelow] = useState(false);
@@ -113,6 +113,11 @@ export function ChatPanel({ chat, meId }: { chat: ChatView; meId: string }) {
                 {r.m.status === 'failed' && (
                   <button type="button" className="sp-chat__retry" onClick={() => r.m.localId && void retry(r.m.localId)}>
                     Not sent · Retry
+                  </button>
+                )}
+                {onReport && r.m.userId !== meId && !r.m.status && !r.m.hidden && (
+                  <button type="button" className="sp-chat__report" onClick={() => onReport(r.m)}>
+                    Report
                   </button>
                 )}
               </li>

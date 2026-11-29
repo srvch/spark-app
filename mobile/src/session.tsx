@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, clearToken, getToken, setToken } from './api';
+import { api, ApiError, clearCache, clearToken, getToken, setToken } from './api';
 
 export interface Me {
   userId: string;
   displayName: string | null;
   phone: string | null;
+  onboarded: boolean;
+  interests: string[];
 }
 
 interface SessionValue {
@@ -12,7 +14,9 @@ interface SessionValue {
   loading: boolean;
   requestCode: (phone: string) => Promise<void>;
   verifyCode: (phone: string, code: string, displayName?: string) => Promise<void>;
+  continueAsGuest: () => Promise<void>;
   signOut: () => Promise<void>;
+  refresh: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -27,8 +31,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         if (await getToken()) setMe(await api<Me>('/me'));
-      } catch {
-        await clearToken(); // a stale or revoked token: ask for sign-in again
+      } catch (e) {
+        // Only a rejected token signs the person out. Being offline keeps them signed in.
+        if (e instanceof ApiError && e.status === 401) await clearToken();
       } finally {
         if (alive) setLoading(false);
       }
@@ -51,6 +56,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setMe(await api<Me>('/me'));
   }, []);
 
+  const refresh = useCallback(async () => {
+    setMe(await api<Me>('/me'));
+  }, []);
+
+  /** A guest gets a temporary account with a made-up name. They can browse and join; they can upgrade later. */
+  const continueAsGuest = useCallback(async () => {
+    const res = await api<{ userId: string; token: string }>('/auth/guest', { method: 'POST' });
+    await setToken(res.token);
+    setMe(await api<Me>('/me'));
+  }, []);
+
   const signOut = useCallback(async () => {
     try {
       await api('/auth/logout', { method: 'POST' });
@@ -58,10 +74,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       /* signing out locally still works if the server is unreachable */
     }
     await clearToken();
+    await clearCache();
     setMe(null);
   }, []);
 
-  const value = useMemo(() => ({ me, loading, requestCode, verifyCode, signOut }), [me, loading, requestCode, verifyCode, signOut]);
+  const value = useMemo(
+    () => ({ me, loading, requestCode, verifyCode, continueAsGuest, signOut, refresh }),
+    [me, loading, requestCode, verifyCode, continueAsGuest, signOut, refresh],
+  );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

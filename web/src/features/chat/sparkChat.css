@@ -1,0 +1,12 @@
+/* The chat screen: the title sits at the top, the messages fill the middle, and the composer stays at the bottom. */
+.sp-chatpage { display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; gap: 10px; }
+.sp-chatpage__title { margin: 0; font-size: 16px; font-weight: 600; color: var(--text); text-align: center; }
+.sp-chatpage .sp-chat { flex: 1; min-height: 0; overflow-y: auto; }
+.sp-chatmembers { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.sp-chatmembers__toggle { min-height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer; }
+.sp-chatmembers__toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sp-chatmembers__list { list-style: none; margin: 0; padding: 8px 12px; width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+.sp-chatmembers__item { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.sp-chatmembers__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-chatmembers__tag { padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11px; }
+.sp-chatpage__notice { margin: 0; text-align: center; color: var(--muted); font-size: 13px; }

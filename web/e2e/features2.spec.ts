@@ -31,7 +31,7 @@ test('a full Spark takes people onto the waitlist, and the host dashboard shows 
   await host.goto('/host');
   await expect(host.getByRole('link', { name: title })).toBeVisible();
   const card = host.getByRole('listitem').filter({ hasText: title });
-  await expect(card.getByText('Waitlist')).toBeVisible();
+  await expect(card.getByText('1 waiting')).toBeVisible();
 
   // When the first person leaves, the second is moved in.
   await first.goto(sparkUrl);

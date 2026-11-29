@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { addToCalendar, openDirections } from '../calendar';
 import { api, ApiError } from '../api';
 import { CATEGORY_LABEL, type Category } from '../config';
 import { CATEGORY_IMAGE } from '../categoryImages';
@@ -8,6 +9,10 @@ import type { RootProps } from '../navigation';
 import { colors, radius, space } from '../theme';
 import type { ChatMember, SparkDetail } from '../types';
 import { formatWhen } from '../components/SparkCard';
+import { Celebration } from '../components/Celebration';
+import { ReviewSheet } from '../components/ReviewSheet';
+import { API_URL } from '../config';
+import { ConfirmSheet } from '../components/ConfirmSheet';
 import { BackButton } from '../components/BackButton';
 
 const REPORT_REASONS = [
@@ -55,12 +60,23 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [showBanner, setShowBanner] = useState(Boolean(justCreated));
+  const [celebrate, setCelebrate] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [reviews, setReviews] = useState<{ average: number | null; count: number; reviews: { rating: number; comment: string; displayName: string | null; mine: boolean }[] } | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const d = await api<SparkDetail>(`/sparks/${id}`);
       setSpark(d);
       setError('');
+      if ((d.myStatus === 'host' || d.myStatus === 'joined') && new Date(d.endsAt).getTime() <= Date.now()) {
+        api<{ average: number | null; count: number; reviews: { rating: number; comment: string; displayName: string | null; mine: boolean }[] }>(`/sparks/${id}/reviews`)
+          .then(setReviews)
+          .catch(() => setReviews(null));
+      }
       if (d.myStatus === 'host' || d.myStatus === 'joined') {
         // Members are shown only to people who have joined. Failing here just hides the list.
         api<{ members: ChatMember[] }>(`/sparks/${id}/chat/members`)
@@ -83,7 +99,8 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
     setNotice('');
     try {
       const res = await api<{ status?: string }>(`/sparks/${id}/join`, { method: 'POST' });
-      if (res?.status === 'waitlisted') setNotice("This Spark is full. You're on the waitlist.");
+      if (res?.status === 'joined') setCelebrate(true);
+      else if (res?.status === 'waitlisted') setNotice("This Spark is full. You're on the waitlist.");
       else if (res?.status === 'requested') setNotice('Request sent. The host will reply.');
       await load();
     } catch (e) {
@@ -94,25 +111,50 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
   }
 
   function leave() {
-    Alert.alert('Leave this Spark?', 'You can join again later if there is a spot.', [
-      { text: 'Stay', style: 'cancel' },
-      {
-        text: 'Leave',
-        style: 'destructive',
-        onPress: () => {
-          setBusy(true);
-          api(`/sparks/${id}/leave`, { method: 'POST' })
-            .then(() => load())
-            .catch((e) => setNotice(e instanceof ApiError ? e.message : 'Could not leave'))
-            .finally(() => setBusy(false));
-        },
-      },
-    ]);
+    setConfirmLeave(true);
+  }
+
+  function doLeave() {
+    setConfirmLeave(false);
+    setBusy(true);
+    api(`/sparks/${id}/leave`, { method: 'POST' })
+      .then(() => load())
+      .catch((e) => setNotice(e instanceof ApiError ? e.message : 'Could not leave'))
+      .finally(() => setBusy(false));
+  }
+
+  const checkInOpen = !!spark && Date.now() >= new Date(spark.startsAt).getTime() - 30 * 60_000 && Date.now() <= new Date(spark.endsAt).getTime();
+
+  async function checkIn() {
+    setChecking(true);
+    try {
+      await api(`/sparks/${id}/checkin`, { method: 'POST' });
+      await load();
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not check in');
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function submitReview(rating: number, comment: string) {
+    setReviewBusy(true);
+    try {
+      await api(`/sparks/${id}/review`, { method: 'POST', body: { rating, comment } });
+      setReviewOpen(false);
+      setNotice('Thanks for your review');
+      await load();
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not send your review');
+    } finally {
+      setReviewBusy(false);
+    }
   }
 
   function share() {
     if (!spark) return;
-    void Share.share({ message: `${spark.title} · ${fullWhen(spark.startsAt, spark.endsAt)} · ${spark.areaLabel}` }).catch(() => undefined);
+    const link = `${API_URL.replace(/\/api\/?$/, '')}/s/${id}`;
+    void Share.share({ message: `${spark.title} · ${fullWhen(spark.startsAt, spark.endsAt)} · ${spark.areaLabel}\n${link}` }).catch(() => undefined);
   }
 
   function report() {
@@ -165,21 +207,35 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
 
   return (
     <View style={styles.screen}>
+      <ConfirmSheet
+        visible={confirmLeave}
+        title="Leave this Spark?"
+        message="You can join again later if there is a spot."
+        confirmLabel="Leave"
+        destructive
+        onConfirm={doLeave}
+        onCancel={() => setConfirmLeave(false)}
+      />
+      <ReviewSheet visible={reviewOpen} busy={reviewBusy} onSubmit={submitReview} onClose={() => setReviewOpen(false)} />
+      <Celebration
+        visible={celebrate}
+        title="You're in!"
+        subtitle={`See you at ${clock(spark.startsAt)}. Say hi in the chat.`}
+        onChat={() => {
+          setCelebrate(false);
+          navigation.navigate('Chat', { id, title: spark.title });
+        }}
+        onDone={() => setCelebrate(false)}
+      />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
-          <View style={styles.heroDisc}>
-            <Image source={CATEGORY_IMAGE[category]} style={styles.heroImage} resizeMode="contain" />
-          </View>
-          <BackButton style={styles.circleLeft} />
-          <Pressable onPress={share} accessibilityRole="button" accessibilityLabel="Share" style={[styles.circle, styles.circleRight]}>
+        <View style={styles.topBar}>
+          <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back" style={styles.topCircle}>
+            <Ionicons name="chevron-back" size={20} color={colors.ink} />
+          </Pressable>
+          <Text style={styles.topTitle}>Spark</Text>
+          <Pressable onPress={share} accessibilityRole="button" accessibilityLabel="Share" style={styles.topCircle}>
             <Ionicons name="share-outline" size={19} color={colors.ink} />
           </Pressable>
-          {pill && (
-            <View style={styles.soonPill}>
-              <View style={[styles.soonDot, pill === 'Cancelled' || pill === 'Ended' ? styles.soonDotMuted : null]} />
-              <Text style={styles.soonText}>{pill}</Text>
-            </View>
-          )}
         </View>
 
         <View style={styles.sheet}>
@@ -198,155 +254,144 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
             </View>
           )}
 
-          <Text style={styles.kicker}>{(CATEGORY_LABEL[category] ?? spark.category).toUpperCase()}</Text>
-          <Text style={styles.title}>{spark.title}</Text>
-          <View style={styles.placeRow}>
-            <Ionicons name="location-outline" size={16} color={colors.muted} />
-            <Text style={styles.placeText}>{spark.areaLabel}</Text>
-          </View>
-
-          <View style={styles.facts}>
-            <Fact label="Starts" value={clock(spark.startsAt)} sub={formatWhen(spark.startsAt)} />
-            <View style={styles.factDivider} />
-            <Fact label="Length" value={`${Math.round((new Date(spark.endsAt).getTime() - new Date(spark.startsAt).getTime()) / 60_000)} min`} />
-            <View style={styles.factDivider} />
-            <Fact label="Spots" value={left === 0 ? 'Full' : `${left} left`} accent />
-          </View>
-
-          <View style={styles.progressBlock}>
-            <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${fill * 100}%` }]} />
-            </View>
-            <Text style={styles.progressText}>
-              {spark.joinedCount} of {spark.capacity} going
-            </Text>
-          </View>
-
-          <Heading>When and where</Heading>
-          <View style={styles.card}>
-            <Text style={styles.cardMain}>{fullWhen(spark.startsAt, spark.endsAt)}</Text>
-            <Text style={styles.cardSub}>{spark.areaLabel}</Text>
-            <View style={styles.divider} />
-            <Text style={styles.cardLabel}>Venue</Text>
-            {isMember && spark.venueText ? (
-              <Text style={styles.cardMain}>{spark.venueText}</Text>
-            ) : (
-              <View style={styles.locked}>
-                <Ionicons name="lock-closed-outline" size={14} color={colors.muted} />
-                <Text style={styles.cardSub}>Shown to members after you join</Text>
-              </View>
-            )}
-            {isMember && spark.address ? (
-              <>
-                <Text style={[styles.cardLabel, styles.gap]}>Address</Text>
-                <Text style={styles.cardMain}>{spark.address}</Text>
-              </>
-            ) : null}
-          </View>
-
-          <Heading>Host</Heading>
-          <View style={styles.card}>
-            <View style={styles.hostRow}>
-              <View style={styles.hostAvatar}>
-                <Text style={styles.hostInitial}>{(spark.hostName ?? 'H').slice(0, 1).toUpperCase()}</Text>
-              </View>
-              <View style={styles.hostText}>
-                <Text style={styles.cardMain}>{isHost ? "You're hosting this" : spark.hostName ?? 'A neighbour'}</Text>
-                <Text style={styles.cardSub}>{isHost ? 'Only you can cancel it' : 'Hosts cancel their Sparks'}</Text>
-              </View>
-            </View>
-          </View>
-
-          {spark.description !== '' && (
-            <>
-              <Heading>Note</Heading>
-              <View style={styles.card}>
-                <Text style={styles.noteText}>{spark.description}</Text>
-              </View>
-            </>
-          )}
-
-          <Heading>People</Heading>
-          <View style={styles.card}>
-            {isMember ? (
-              members.length > 0 ? (
-                <>
-                  <View style={styles.roster}>
-                    {roster.map((m) => (
-                      <View key={m.userId} style={styles.rosterItem}>
-                        <View style={styles.rosterAvatar}>
-                          <Text style={styles.rosterInitial}>{(m.displayName ?? '?').slice(0, 1).toUpperCase()}</Text>
-                        </View>
-                        <Text style={styles.rosterName} numberOfLines={1}>
-                          {m.isMe ? 'You' : m.displayName ?? 'Someone'}
-                        </Text>
-                      </View>
-                    ))}
+          <View style={styles.ticket}>
+            <View style={styles.ticketHead}>
+              <View style={styles.kickerRow}>
+                <Text style={styles.ticketKicker}>{(CATEGORY_LABEL[category] ?? spark.category).toUpperCase()} · {formatWhen(spark.startsAt).toUpperCase()}</Text>
+                {pill && (
+                  <View style={styles.ticketPill}>
+                    <Text style={styles.ticketPillText}>{pill}</Text>
                   </View>
-                  {members.length > roster.length && (
-                    <Pressable onPress={() => navigation.navigate('ChatInfo', { id })} accessibilityRole="button">
-                      <Text style={styles.link}>+{members.length - roster.length} more · See all in Chat info</Text>
+                )}
+              </View>
+              <Text style={styles.ticketTitle}>{spark.title}</Text>
+              <Text style={styles.ticketPlace}>{spark.areaLabel} · {Math.round((new Date(spark.endsAt).getTime() - new Date(spark.startsAt).getTime()) / 60_000)} min</Text>
+            </View>
+
+            <View style={styles.ticketFacts}>
+              <View style={styles.ticketFact}>
+                <Text style={styles.ticketLabel}>STARTS</Text>
+                <Text style={styles.ticketValue}>{clock(spark.startsAt)}</Text>
+              </View>
+              <View style={[styles.ticketFact, styles.ticketFactRight]}>
+                <Text style={styles.ticketLabel}>SPOTS</Text>
+                <Text style={[styles.ticketValue, styles.ticketValueAccent]}>{left === 0 ? 'Full' : `${left} left`}</Text>
+              </View>
+            </View>
+
+            <View style={styles.tear}>
+              {Array.from({ length: 36 }).map((_, i) => (
+                <View key={i} style={styles.tearDot} />
+              ))}
+              <View style={[styles.notch, styles.notchLeft]} />
+              <View style={[styles.notch, styles.notchRight]} />
+            </View>
+
+            <View style={styles.ticketBody}>
+              <View style={styles.ticketRow}>
+                <Text style={styles.ticketRowLabel}>Venue</Text>
+                <Text style={styles.ticketRowValue}>{isMember && spark.venueText ? spark.venueText : 'Shared after you join'}</Text>
+              </View>
+              <View style={styles.ticketRow}>
+                <Text style={styles.ticketRowLabel}>Host</Text>
+                {isHost ? (
+                  <Text style={styles.ticketRowValue}>You</Text>
+                ) : (
+                  <Pressable onPress={() => navigation.navigate('HostProfile', { id: spark.hostId, name: spark.hostName ?? undefined })} accessibilityRole="button" accessibilityLabel={`View ${spark.hostName ?? 'host'}'s profile`}>
+                    <Text style={[styles.ticketRowValue, styles.hostLink]}>{spark.hostName ?? 'A neighbour'} ›</Text>
+                  </Pressable>
+                )}
+              </View>
+              <View style={styles.ticketRow}>
+                <Text style={styles.ticketRowLabel}>Going</Text>
+                <Text style={styles.ticketRowValue}>{spark.joinedCount} of {spark.capacity}</Text>
+              </View>
+              <View style={styles.ticketRow}>
+                <Text style={styles.ticketRowLabel}>Who can join</Text>
+                <Text style={styles.ticketRowValue}>{spark.audience === 'verified' ? 'Verified only' : 'Anyone'}</Text>
+              </View>
+              {isMember && (
+                <View style={styles.ticketActions}>
+                  <Pressable
+                    onPress={() => void addToCalendar({ id, title: spark.title, startsAt: spark.startsAt, endsAt: spark.endsAt, location: spark.venueText ?? spark.areaLabel, description: spark.description }).catch(() => Alert.alert('Could not add', 'Try again in a moment.'))}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.ticketAction, pressed && styles.pressedSoft]}
+                  >
+                    <Ionicons name="calendar-outline" size={16} color={colors.primary} />
+                    <Text style={styles.ticketActionText}>Add to calendar</Text>
+                  </Pressable>
+                  {spark.venueText ? (
+                    <Pressable
+                      onPress={() => void openDirections(`${spark.venueText}, ${spark.areaLabel}`).catch(() => Alert.alert('Could not open maps', 'Try again in a moment.'))}
+                      accessibilityRole="button"
+                      style={({ pressed }) => [styles.ticketAction, pressed && styles.pressedSoft]}
+                    >
+                      <Ionicons name="navigate-outline" size={16} color={colors.primary} />
+                      <Text style={styles.ticketActionText}>Directions</Text>
                     </Pressable>
-                  )}
-                </>
+                  ) : null}
+                </View>
+              )}
+            </View>
+          </View>
+
+        </View>
+        {reviews !== null && (
+          <View style={styles.reviewsWrap}>
+            <Text style={styles.heading}>Reviews{reviews.average !== null ? ` · ${reviews.average.toFixed(1)} ★ (${reviews.count})` : ''}</Text>
+            <View style={styles.reviewCard}>
+              {reviews.reviews.length === 0 ? (
+                <Text style={styles.reviewEmpty}>No reviews yet.</Text>
               ) : (
-                <Text style={styles.cardSub}>{spark.joinedCount} going. Names show up here as people join.</Text>
-              )
-            ) : (
-              <Text style={styles.cardSub}>{spark.joinedCount} going. Who is going is shown to people who join.</Text>
-            )}
-            {isHost && (spark.waitlistCount ?? 0) > 0 && (
-              <Text style={[styles.cardSub, styles.gap]}>{spark.waitlistCount} on the waitlist</Text>
-            )}
-            {spark.myStatus === 'waitlisted' && <Text style={[styles.cardMain, styles.gap]}>You are on the waitlist</Text>}
-          </View>
-
-          <Heading>Rules</Heading>
-          <View style={styles.card}>
-            <Rule text={spark.joinMode === 'approval' ? 'The host approves each request' : 'Anyone who fits can join straight away'} />
-            <Rule text={spark.audience === 'verified' ? 'Verified members only' : 'Open to anyone'} />
-            <Rule text="Only the host can cancel" />
-          </View>
-
-          {notice !== '' && (
-            <Text style={styles.notice} accessibilityRole="alert">
-              {notice}
-            </Text>
-          )}
-          {error !== '' && <Text style={styles.error}>{error}</Text>}
-
-          <View style={styles.safety}>
-            <Pressable onPress={report} accessibilityRole="button" hitSlop={8}>
-              <Text style={styles.safetyLink}>Report this Spark</Text>
-            </Pressable>
-            {others && (
-              <Pressable onPress={blockHost} accessibilityRole="button" hitSlop={8}>
-                <Text style={styles.safetyLink}>Block host</Text>
+                reviews.reviews.map((r, i) => (
+                  <View key={i} style={[styles.reviewRow, i > 0 && styles.reviewDivider]}>
+                    <Text style={styles.reviewStars}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</Text>
+                    {r.comment ? <Text style={styles.reviewText}>{r.comment}</Text> : null}
+                    <Text style={styles.reviewBy}>{r.mine ? 'You' : r.displayName ?? 'Someone'}</Text>
+                  </View>
+                ))
+              )}
+            </View>
+            {!reviews.reviews.some((r) => r.mine) && (
+              <Pressable onPress={() => setReviewOpen(true)} accessibilityRole="button" style={styles.rateBtn}>
+                <Text style={styles.rateText}>Rate this Spark</Text>
               </Pressable>
             )}
           </View>
-        </View>
+        )}
       </ScrollView>
 
       <View style={styles.bar}>
         <View style={styles.barText}>
-          <Text style={styles.barSmall}>{closed ? (spark.status === 'cancelled' ? 'Cancelled' : 'Ended') : left === 0 ? 'This Spark is full' : 'Free to join'}</Text>
+          <Text style={styles.barSmall}>
+            {closed
+              ? spark.status === 'cancelled' ? 'Cancelled' : 'Ended'
+              : isMember || isWaiting
+                ? spark.joinMode === 'approval' ? 'Host approves' : 'Joins instantly'
+                : left === 0
+                  ? 'Full · waitlist'
+                  : spark.joinMode === 'approval' ? 'Host approves' : 'Joins instantly'}
+          </Text>
           <Text style={styles.barMain}>{isHost ? "You're hosting" : isMember ? "You're going" : isWaiting ? 'Request pending' : 'Save your spot'}</Text>
         </View>
         {closed ? (
           <Action label={spark.status === 'cancelled' ? 'Cancelled' : 'Ended'} disabled />
         ) : isHost ? (
           <>
-            <Action label="Manage" onPress={() => navigation.navigate('ChatInfo', { id })} />
+            <Action label="Edit" onPress={() => navigation.navigate('EditSpark', { id })} />
             <Action label="Open chat" primary onPress={() => navigation.navigate('Chat', { id, title: spark.title })} />
           </>
         ) : isMember ? (
           <>
             <Action label="Leave" danger busy={busy} onPress={leave} />
-            <Action label="Open chat" primary onPress={() => navigation.navigate('Chat', { id, title: spark.title })} />
+            {checkInOpen && !spark.myCheckedIn ? (
+              <Action label={checking ? '…' : 'Check in'} primary busy={checking} onPress={checkIn} />
+            ) : (
+              <Action label="Open chat" primary onPress={() => navigation.navigate('Chat', { id, title: spark.title })} />
+            )}
           </>
         ) : isWaiting ? (
-          <Action label={spark.myStatus === 'requested' ? 'Requested' : 'Waitlisted'} disabled />
+          <Action label={spark.myStatus === 'requested' ? 'Requested' : spark.myWaitPosition ? `Waitlist #${spark.myWaitPosition}` : 'Waitlisted'} disabled />
         ) : (
           <Action
             label={left === 0 ? 'Join waitlist' : spark.joinMode === 'approval' ? 'Request' : 'Join'}
@@ -400,20 +445,57 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, backgroundColor: colors.bg },
   scroll: { flex: 1, backgroundColor: colors.surface },
-  content: { paddingBottom: 130 },
+  content: { paddingBottom: 130, flexGrow: 1 },
 
-  hero: { height: 260, paddingTop: 56, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  heroDisc: { width: 180, height: 180, borderRadius: 90, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', shadowColor: colors.dark, shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 10 } },
-  heroImage: { width: 135, height: 135 },
+  hero: { height: 250, paddingTop: 52, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  heroDisc: { width: 150, height: 150, borderRadius: 75, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', shadowColor: colors.dark, shadowOpacity: 0.08, shadowRadius: 20, shadowOffset: { width: 0, height: 10 } },
+  heroImage: { width: 108, height: 108 },
   circle: { position: 'absolute', top: 58, width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', shadowColor: colors.dark, shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
   circleLeft: { position: 'absolute', top: 58, left: space.xl },
   circleRight: { right: space.lg },
-  soonPill: { position: 'absolute', left: space.lg, bottom: space.lg, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: 52, paddingBottom: space.sm, backgroundColor: colors.bg },
+  topCircle: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  topTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  ticket: { backgroundColor: colors.surface, borderRadius: 28, overflow: 'hidden', minHeight: 440, justifyContent: 'space-between' },
+  ticketHead: { backgroundColor: colors.primary, padding: space.xl + 4, gap: 10 },
+  ticketKicker: { flex: 1, fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: colors.onPrimary, opacity: 0.9 },
+  ticketPill: { backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 10, height: 24, justifyContent: 'center' },
+  ticketPillText: { fontSize: 12, fontWeight: '700', color: colors.primary },
+  ticketTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.6, lineHeight: 32, color: colors.onPrimary },
+  ticketPlace: { fontSize: 15, color: colors.onPrimary, opacity: 0.9 },
+  ticketFacts: { flexDirection: 'row', paddingHorizontal: space.xl + 4, paddingVertical: space.xl },
+  ticketFact: { flex: 1, gap: 2 },
+  ticketFactRight: { alignItems: 'flex-end' },
+  ticketLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, color: colors.muted },
+  ticketValue: { fontSize: 30, fontWeight: '800', color: colors.ink, letterSpacing: -0.5 },
+  ticketValueAccent: { color: colors.primary },
+  tear: { height: 2, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 18 },
+  tearDot: { width: 5, height: 2, borderRadius: 1, backgroundColor: colors.border },
+  notch: { position: 'absolute', top: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.bg },
+  notchLeft: { left: -28 },
+  notchRight: { right: -28 },
+  ticketBody: { paddingHorizontal: space.xl + 4, paddingVertical: space.xl, gap: space.lg },
+  ticketRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
+  ticketRowLabel: { fontSize: 15, color: colors.muted },
+  ticketRowValue: { fontSize: 16, fontWeight: '700', color: colors.ink, flexShrink: 1, textAlign: 'right' },
+  hostLink: { color: colors.primary },
+  reviewsWrap: { paddingHorizontal: space.lg, gap: space.sm },
+  reviewCard: { backgroundColor: colors.surface, borderRadius: 22, paddingHorizontal: space.lg },
+  reviewRow: { paddingVertical: 14, gap: 4 },
+  reviewDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  reviewStars: { fontSize: 15, color: colors.primary, letterSpacing: 2 },
+  reviewText: { fontSize: 15, color: colors.ink, lineHeight: 21 },
+  reviewBy: { fontSize: 13, color: colors.muted },
+  reviewEmpty: { fontSize: 14, color: colors.muted, paddingVertical: 16 },
+  rateBtn: { height: 50, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
+  rateText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
+  kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  statusPill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.primarySoft, paddingHorizontal: 10, height: 26, borderRadius: radius.pill },
+  statusText: { fontSize: 12, fontWeight: '700', color: colors.primary },
   soonDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   soonDotMuted: { backgroundColor: colors.faint },
-  soonText: { fontSize: 13, fontWeight: '700', color: colors.ink },
 
-  sheet: { marginTop: -28, backgroundColor: colors.surface, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.xl, gap: space.md },
+  sheet: { flexGrow: 1, justifyContent: 'center', backgroundColor: colors.bg, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.xl, gap: space.md },
   banner: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.primarySoft, borderRadius: radius.lg, padding: space.md },
   bannerText: { flex: 1, gap: 2 },
   bannerTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
@@ -431,7 +513,7 @@ const styles = StyleSheet.create({
   factLabel: { fontSize: 12, color: colors.muted, fontWeight: '600' },
   factValue: { fontSize: 16, fontWeight: '800', color: colors.ink },
   factValueAccent: { color: colors.primary },
-  factSub: { fontSize: 11, color: colors.faint },
+  factSub: { fontSize: 12, color: colors.faint },
 
   progressBlock: { gap: space.sm },
   progressTrack: { height: 6, borderRadius: 3, backgroundColor: colors.chip, overflow: 'hidden' },
@@ -442,7 +524,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.bg, borderRadius: radius.lg, padding: space.lg, gap: 4 },
   cardMain: { fontSize: 15, fontWeight: '700', color: colors.ink, lineHeight: 21 },
   cardSub: { fontSize: 13, color: colors.muted, lineHeight: 18 },
-  cardLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5, color: colors.muted, textTransform: 'uppercase' },
+  cardLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, color: colors.muted, textTransform: 'uppercase' },
   gap: { marginTop: space.sm },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: space.sm },
   locked: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -457,7 +539,7 @@ const styles = StyleSheet.create({
   rosterItem: { width: 56, alignItems: 'center', gap: 4 },
   rosterAvatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   rosterInitial: { color: colors.primary, fontSize: 16, fontWeight: '800' },
-  rosterName: { fontSize: 11, color: colors.muted, maxWidth: 56 },
+  rosterName: { fontSize: 12, color: colors.muted, maxWidth: 56 },
   link: { fontSize: 14, fontWeight: '700', color: colors.primary, marginTop: space.sm },
 
   rule: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },
@@ -480,4 +562,8 @@ const styles = StyleSheet.create({
   actionTextPrimary: { color: colors.onPrimary },
   actionDanger: { color: colors.danger },
   pressed: { transform: [{ scale: 0.98 }] },
+  ticketActions: { flexDirection: 'row', gap: space.sm, marginTop: space.md, flexWrap: 'wrap' },
+  ticketAction: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
+  ticketActionText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  pressedSoft: { opacity: 0.8 },
 });

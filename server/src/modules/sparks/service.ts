@@ -179,6 +179,8 @@ export interface SparkSummary {
   skill: string;
   audience: string;
   joinedCount: number;
+  /** Display names of the first few people going, for the initials shown on cards. */
+  goingNames: (string | null)[];
   lat: number;
   lng: number;
   distanceM: number;
@@ -199,6 +201,7 @@ export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
   recurring: boolean;
   seriesActive: boolean;
   waitlistCount?: number;
+  myWaitPosition?: number;
   checkedInCount?: number;
   myCheckedIn?: boolean;
 };
@@ -206,7 +209,10 @@ export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
 export const SUMMARY_COLS = `
   s.id, s.title, s.category, s.area_label, s.starts_at, s.ends_at, s.capacity, s.join_mode, s.skill, s.audience,
   ST_Y(s.fuzzed_point::geometry) AS lat, ST_X(s.fuzzed_point::geometry) AS lng,
-  (SELECT count(*)::int FROM joins j WHERE j.spark_id = s.id AND j.status = 'joined') AS joined_count`;
+  (SELECT count(*)::int FROM joins j WHERE j.spark_id = s.id AND j.status = 'joined') AS joined_count,
+  (SELECT coalesce(json_agg(x.name), '[]'::json) FROM (
+     SELECT u.display_name AS name FROM joins j JOIN users u ON u.id = j.user_id
+     WHERE j.spark_id = s.id AND j.status = 'joined' ORDER BY j.created_at LIMIT 3) x) AS going_names`;
 
 /** `viewer` is the SQL placeholder (e.g. '$5') that holds the viewing user's id. */
 export const notBlockedSql = (viewer: string) => `NOT EXISTS (
@@ -226,17 +232,14 @@ export function toDetailBase(r: Record<string, any>): Omit<SparkSummary, 'distan
     skill: r.skill,
     audience: r.audience,
     joinedCount: r.joined_count,
+    goingNames: Array.isArray(r.going_names) ? r.going_names : [],
     lat: r.lat,
     lng: r.lng,
   };
 }
 
-export async function listNearby(deps: Deps, viewerId: string, q: NearbyQuery): Promise<SparkSummary[]> {
-  const params: unknown[] = [q.lat, q.lng, q.radiusM, viewerId];
-  const p = (v: unknown) => {
-    params.push(v);
-    return `$${params.length}`;
-  };
+/** The filters shared by every Spark list: place, category, search, when, verified hosts and spots. */
+export function nearbyWhere(q: NearbyQuery, p: (v: unknown) => string): string[] {
   const where: string[] = [
     "s.status = 'active'", 's.ends_at > now()',
     'ST_DWithin(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)',
@@ -254,9 +257,20 @@ export async function listNearby(deps: Deps, viewerId: string, q: NearbyQuery): 
   if (q.when === 'weekend') where.push(`EXTRACT(ISODOW FROM s.starts_at AT TIME ZONE ${tz}) IN (6, 7) AND s.starts_at <= now() + interval '7 days'`);
   if (q.verifiedOnly) where.push('hu.phone IS NOT NULL AND NOT hu.is_guest');
   if (q.hasSpots) where.push(`(SELECT count(*) FROM joins j WHERE j.spark_id = s.id AND j.status = 'joined') < s.capacity`);
+  return where;
+}
+
+export async function listNearby(deps: Deps, viewerId: string, q: NearbyQuery): Promise<SparkSummary[]> {
+  const params: unknown[] = [q.lat, q.lng, q.radiusM, viewerId];
+  const p = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  const where = nearbyWhere(q, p);
   const order = q.sort === 'nearest' ? 'distance_m ASC, s.starts_at ASC'
     : q.sort === 'spots' ? '(s.capacity - (SELECT count(*) FROM joins j WHERE j.spark_id = s.id AND j.status = \'joined\')) DESC, s.starts_at ASC'
-    : 's.starts_at ASC, distance_m ASC';
+    // Soonest day first; within a day, Sparks in the viewer's chosen interests come first.
+    : `date_trunc('day', s.starts_at) ASC, ((s.category IN (SELECT unnest(u.interests) FROM users u WHERE u.id = $4)) IS TRUE) DESC, s.starts_at ASC, distance_m ASC`;
   const { rows } = await deps.db.query(
     `SELECT ${SUMMARY_COLS},
        ST_Distance(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography) AS distance_m
@@ -317,6 +331,14 @@ export async function getSpark(deps: Deps, viewerId: string, sparkId: string): P
     recurring: r.series_id !== null,
     seriesActive: r.series_active === true,
   };
+  if (r.my_join === 'waitlisted') {
+    const pos = await deps.db.query(
+      `SELECT count(*)::int AS n FROM joins WHERE spark_id = $1 AND status = 'waitlisted'
+         AND updated_at <= (SELECT updated_at FROM joins WHERE spark_id = $1 AND user_id = $2)`,
+      [sparkId, viewerId],
+    );
+    detail.myWaitPosition = pos.rows[0].n;
+  }
   if (r.my_join === 'joined') {
     const mine = await deps.db.query('SELECT checked_in_at IS NOT NULL AS ok FROM joins WHERE spark_id = $1 AND user_id = $2', [sparkId, viewerId]);
     detail.myCheckedIn = mine.rows[0]?.ok === true;

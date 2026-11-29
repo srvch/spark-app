@@ -47,3 +47,5 @@
 /* Scroll to the newest message so it stops above the composer (and, on phones, the tab bar), not under them. */
 .sp-chat__end { height: 1px; scroll-margin-bottom: 96px; }
 .sp-sheet__body .sp-chat__end { scroll-margin-bottom: 172px; }
+.sp-chat__report { margin: 3px 6px 0; padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.sp-chat__report:hover { color: var(--danger); }

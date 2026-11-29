@@ -49,3 +49,5 @@
 .sp-person__actions { display: flex; gap: 6px; }
 
 .sp-detail__cal { align-self: flex-start; }
+
+.sp-detail__actions { display: flex; align-items: center; gap: 4px; }

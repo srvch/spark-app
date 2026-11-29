@@ -6,11 +6,13 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { api, ApiError } from '../api';
 import { useSession } from '../session';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { ConfirmSheet } from '../components/ConfirmSheet';
 import { Toggle } from '../components/Toggle';
 import type { RootStackParamList } from '../navigation';
 import { colors, radius, space } from '../theme';
 
 type Me = {
+  isAdmin?: boolean;
   userId: string;
   phone: string | null;
   displayName: string | null;
@@ -19,6 +21,7 @@ type Me = {
   notifyReminders: boolean;
   notifyChat: boolean;
   notifyFollows: boolean;
+  interests?: string[];
 };
 type Stats = { hosted: number; joined: number; checkedIn: number; upcoming: number; memberSince: string };
 type Blocked = { userId: string; displayName: string | null };
@@ -27,6 +30,7 @@ type Blocked = { userId: string; displayName: string | null };
 export function ProfileScreen() {
   const nav = useNavigation<NavigationProp<RootStackParamList>>();
   const { signOut } = useSession();
+  const [deleteErr, setDeleteErr] = useState('');
   const [me, setMe] = useState<Me | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [blocked, setBlocked] = useState<Blocked[]>([]);
@@ -36,6 +40,9 @@ export function ProfileScreen() {
   const [draftName, setDraftName] = useState('');
   const [draftBio, setDraftBio] = useState('');
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [feedbackKind, setFeedbackKind] = useState<'feature' | 'bug'>('feature');
   const [feedbackText, setFeedbackText] = useState('');
 
@@ -134,10 +141,7 @@ export function ProfileScreen() {
   }
 
   function confirmSignOut() {
-    Alert.alert('Sign out?', 'You can sign in again with your phone number.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
-    ]);
+    setSignOutOpen(true);
   }
 
   if (!me || !stats) {
@@ -149,6 +153,12 @@ export function ProfileScreen() {
     );
   }
 
+  const missing = [
+    !me.avatar && { key: 'photo', label: 'Add a photo', onPress: photoOptions },
+    !me.bio && { key: 'bio', label: 'Write a short bio', onPress: openEdit },
+    !me.interests?.length && { key: 'interests', label: 'Pick your interests', onPress: () => nav.navigate('Interests') },
+  ].filter((x): x is { key: string; label: string; onPress: () => void } => Boolean(x));
+
   const initial = (me.displayName ?? '?').slice(0, 1).toUpperCase();
   const masked = me.phone ? `+91 ••••••${me.phone.slice(-4)}` : '';
   const since = new Date(stats.memberSince).toLocaleDateString([], { month: 'short', year: 'numeric' });
@@ -156,6 +166,39 @@ export function ProfileScreen() {
   return (
     <View style={styles.screen}>
       <ScreenHeader title="Profile" />
+      <ConfirmSheet
+        visible={signOutOpen}
+        title="Sign out?"
+        message="You can sign in again with your phone number."
+        confirmLabel="Sign out"
+        destructive
+        onConfirm={() => {
+          setSignOutOpen(false);
+          void signOut();
+        }}
+        onCancel={() => setSignOutOpen(false)}
+      />
+      <ConfirmSheet
+        visible={deleteOpen}
+        title="Delete your account?"
+        message="Your name, photo, and phone number are removed. Sparks you host are cancelled. This can't be undone."
+        confirmLabel={deleting ? 'Deleting…' : 'Delete account'}
+        destructive
+        onConfirm={async () => {
+          setDeleting(true);
+          try {
+            await api('/me', { method: 'DELETE' });
+            setDeleteOpen(false);
+            await signOut();
+          } catch (e) {
+            setDeleteOpen(false);
+            setDeleteErr(e instanceof ApiError ? e.message : 'Could not delete your account. Try again.');
+          } finally {
+            setDeleting(false);
+          }
+        }}
+        onCancel={() => setDeleteOpen(false)}
+      />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <Pressable onPress={photoOptions} accessibilityRole="button" accessibilityLabel="Change profile photo" style={styles.avatarWrap}>
@@ -180,6 +223,24 @@ export function ProfileScreen() {
           </Pressable>
         </View>
 
+        {missing.length > 0 && (
+          <View style={styles.nudge}>
+            <View style={styles.nudgeHead}>
+              <Text style={styles.nudgeTitle}>{'Finish your profile'}</Text>
+              <Text style={styles.nudgeCount}>{3 - missing.length} of 3</Text>
+            </View>
+            <View style={styles.nudgeBar}>
+              <View style={[styles.nudgeFill, { width: `${((3 - missing.length) / 3) * 100}%` }]} />
+            </View>
+            {missing.map((m) => (
+              <Pressable key={m.key} onPress={m.onPress} accessibilityRole="button" style={({ pressed }) => [styles.nudgeRow, pressed && styles.pressed]}>
+                <Text style={styles.nudgeRowText}>{m.label}</Text>
+                <Text style={styles.nudgeGo}>›</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
         <View style={styles.stats}>
           <Stat label="Joined" value={stats.joined} />
           <Stat label="Hosted" value={stats.hosted} />
@@ -190,6 +251,15 @@ export function ProfileScreen() {
         <Section label="Your Sparks">
           <Row label="Your chats" value="Open" onPress={() => nav.navigate('Tabs', { screen: 'Chats' } as never)} first />
           <Row label="Sparks you host" value={`${stats.hosted}`} />
+        </Section>
+
+        <Section label={'Interests'}>
+          <Row
+            label={'Interests'}
+            value={me.interests?.length ? `${me.interests.length} chosen` : 'Choose'}
+            onPress={() => nav.navigate('Interests')}
+            first
+          />
         </Section>
 
         <Section label="Notifications">
@@ -210,9 +280,18 @@ export function ProfileScreen() {
           <Row label="Send feedback" value="Open" onPress={() => setFeedbackOpen(true)} first />
         </Section>
 
+        {me.isAdmin && (
+          <Pressable onPress={() => nav.navigate('AdminReports')} accessibilityRole="button" style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
+            <Text style={styles.adminText}>Reports (admin)</Text>
+          </Pressable>
+        )}
         <Pressable onPress={confirmSignOut} accessibilityRole="button" style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
           <Text style={styles.signOutText}>Sign out</Text>
         </Pressable>
+        <Pressable onPress={() => setDeleteOpen(true)} accessibilityRole="button" style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}>
+          <Text style={styles.deleteText}>Delete account</Text>
+        </Pressable>
+        {deleteErr !== '' && <Text style={styles.error}>{deleteErr}</Text>}
         <Text style={styles.footnote}>Spark · {busy ? 'Saving…' : 'All changes saved'}</Text>
       </ScrollView>
 
@@ -310,7 +389,7 @@ const styles = StyleSheet.create({
   avatarImg: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.chip },
   avatarText: { color: colors.onPrimary, fontSize: 38, fontWeight: '800' },
   camera: { position: 'absolute', right: -4, bottom: -2, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  cameraText: { fontSize: 11, fontWeight: '700', color: colors.ink },
+  cameraText: { fontSize: 12, fontWeight: '700', color: colors.ink },
   name: { fontSize: 22, fontWeight: '800', color: colors.ink, letterSpacing: -0.4, marginTop: space.sm },
   bio: { fontSize: 14, color: colors.inkSoft, textAlign: 'center' },
   muted: { fontSize: 13, color: colors.muted },
@@ -319,7 +398,7 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: space.lg },
   stat: { flex: 1, alignItems: 'center', gap: 2 },
   statValue: { fontSize: 20, fontWeight: '800', color: colors.primary },
-  statLabel: { fontSize: 11, fontWeight: '600', color: colors.muted },
+  statLabel: { fontSize: 12, fontWeight: '600', color: colors.muted },
   section: { gap: space.xs },
   sectionLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginLeft: 4 },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: space.lg },
@@ -329,6 +408,9 @@ const styles = StyleSheet.create({
   rowLabelWide: { flex: 1 },
   rowValue: { fontSize: 15, color: colors.muted, fontWeight: '600' },
   signOut: { height: 52, borderRadius: radius.lg, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  adminText: { color: colors.primary, fontSize: 16, fontWeight: '700' },
+  deleteBtn: { height: 48, alignItems: 'center', justifyContent: 'center' },
+  deleteText: { color: colors.danger, fontSize: 14, fontWeight: '600' },
   signOutText: { color: colors.danger, fontSize: 16, fontWeight: '700' },
   footnote: { fontSize: 12, color: colors.muted, textAlign: 'center' },
   error: { color: colors.danger, fontSize: 14 },
@@ -352,4 +434,13 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 14, fontWeight: '600', color: colors.muted },
   segTextOn: { color: colors.ink },
+  nudge: { backgroundColor: colors.surface, borderRadius: 22, padding: space.lg, gap: space.sm },
+  nudgeHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  nudgeTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  nudgeCount: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  nudgeBar: { height: 6, borderRadius: 3, backgroundColor: colors.chip, overflow: 'hidden' },
+  nudgeFill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  nudgeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  nudgeRowText: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  nudgeGo: { fontSize: 20, color: colors.primary, fontWeight: '700' },
 });

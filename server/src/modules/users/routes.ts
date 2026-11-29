@@ -19,7 +19,9 @@ export function registerUserRoutes(app: FastifyInstance, deps: Deps): void {
       `SELECT u.id, u.display_name, u.bio, u.created_at, (u.phone IS NOT NULL AND NOT u.is_guest) AS verified,
          (SELECT count(*)::int FROM sparks s WHERE s.host_id = u.id AND s.status = 'active' AND s.ends_at <= now()) AS hosted,
          (SELECT count(*)::int FROM joins j JOIN sparks s ON s.id = j.spark_id
-            WHERE j.user_id = u.id AND j.status = 'joined' AND s.status = 'active' AND s.ends_at <= now()) AS attended,
+            WHERE j.user_id = u.id AND j.status = 'joined' AND j.no_show_at IS NULL AND s.status = 'active' AND s.ends_at <= now()) AS attended,
+         (SELECT count(*)::int FROM joins j JOIN sparks s ON s.id = j.spark_id
+            WHERE j.user_id = u.id AND j.no_show_at IS NOT NULL AND s.ends_at <= now()) AS no_shows,
          (SELECT count(*)::int FROM follows f WHERE f.kind = 'host' AND f.target = u.id::text) AS followers,
          EXISTS (SELECT 1 FROM follows f WHERE f.kind = 'host' AND f.target = u.id::text AND f.user_id = $2) AS i_follow
        FROM users u
@@ -44,6 +46,8 @@ export function registerUserRoutes(app: FastifyInstance, deps: Deps): void {
       joinedAt: new Date(u.created_at).toISOString(),
       hostedCount: u.hosted,
       attendedCount: u.attended,
+      // Reliability: how many of the Sparks this person was expected at they actually came to.
+      reliability: { attended: u.attended, noShows: u.no_shows },
       followerCount: u.followers,
       iFollow: u.i_follow,
       iBlocked: false,

@@ -13,3 +13,5 @@
 .sp-report__reason { display: flex; gap: 10px; align-items: center; min-height: 40px; }
 .sp-report { display: grid; gap: 14px; }
 .sp-followcat { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+.sp-profile__reliability { margin: 4px 0 0; color: var(--muted); font-size: 14px; }

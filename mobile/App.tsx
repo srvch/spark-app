@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, useNavigation, type LinkingOptions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { SessionProvider, useSession } from './src/session';
 import type { RootStackParamList } from './src/navigation';
+import { InterestsScreen } from './src/screens/InterestsScreen';
 import { colors, radius } from './src/theme';
 import { BrowseScreen } from './src/screens/BrowseScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
@@ -19,6 +20,12 @@ import { ChatsScreen } from './src/screens/ChatsScreen';
 import { AllSparksScreen } from './src/screens/AllSparksScreen';
 import { StartTimeScreen } from './src/screens/StartTimeScreen';
 import { ChatInfoScreen } from './src/screens/ChatInfoScreen';
+import { HostProfileScreen } from './src/screens/HostProfileScreen';
+import { MySparksScreen } from './src/screens/MySparksScreen';
+import { EditSparkScreen } from './src/screens/EditSparkScreen';
+import { FirstRunTour } from './src/components/FirstRunTour';
+import { setTarget } from './src/tour/targets';
+import { AdminReportsScreen } from './src/screens/AdminReportsScreen';
 import { AreaPickerScreen } from './src/screens/AreaPickerScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -46,6 +53,7 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               accessibilityLabel={item.label}
+              ref={(v) => setTarget(item.route === 'Host' ? 'create' : item.route === 'Chats' ? 'chats' : `tab-${item.route}`, v)}
               onPress={() => {
                 if (item.route === 'Host') navigation.navigate('Create' as never);
                 else navigation.navigate(item.route as never);
@@ -83,8 +91,11 @@ function Root() {
     );
   }
   if (!me) return <SignInScreen />;
+  // New people choose their interests once before the app opens; skipping counts as done.
+  if (!me.onboarded) return <InterestsScreen onDone={() => undefined} />;
 
   return (
+    <>
     <Stack.Navigator
       screenOptions={{
         headerShown: false,
@@ -98,21 +109,39 @@ function Root() {
       <Stack.Screen name="Chat" component={ChatScreen} options={{ title: 'Chat' }} />
       <Stack.Screen name="ChatInfo" component={ChatInfoScreen} options={{ title: 'Chat info' }} />
       <Stack.Screen name="Inbox" component={InboxScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="EditSpark" component={EditSparkScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AdminReports" component={AdminReportsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="MySparks" component={MySparksScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="HostProfile" component={HostProfileScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AreaPicker" component={AreaPickerScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Interests" component={InterestsRoute} options={{ headerShown: false }} />
       <Stack.Screen
         name="Create"
         component={CreateScreen}
         options={{ title: 'New Spark' }}
       />
     </Stack.Navigator>
+    <FirstRunTour ready />
+    </>
   );
+}
+
+/** Deep links: spark://spark/<id> opens a Spark, spark://chat/<id> its chat, spark://host/<id> a host. */
+const linking: LinkingOptions<RootStackParamList> = {
+  prefixes: ['spark://'],
+  config: { screens: { Spark: 'spark/:id', Chat: 'chat/:id', HostProfile: 'host/:id' } },
+};
+
+function InterestsRoute() {
+  const nav = useNavigation();
+  return <InterestsScreen editing onDone={() => nav.goBack()} />;
 }
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <SessionProvider>
-        <NavigationContainer>
+        <NavigationContainer linking={linking}>
           <Root />
         </NavigationContainer>
         <StatusBar style="dark" />

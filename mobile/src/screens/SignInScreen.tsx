@@ -7,7 +7,7 @@ import { colors, radius, space, type } from '../theme';
 type Step = 'phone' | 'code' | 'name';
 
 export function SignInScreen() {
-  const { requestCode, verifyCode } = useSession();
+  const { requestCode, verifyCode, continueAsGuest } = useSession();
   const [step, setStep] = useState<Step>('phone');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -40,7 +40,6 @@ export function SignInScreen() {
 
   const submitCode = () => run(() => verifyCode(fullPhone, code.trim()));
   const submitName = () => run(() => verifyCode(fullPhone, code.trim(), name.trim()));
-
   const copy = {
     phone: { title: 'Welcome to Spark', sub: 'Small meetups near you. Sign in with your phone number.', cta: 'Send code', action: submitPhone, disabled: phone.replace(/\D/g, '').length < 10 },
     code: { title: 'Enter your code', sub: `We sent a 6-digit code to ${fullPhone}`, cta: 'Continue', action: submitCode, disabled: code.trim().length < 6 },
@@ -59,7 +58,7 @@ export function SignInScreen() {
 
       <View style={styles.form}>
         {step === 'phone' && (
-          <Field label="Phone number" prefix="+91">
+          <Field label={'Phone number'} prefix="+91">
             <TextInput
               style={styles.input}
               value={phone}
@@ -117,6 +116,11 @@ export function SignInScreen() {
       >
         <Text style={styles.ctaText}>{busy ? 'One moment…' : copy.cta}</Text>
       </Pressable>
+      {step === 'phone' && (
+        <Pressable onPress={() => run(continueAsGuest)} disabled={busy} accessibilityRole="button" hitSlop={8} style={styles.guest}>
+          <Text style={styles.guestText}>Continue as guest</Text>
+        </Pressable>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -149,6 +153,8 @@ const styles = StyleSheet.create({
   error: { ...type.caption, color: colors.danger },
   cta: { height: 56, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   ctaOff: { opacity: 0.4 },
+  guest: { alignItems: 'center', paddingVertical: space.md },
+  guestText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
   ctaText: { color: colors.onPrimary, fontSize: 17, fontWeight: '700' },
   pressed: { transform: [{ scale: 0.98 }] },
 });

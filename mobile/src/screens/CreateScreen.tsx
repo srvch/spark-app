@@ -10,7 +10,6 @@ import type { RootProps } from '../navigation';
 import { colors, radius, space } from '../theme';
 
 const DURATIONS = [30, 60, 90] as const;
-type Duration = (typeof DURATIONS)[number];
 
 /** Field rules from docs/mobile-features-design.md section 3. */
 const NAME_MIN = 3;
@@ -29,15 +28,17 @@ type Problem = { key: 'name' | 'venue' | 'area' | 'when'; message: string };
  */
 export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<Category>('study');
+  const [category, setCategory] = useState<Category>(route.params?.category ?? 'study');
   const [note, setNote] = useState('');
   const [area, setArea] = useState('');
   const [venue, setVenue] = useState('');
   const [address, setAddress] = useState('');
-  const [duration, setDuration] = useState<Duration>(60);
+  const [duration, setDuration] = useState(60);
   const [capacity, setCapacity] = useState(6);
   const [approval, setApproval] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  // 0 = once; 4, 8, 12 = repeat weekly for that many weeks; -1 = weekly until the host stops it
+  const [repeatWeeks, setRepeatWeeks] = useState(0);
   const [point, setPoint] = useState(FALLBACK_LOCATION);
   const [startsAt, setStartsAt] = useState(() => {
     const d = new Date(Date.now() + 2 * 3_600_000);
@@ -136,6 +137,7 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
           capacity,
           joinMode: approval ? 'approval' : 'instant',
           audience: verifiedOnly ? 'verified' : 'everyone',
+          ...(repeatWeeks === 0 ? {} : { repeat: repeatWeeks === -1 ? { every: 'week' } : { every: 'week', times: repeatWeeks } }),
         },
       });
       navigation.replace('Spark', { id, title: title.trim(), justCreated: true });
@@ -244,7 +246,24 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
                   <Text style={[styles.segText, d === duration && styles.segTextOn]}>{d}</Text>
                 </Pressable>
               ))}
+              <Pressable onPress={() => setDuration((d) => (DURATIONS.includes(d as (typeof DURATIONS)[number]) ? 120 : d))} accessibilityRole="button" accessibilityState={{ selected: !DURATIONS.includes(duration as (typeof DURATIONS)[number]) }} style={[styles.seg, !DURATIONS.includes(duration as (typeof DURATIONS)[number]) && styles.segOn]}>
+                <Text style={[styles.segText, !DURATIONS.includes(duration as (typeof DURATIONS)[number]) && styles.segTextOn]}>{DURATIONS.includes(duration as (typeof DURATIONS)[number]) ? 'Custom' : `${duration}`}</Text>
+              </Pressable>
             </View>
+            {!DURATIONS.includes(duration as (typeof DURATIONS)[number]) && (
+              <View style={styles.lengthRow}>
+                <Text style={styles.rowLabel}>Length in 15-minute steps</Text>
+                <View style={styles.stepper}>
+                  <Pressable onPress={() => setDuration((d) => Math.max(30, d - 15))} accessibilityRole="button" accessibilityLabel="Shorter" style={styles.stepBtn}>
+                    <Text style={styles.stepText}>−</Text>
+                  </Pressable>
+                  <Text style={styles.stepValue}>{duration}m</Text>
+                  <Pressable onPress={() => setDuration((d) => Math.min(240, d + 15))} accessibilityRole="button" accessibilityLabel="Longer" style={styles.stepBtn}>
+                    <Text style={styles.stepText}>+</Text>
+                  </Pressable>
+                </View>
+              </View>
+            )}
           </Row>
         </Section>
 
@@ -262,6 +281,15 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
           </Row>
           <Row label="I approve who joins">
             <Toggle value={approval} onChange={setApproval} />
+          </Row>
+          <Row label="Repeat">
+            <View style={styles.segment}>
+              {([[0, 'Once'], [4, '4 wk'], [8, '8 wk'], [-1, 'Weekly']] as const).map(([v, l]) => (
+                <Pressable key={v} onPress={() => setRepeatWeeks(v)} accessibilityRole="button" accessibilityState={{ selected: repeatWeeks === v }} style={[styles.seg, repeatWeeks === v && styles.segOn]}>
+                  <Text style={[styles.segText, repeatWeeks === v && styles.segTextOn]}>{l}</Text>
+                </Pressable>
+              ))}
+            </View>
           </Row>
           <Row label="Verified only">
             <Toggle value={verifiedOnly} onChange={setVerifiedOnly} />
@@ -341,7 +369,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, color: colors.muted, paddingBottom: space.sm },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   pill: { paddingHorizontal: space.lg, height: 38, borderRadius: radius.pill, backgroundColor: colors.surface, justifyContent: 'center' },
-  pillOn: { backgroundColor: colors.dark },
+  pillOn: { backgroundColor: colors.primary },
   pillText: { fontSize: 14, fontWeight: '600', color: colors.inkSoft },
   pillTextOn: { color: colors.onPrimary },
   rowWrap: {},
@@ -362,6 +390,7 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 13, fontWeight: '600', color: colors.muted },
   segTextOn: { color: colors.ink },
+  lengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontSize: 18, fontWeight: '600', color: colors.ink },

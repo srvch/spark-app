@@ -34,7 +34,7 @@ export const createSparkSchema = z.object({
   venueText: z.string().trim().min(1).max(200),
   address: z.string().trim().max(200).default(''),
   startsAt: z.coerce.date(),
-  durationMin: z.number().int().min(30).max(90),
+  durationMin: z.number().int().min(30).max(240),
   capacity: z.number().int().min(2).max(20).default(6),
   joinMode: z.enum(['instant', 'approval']),
   skill: z.enum(['any', 'beginner', 'intermediate']).default('any'),

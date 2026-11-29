@@ -5,6 +5,9 @@ import { assertNotSuspended } from '../../lib/suspension';
 import { withNotifications } from '../notifications/service';
 import { isAdminOf } from '../sparks/service';
 
+/** Redis channel that carries a Spark's live chat events to every server instance. */
+export const chatChannel = (sparkId: string) => `chat:live:${sparkId}`;
+
 export const CHAT_CLOSES_AFTER_END_MS = 12 * 3_600_000;
 const MESSAGES_PER_MINUTE = 15;
 const PUSH_THROTTLE_S = 600;
@@ -23,6 +26,7 @@ export interface ChatMessage {
   displayName: string | null;
   body: string;
   hidden?: boolean;
+  announcement?: boolean;
   createdAt: string;
 }
 
@@ -32,7 +36,7 @@ interface Access extends ChatState {
 }
 
 /** Throws unless the viewer is the host or a joined member. Returns the chat's open/closed state. */
-async function access(deps: Deps, userId: string, sparkId: string, now = new Date()): Promise<Access> {
+export async function access(deps: Deps, userId: string, sparkId: string, now = new Date()): Promise<Access> {
   const { rows } = await deps.db.query(
     `SELECT s.title, s.host_id, s.status, s.ends_at,
        (SELECT j.status FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1) AS my_join
@@ -61,13 +65,13 @@ export async function listMessages(
   const { rows } =
     q.after !== undefined
       ? await deps.db.query(
-          `SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.hidden_at, m.created_at FROM messages m JOIN users u ON u.id = m.user_id
+          `SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.hidden_at, m.announcement, m.created_at FROM messages m JOIN users u ON u.id = m.user_id
            WHERE m.spark_id = $2 AND m.seq > $3 AND ${hideBlocked} ORDER BY m.seq ASC LIMIT $4`,
           [userId, sparkId, q.after, q.limit],
         )
       : await deps.db.query(
           `SELECT * FROM (
-             SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.hidden_at, m.created_at FROM messages m JOIN users u ON u.id = m.user_id
+             SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.hidden_at, m.announcement, m.created_at FROM messages m JOIN users u ON u.id = m.user_id
              WHERE m.spark_id = $2 AND ${hideBlocked} ORDER BY m.seq DESC LIMIT $3
            ) latest ORDER BY seq ASC`,
           [userId, sparkId, q.limit],
@@ -82,15 +86,23 @@ export async function listMessages(
       displayName: r.display_name,
       body: r.hidden_at ? '' : r.body,
       ...(r.hidden_at ? { hidden: true } : {}),
+      ...(r.announcement ? { announcement: true } : {}),
       createdAt: new Date(r.created_at).toISOString(),
     })),
   };
 }
 
-export async function postMessage(deps: Deps, userId: string, sparkId: string, body: string): Promise<ChatMessage> {
+export async function postMessage(
+  deps: Deps,
+  userId: string,
+  sparkId: string,
+  body: string,
+  opts: { announcement?: boolean } = {},
+): Promise<ChatMessage> {
   await assertNotSuspended(deps.db, userId);
   const a = await access(deps, userId, sparkId);
   if (!a.open) throw new AppError(409, 'chat_closed', a.closedReason === 'cancelled' ? 'This Spark was cancelled' : 'Chat has closed');
+  if (opts.announcement && a.hostId !== userId) throw new AppError(403, 'forbidden', 'Only the host can message everyone');
 
   const key = `chat:rl:${userId}`;
   const hit = await deps.redis.multi().incr(key).expire(key, 60, 'NX').exec();
@@ -99,8 +111,8 @@ export async function postMessage(deps: Deps, userId: string, sparkId: string, b
   }
 
   const ins = await deps.db.query(
-    `INSERT INTO messages (spark_id, user_id, body) VALUES ($1, $2, $3) RETURNING id, seq, created_at`,
-    [sparkId, userId, body],
+    `INSERT INTO messages (spark_id, user_id, body, announcement) VALUES ($1, $2, $3, $4) RETURNING id, seq, created_at`,
+    [sparkId, userId, body, opts.announcement === true],
   );
   const name = (await deps.db.query('SELECT display_name FROM users WHERE id = $1', [userId])).rows[0]?.display_name ?? null;
   const message: ChatMessage = {
@@ -109,10 +121,14 @@ export async function postMessage(deps: Deps, userId: string, sparkId: string, b
     userId,
     displayName: name,
     body,
+    ...(opts.announcement ? { announcement: true } : {}),
     createdAt: new Date(ins.rows[0].created_at).toISOString(),
   };
+  // Live subscribers (open chat screens) get it straight away; the push below is for everyone else.
+  await deps.redis.publish(chatChannel(sparkId), JSON.stringify({ type: 'message', message }));
 
   // Tell the other members, at most once per Spark per person every 10 minutes, if they have chat alerts on.
+  // Announcements are the host's broadcast, so they skip the throttle.
   try {
     const { rows } = await deps.db.query(
       `SELECT u.id FROM users u
@@ -123,6 +139,10 @@ export async function postMessage(deps: Deps, userId: string, sparkId: string, b
     );
     const recipients: string[] = [];
     for (const r of rows) {
+      if (opts.announcement) {
+        recipients.push(r.id);
+        continue;
+      }
       const ok = await deps.redis.set(`chat:push:${sparkId}:${r.id}`, '1', 'EX', PUSH_THROTTLE_S, 'NX');
       if (ok === 'OK') recipients.push(r.id);
     }
@@ -185,4 +205,5 @@ export async function hideMessage(deps: Deps, actorId: string, sparkId: string, 
   }
   const res = await deps.db.query('UPDATE messages SET hidden_at = now() WHERE id = $1 AND spark_id = $2 AND hidden_at IS NULL', [messageId, sparkId]);
   if ((res.rowCount ?? 0) === 0) throw new AppError(404, 'not_found', 'Message not found');
+  await deps.redis.publish(chatChannel(sparkId), JSON.stringify({ type: 'hidden', id: messageId }));
 }

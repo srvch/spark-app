@@ -30,6 +30,7 @@ function renderAt(path = '/sparks/s1') {
       <Link to="/sparks/s2">go2</Link>
       <Routes>
         <Route path="/sparks/:id" element={<SparkDetail />} />
+        <Route path="/sparks/:id/chat" element={<p>Chat screen</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -246,36 +247,31 @@ describe('SparkDetail', () => {
       expect(f.mock.calls.some(([u]) => String(u).includes('/messages'))).toBe(false);
     });
 
-    it('lets a joined member switch between Details and Chat', async () => {
+    it('gives a joined member an "Open chat" link to its own chat screen, not a tab inside the Spark', async () => {
       withChat(spark({ myStatus: 'joined', venueText: 'Cafe' }), [msg(1)]);
       renderAt();
-      await screen.findByText('Study jam');
-      await userEvent.click(await screen.findByRole('radio', { name: /^Chat/ }));
-      expect(await screen.findByText('hello 1')).toBeInTheDocument();
-      expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument();
-      expect(screen.queryByTestId('venue')).not.toBeInTheDocument(); // details are hidden on the Chat tab
-      await userEvent.click(screen.getByRole('radio', { name: 'Details' }));
-      expect(screen.getByTestId('venue')).toBeInTheDocument();
-      expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeInTheDocument();
+      const link = await screen.findByRole('link', { name: /Open chat/ });
+      expect(link).toHaveAttribute('href', '/sparks/s1/chat');
+      expect(screen.queryByRole('radio', { name: /^Chat/ })).not.toBeInTheDocument();
+      expect(screen.getByTestId('venue')).toBeInTheDocument(); // details stay on this page
     });
 
-    it('gives the host the tabs too', async () => {
+    it('gives the host the chat link too', async () => {
       withChat(spark({ myStatus: 'host', members: [] }));
       renderAt();
-      expect(await screen.findByRole('radio', { name: /^Chat/ })).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: /Open chat/ })).toBeInTheDocument();
     });
 
-    it('opens on Chat from a link with ?tab=chat (notifications use this)', async () => {
+    it('sends old ?tab=chat links (from notifications) to the chat screen', async () => {
       withChat(spark({ myStatus: 'joined' }), [msg(1)]);
       renderAt('/sparks/s1?tab=chat');
-      expect(await screen.findByText('hello 1')).toBeInTheDocument();
-      expect(screen.getByRole('radio', { name: /^Chat/ })).toBeChecked();
+      expect(await screen.findByText('Chat screen')).toBeInTheDocument();
     });
 
-    it('shows how many messages from others you have not read on the Chat tab', async () => {
+    it('shows how many messages from others you have not read on the Open chat link', async () => {
       withChat(spark({ myStatus: 'joined' }), [msg(1), msg(2), msg(3, 'someone-else')]);
       renderAt();
-      expect(await screen.findByRole('radio', { name: /^Chat\s+3$/ })).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: /Open chat\s+3 new/ })).toBeInTheDocument();
     });
   });
 
