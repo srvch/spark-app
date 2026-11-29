@@ -1,3 +1,4 @@
+import { AppError } from '../../errors';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../../config';
@@ -18,7 +19,7 @@ export function registerNotificationRoutes(app: FastifyInstance, deps: Deps): vo
     const { rows } = await deps.db.query(
       `SELECT n.id, n.type, n.spark_id, n.read_at, n.created_at, s.title AS spark_title
        FROM notifications n LEFT JOIN sparks s ON s.id = n.spark_id
-       WHERE n.user_id = $1 ORDER BY n.created_at DESC LIMIT 100`,
+       WHERE n.user_id = $1 AND n.hidden_at IS NULL ORDER BY n.created_at DESC LIMIT 100`,
       [req.userId],
     );
     const items = rows.map((r) => ({
@@ -32,6 +33,19 @@ export function registerNotificationRoutes(app: FastifyInstance, deps: Deps): vo
     return { items, unread: items.filter((i) => !i.read).length };
   });
 
+  app.delete('/notifications/:id', { preHandler: requireAuth }, async (req) => {
+    const res = await deps.db.query('UPDATE notifications SET hidden_at = now() WHERE id = $1 AND user_id = $2 AND hidden_at IS NULL', [(req.params as { id: string }).id, req.userId]);
+    if ((res.rowCount ?? 0) === 0) throw new AppError(404, 'not_found', 'Notification not found');
+    return { ok: true };
+  });
+  app.post('/notifications/:id/read', { preHandler: requireAuth }, async (req) => {
+    const res = await deps.db.query(
+      'UPDATE notifications SET read_at = now() WHERE id = $1 AND user_id = $2 AND read_at IS NULL AND hidden_at IS NULL',
+      [(req.params as { id: string }).id, req.userId],
+    );
+    if ((res.rowCount ?? 0) === 0) throw new AppError(404, 'not_found', 'Notification not found or already read');
+    return { ok: true };
+  });
   app.post('/notifications/read', { preHandler: requireAuth }, async (req) => {
     await deps.db.query('UPDATE notifications SET read_at = now() WHERE user_id = $1 AND read_at IS NULL', [
       req.userId,

@@ -39,12 +39,12 @@ export async function createSpark(deps: Deps, hostId: string, input: SparkInput,
     }
     const { rows } = await c.query(
       `INSERT INTO sparks (host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
-         starts_at, duration_min, ends_at, capacity, join_mode, skill, audience)
-       VALUES ($1, $2, $3, $4, ${point(input.lat, input.lng)}, ${point(f.lat, f.lng)}, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         starts_at, duration_min, ends_at, capacity, join_mode, skill, audience, address)
+       VALUES ($1, $2, $3, $4, ${point(input.lat, input.lng)}, ${point(f.lat, f.lng)}, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        RETURNING id`,
       [
         hostId, input.title, input.description, input.category, input.areaLabel, input.venueText,
-        input.startsAt, input.durationMin, endsAt, input.capacity, input.joinMode, input.skill, input.audience,
+        input.startsAt, input.durationMin, endsAt, input.capacity, input.joinMode, input.skill, input.audience, input.address || null,
       ],
     );
     await c.query(`INSERT INTO joins (spark_id, user_id, status) VALUES ($1, $2, 'joined')`, [rows[0].id, hostId]);
@@ -108,6 +108,7 @@ export async function updateSpark(
     if (patch.category !== undefined) set('category', patch.category);
     if (patch.areaLabel !== undefined) set('area_label', patch.areaLabel);
     if (patch.venueText !== undefined) set('venue_text', patch.venueText);
+    if (patch.address !== undefined) set('address', patch.address || null);
     if (patch.joinMode !== undefined) set('join_mode', patch.joinMode);
     if (patch.capacity !== undefined) set('capacity', patch.capacity);
     if (patch.startsAt !== undefined || patch.durationMin !== undefined) {
@@ -157,6 +158,13 @@ export interface NearbyQuery {
   lng: number;
   radiusM: number;
   category?: Category;
+  q?: string;
+  when: 'any' | 'now' | 'today' | 'weekend';
+  verifiedOnly: boolean;
+  hasSpots: boolean;
+  sort: 'soonest' | 'nearest' | 'spots';
+  limit: number;
+  offset: number;
 }
 
 export interface SparkSummary {
@@ -178,6 +186,8 @@ export interface SparkSummary {
 
 export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
   description: string;
+  address?: string;
+  myRole?: 'host' | 'admin' | 'member' | null;
   hostId: string;
   hostName: string | null;
   status: string;
@@ -185,7 +195,7 @@ export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
   venueText?: string;
   exactLat?: number;
   exactLng?: number;
-  members?: { userId: string; displayName: string | null; status: string }[];
+  members?: { userId: string; displayName: string | null; status: string; checkedIn: boolean; noShow: boolean }[];
   recurring: boolean;
   seriesActive: boolean;
   waitlistCount?: number;
@@ -222,17 +232,39 @@ export function toDetailBase(r: Record<string, any>): Omit<SparkSummary, 'distan
 }
 
 export async function listNearby(deps: Deps, viewerId: string, q: NearbyQuery): Promise<SparkSummary[]> {
+  const params: unknown[] = [q.lat, q.lng, q.radiusM, viewerId];
+  const p = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  const where: string[] = [
+    "s.status = 'active'", 's.ends_at > now()',
+    'ST_DWithin(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)',
+    `${notBlockedSql('$4')}`,
+  ];
+  if (q.category) where.push(`s.category = ${p(q.category)}`);
+  if (q.q) {
+    const term = `%${q.q.replace(/[%_]/g, (m) => '\\' + m)}%`;
+    where.push(`(s.title ILIKE ${p(term)} OR s.area_label ILIKE ${p(term)} OR hu.display_name ILIKE ${p(term)})`);
+  }
+  // Times are judged in the viewer's own time zone.
+  const tz = `(SELECT timezone FROM users WHERE id = $4)`;
+  if (q.when === 'now') where.push(`s.starts_at <= now() + interval '1 hour'`);
+  if (q.when === 'today') where.push(`s.starts_at < (date_trunc('day', now() AT TIME ZONE ${tz}) + interval '1 day') AT TIME ZONE ${tz}`);
+  if (q.when === 'weekend') where.push(`EXTRACT(ISODOW FROM s.starts_at AT TIME ZONE ${tz}) IN (6, 7) AND s.starts_at <= now() + interval '7 days'`);
+  if (q.verifiedOnly) where.push('hu.phone IS NOT NULL AND NOT hu.is_guest');
+  if (q.hasSpots) where.push(`(SELECT count(*) FROM joins j WHERE j.spark_id = s.id AND j.status = 'joined') < s.capacity`);
+  const order = q.sort === 'nearest' ? 'distance_m ASC, s.starts_at ASC'
+    : q.sort === 'spots' ? '(s.capacity - (SELECT count(*) FROM joins j WHERE j.spark_id = s.id AND j.status = \'joined\')) DESC, s.starts_at ASC'
+    : 's.starts_at ASC, distance_m ASC';
   const { rows } = await deps.db.query(
     `SELECT ${SUMMARY_COLS},
        ST_Distance(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography) AS distance_m
-     FROM sparks s
-     WHERE s.status = 'active' AND s.ends_at > now()
-       AND ST_DWithin(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)
-       AND ($4::text IS NULL OR s.category = $4)
-       AND ${notBlockedSql('$5')}
-     ORDER BY distance_m ASC, s.starts_at ASC
-     LIMIT 100`,
-    [q.lat, q.lng, q.radiusM, q.category ?? null, viewerId],
+     FROM sparks s JOIN users hu ON hu.id = s.host_id
+     WHERE ${where.join(' AND ')}
+     ORDER BY ${order}
+     LIMIT ${p(q.limit)} OFFSET ${p(q.offset)}`,
+    params,
   );
   return rows.map((r) => ({ ...toDetailBase(r), distanceM: Math.round(r.distance_m) }));
 }
@@ -254,9 +286,14 @@ export async function listMine(deps: Deps, viewerId: string): Promise<MineSummar
   return rows.map((r) => ({ ...toDetailBase(r), myStatus: r.my_status }));
 }
 
+export async function isAdminOf(deps: Pick<Deps, 'db'>, sparkId: string, userId: string): Promise<boolean> {
+  const { rowCount } = await deps.db.query('SELECT 1 FROM spark_admins WHERE spark_id = $1 AND user_id = $2', [sparkId, userId]);
+  return (rowCount ?? 0) > 0;
+}
+
 export async function getSpark(deps: Deps, viewerId: string, sparkId: string): Promise<SparkDetail> {
   const { rows } = await deps.db.query(
-    `SELECT ${SUMMARY_COLS}, s.description, s.host_id, s.status, s.venue_text,
+    `SELECT ${SUMMARY_COLS}, s.description, s.host_id, s.status, s.venue_text, s.address,
        ST_Y(s.exact_point::geometry) AS exact_lat, ST_X(s.exact_point::geometry) AS exact_lng,
        u.display_name AS host_name, s.series_id,
        (SELECT sr.status = 'active' FROM spark_series sr WHERE sr.id = s.series_id) AS series_active,
@@ -276,6 +313,7 @@ export async function getSpark(deps: Deps, viewerId: string, sparkId: string): P
     hostName: r.host_name,
     status: r.status,
     myStatus: isHost ? 'host' : (r.my_join ?? null),
+    myRole: isHost ? 'host' : (await isAdminOf(deps, sparkId, viewerId)) ? 'admin' : r.my_join === 'joined' ? 'member' : null,
     recurring: r.series_id !== null,
     seriesActive: r.series_active === true,
   };
@@ -295,6 +333,7 @@ export async function getSpark(deps: Deps, viewerId: string, sparkId: string): P
   }
   if (isHost || r.my_join === 'joined') {
     if (r.venue_text !== null) detail.venueText = r.venue_text;
+    if (r.address) detail.address = r.address;
     if (r.exact_lat !== null) {
       detail.exactLat = r.exact_lat;
       detail.exactLng = r.exact_lng;
@@ -302,11 +341,17 @@ export async function getSpark(deps: Deps, viewerId: string, sparkId: string): P
   }
   if (isHost) {
     const m = await deps.db.query(
-      `SELECT j.user_id, u.display_name, j.status FROM joins j JOIN users u ON u.id = j.user_id
+      `SELECT j.user_id, u.display_name, j.status, j.checked_in_at, j.no_show_at FROM joins j JOIN users u ON u.id = j.user_id
        WHERE j.spark_id = $1 AND j.status IN ('joined','requested') ORDER BY j.created_at`,
       [sparkId],
     );
-    detail.members = m.rows.map((x) => ({ userId: x.user_id, displayName: x.display_name, status: x.status }));
+    detail.members = m.rows.map((x) => ({
+      userId: x.user_id,
+      displayName: x.display_name,
+      status: x.status,
+      checkedIn: x.checked_in_at !== null,
+      noShow: x.no_show_at !== null,
+    }));
   }
   return detail;
 }

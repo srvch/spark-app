@@ -14,6 +14,13 @@ const nearbySchema = z.object({
   lng: z.coerce.number().min(-180).max(180),
   radiusM: z.coerce.number().min(100).max(50_000).default(5000),
   category: z.enum(CATEGORIES).optional(),
+  q: z.string().trim().max(80).optional(),
+  when: z.enum(['any', 'now', 'today', 'weekend']).default('any'),
+  verifiedOnly: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  hasSpots: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  sort: z.enum(['soonest', 'nearest', 'spots']).default('nearest'),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  offset: z.coerce.number().int().min(0).default(0),
 });
 
 export function registerSparkRoutes(app: FastifyInstance, deps: Deps): void {

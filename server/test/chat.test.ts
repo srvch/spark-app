@@ -165,6 +165,6 @@ describe('chat notifications', () => {
     );
     await post(ann.cookie, id, 'hello');
     expect(t.push.sent).toHaveLength(1);
-    expect(t.push.sent[0].payload).toMatchObject({ type: 'chat_message', sparkId: id, title: 'New messages in Board games', url: `/sparks/${id}?tab=chat` });
+    expect(t.push.sent[0].payload).toMatchObject({ type: 'chat_message', sparkId: id, title: 'New messages in Board games', url: `/sparks/${id}/chat` });
   });
 });

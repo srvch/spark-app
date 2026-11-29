@@ -1,0 +1,76 @@
+// Shapes the Spark API returns. Keep these in step with server/src/modules/sparks/service.ts.
+
+export interface SparkSummary {
+  id: string;
+  title: string;
+  category: string;
+  areaLabel: string;
+  startsAt: string;
+  endsAt: string;
+  capacity: number;
+  joinMode: 'instant' | 'approval';
+  audience?: 'everyone' | 'verified';
+  joinedCount: number;
+  lat: number;
+  lng: number;
+  distanceM: number;
+}
+
+export type MyRole = 'host' | 'admin' | 'member' | null;
+
+export interface SparkDetail extends Omit<SparkSummary, 'distanceM'> {
+  /** The host's note. The server stores it in the description field. */
+  description: string;
+  address?: string;
+  hostId: string;
+  hostName: string | null;
+  venueText?: string;
+  myStatus: 'host' | 'joined' | 'requested' | 'waitlisted' | null;
+  myRole?: MyRole;
+  status: 'active' | 'cancelled';
+  waitlistCount?: number;
+  checkedInCount?: number;
+  myCheckedIn?: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  seq: number;
+  userId: string;
+  displayName: string | null;
+  body: string;
+  hidden?: boolean;
+  createdAt: string;
+}
+
+export interface ChatMember {
+  userId: string;
+  displayName: string | null;
+  isHost: boolean;
+  isAdmin: boolean;
+  checkedIn: boolean;
+  verified: boolean;
+  isMe: boolean;
+}
+
+export interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  sparkId: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface BlockedPerson {
+  userId: string;
+  displayName: string | null;
+}
+
+/** A place from the server's search, or a pinned map spot. `name` is the short label; `label` is the full address. */
+export interface Place {
+  name: string;
+  label: string;
+  lat: number;
+  lng: number;
+}

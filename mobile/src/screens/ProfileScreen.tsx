@@ -1,0 +1,355 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useNavigation, type NavigationProp } from '@react-navigation/native';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
+import { api, ApiError } from '../api';
+import { useSession } from '../session';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { Toggle } from '../components/Toggle';
+import type { RootStackParamList } from '../navigation';
+import { colors, radius, space } from '../theme';
+
+type Me = {
+  userId: string;
+  phone: string | null;
+  displayName: string | null;
+  bio: string | null;
+  avatar: string | null;
+  notifyReminders: boolean;
+  notifyChat: boolean;
+  notifyFollows: boolean;
+};
+type Stats = { hosted: number; joined: number; checkedIn: number; upcoming: number; memberSince: string };
+type Blocked = { userId: string; displayName: string | null };
+
+/** Your profile: photo, name and bio, what you have done on Spark, notification settings, blocked people, feedback and sign out. */
+export function ProfileScreen() {
+  const nav = useNavigation<NavigationProp<RootStackParamList>>();
+  const { signOut } = useSession();
+  const [me, setMe] = useState<Me | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [blocked, setBlocked] = useState<Blocked[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  const [draftBio, setDraftBio] = useState('');
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackKind, setFeedbackKind] = useState<'feature' | 'bug'>('feature');
+  const [feedbackText, setFeedbackText] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [m, s, b] = await Promise.all([api<Me>('/me'), api<Stats>('/me/stats'), api<{ blocked: Blocked[] }>('/blocks')]);
+      setMe(m);
+      setStats(s);
+      setBlocked(b.blocked);
+      setError('');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not load your profile');
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  /** Saves part of the profile; the server returns the updated values, which we merge in. */
+  async function save(patch: Partial<Me> & { avatar?: string | null }) {
+    setBusy(true);
+    try {
+      await api('/me', { method: 'PATCH', body: patch });
+      setMe((prev) => (prev ? { ...prev, ...patch } : prev));
+    } catch (e) {
+      Alert.alert('Could not save', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Pick a photo, crop it square, shrink it, and save it as a small JPEG. */
+  async function changePhoto() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Photos are off', 'Allow photo access in Settings to choose a profile photo.');
+      return;
+    }
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 });
+    if (picked.canceled || !picked.assets[0]) return;
+    const small = await ImageManipulator.manipulateAsync(picked.assets[0].uri, [{ resize: { width: 256, height: 256 } }], {
+      compress: 0.7,
+      format: ImageManipulator.SaveFormat.JPEG,
+      base64: true,
+    });
+    if (!small.base64) return;
+    await save({ avatar: `data:image/jpeg;base64,${small.base64}` });
+  }
+
+  function photoOptions() {
+    const buttons: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [{ text: 'Choose photo', onPress: () => void changePhoto() }];
+    if (me?.avatar) buttons.push({ text: 'Remove photo', style: 'destructive', onPress: () => void save({ avatar: null }) });
+    buttons.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert('Profile photo', undefined, buttons);
+  }
+
+  function openEdit() {
+    setDraftName(me?.displayName ?? '');
+    setDraftBio(me?.bio ?? '');
+    setEditOpen(true);
+  }
+
+  async function saveEdit() {
+    const name = draftName.trim();
+    if (name.length < 1) return;
+    await save({ displayName: name, bio: draftBio.trim() });
+    setEditOpen(false);
+  }
+
+  async function unblock(p: Blocked) {
+    try {
+      await api(`/blocks/${p.userId}`, { method: 'DELETE' });
+      setBlocked((list) => list.filter((x) => x.userId !== p.userId));
+    } catch (e) {
+      Alert.alert('Could not unblock', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    }
+  }
+
+  async function sendFeedback() {
+    const body = feedbackText.trim();
+    if (body.length < 10) return;
+    setBusy(true);
+    try {
+      await api('/feedback', { method: 'POST', body: { kind: feedbackKind, body } });
+      setFeedbackText('');
+      setFeedbackOpen(false);
+      Alert.alert('Thanks', 'We have your feedback.');
+    } catch (e) {
+      Alert.alert('Could not send', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function confirmSignOut() {
+    Alert.alert('Sign out?', 'You can sign in again with your phone number.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
+    ]);
+  }
+
+  if (!me || !stats) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title="Profile" />
+        <View style={styles.center}>{error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={colors.primary} />}</View>
+      </View>
+    );
+  }
+
+  const initial = (me.displayName ?? '?').slice(0, 1).toUpperCase();
+  const masked = me.phone ? `+91 ••••••${me.phone.slice(-4)}` : '';
+  const since = new Date(stats.memberSince).toLocaleDateString([], { month: 'short', year: 'numeric' });
+
+  return (
+    <View style={styles.screen}>
+      <ScreenHeader title="Profile" />
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          <Pressable onPress={photoOptions} accessibilityRole="button" accessibilityLabel="Change profile photo" style={styles.avatarWrap}>
+            {me.avatar ? (
+              <Image source={{ uri: me.avatar }} style={styles.avatarImg} />
+            ) : (
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{initial}</Text>
+              </View>
+            )}
+            <View style={styles.camera}>
+              <Text style={styles.cameraText}>Edit</Text>
+            </View>
+          </Pressable>
+          <Text style={styles.name}>{me.displayName ?? 'You'}</Text>
+          {me.bio ? <Text style={styles.bio}>{me.bio}</Text> : null}
+          <Text style={styles.muted}>
+            {masked !== '' ? `${masked} · ` : ''}Member since {since}
+          </Text>
+          <Pressable onPress={openEdit} accessibilityRole="button" style={styles.editBtn}>
+            <Text style={styles.editText}>Edit profile</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.stats}>
+          <Stat label="Joined" value={stats.joined} />
+          <Stat label="Hosted" value={stats.hosted} />
+          <Stat label="Checked in" value={stats.checkedIn} />
+          <Stat label="Upcoming" value={stats.upcoming} />
+        </View>
+
+        <Section label="Your Sparks">
+          <Row label="Your chats" value="Open" onPress={() => nav.navigate('Tabs', { screen: 'Chats' } as never)} first />
+          <Row label="Sparks you host" value={`${stats.hosted}`} />
+        </Section>
+
+        <Section label="Notifications">
+          <ToggleRow label="Reminders before a Spark" value={me.notifyReminders} onChange={(v) => void save({ notifyReminders: v })} first />
+          <ToggleRow label="Chat messages" value={me.notifyChat} onChange={(v) => void save({ notifyChat: v })} />
+          <ToggleRow label="New Sparks from people you follow" value={me.notifyFollows} onChange={(v) => void save({ notifyFollows: v })} />
+        </Section>
+
+        <Section label="Safety">
+          {blocked.length === 0 ? (
+            <Row label="Blocked people" value="None" first />
+          ) : (
+            blocked.map((p, i) => <Row key={p.userId} label={p.displayName ?? 'Someone'} value="Unblock" onPress={() => void unblock(p)} first={i === 0} />)
+          )}
+        </Section>
+
+        <Section label="Help">
+          <Row label="Send feedback" value="Open" onPress={() => setFeedbackOpen(true)} first />
+        </Section>
+
+        <Pressable onPress={confirmSignOut} accessibilityRole="button" style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
+          <Text style={styles.signOutText}>Sign out</Text>
+        </Pressable>
+        <Text style={styles.footnote}>Spark · {busy ? 'Saving…' : 'All changes saved'}</Text>
+      </ScrollView>
+
+      <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setEditOpen(false)} accessibilityLabel="Close" />
+        <View style={styles.sheet}>
+          <View style={styles.grabber} />
+          <View style={styles.sheetHead}>
+            <Pressable onPress={() => setEditOpen(false)} accessibilityRole="button" style={styles.cancelBtn}>
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+            <Text style={styles.sheetTitle}>Edit profile</Text>
+            <Pressable onPress={() => void saveEdit()} disabled={busy || draftName.trim().length < 1} accessibilityRole="button" style={[styles.saveBtn, (busy || draftName.trim().length < 1) && styles.ctaOff]}>
+              <Text style={styles.saveText}>Save</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.fieldLabel}>Name</Text>
+          <TextInput value={draftName} onChangeText={setDraftName} maxLength={40} placeholder="Your name" placeholderTextColor={colors.faint} style={styles.field} accessibilityLabel="Name" />
+          <Text style={styles.fieldLabel}>Bio</Text>
+          <TextInput value={draftBio} onChangeText={setDraftBio} maxLength={160} multiline placeholder="A line about you" placeholderTextColor={colors.faint} style={[styles.field, styles.fieldMulti]} accessibilityLabel="Bio" />
+          <Text style={styles.hint}>{draftBio.length}/160</Text>
+        </View>
+      </Modal>
+
+      <Modal visible={feedbackOpen} transparent animationType="slide" onRequestClose={() => setFeedbackOpen(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setFeedbackOpen(false)} accessibilityLabel="Close" />
+        <View style={styles.sheet}>
+          <View style={styles.grabber} />
+          <View style={styles.sheetHead}>
+            <Pressable onPress={() => setFeedbackOpen(false)} accessibilityRole="button" style={styles.cancelBtn}>
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+            <Text style={styles.sheetTitle}>Feedback</Text>
+            <Pressable onPress={() => void sendFeedback()} disabled={busy || feedbackText.trim().length < 10} accessibilityRole="button" style={[styles.saveBtn, (busy || feedbackText.trim().length < 10) && styles.ctaOff]}>
+              <Text style={styles.saveText}>Send</Text>
+            </Pressable>
+          </View>
+          <View style={styles.segment}>
+            {(['feature', 'bug'] as const).map((k) => (
+              <Pressable key={k} onPress={() => setFeedbackKind(k)} accessibilityRole="button" accessibilityState={{ selected: k === feedbackKind }} style={[styles.seg, k === feedbackKind && styles.segOn]}>
+                <Text style={[styles.segText, k === feedbackKind && styles.segTextOn]}>{k === 'feature' ? 'Feature idea' : 'Report a bug'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <TextInput value={feedbackText} onChangeText={setFeedbackText} maxLength={2000} multiline placeholder="Tell us what you think (at least 10 characters)" placeholderTextColor={colors.faint} style={[styles.field, styles.fieldMulti]} accessibilityLabel="Feedback" />
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionLabel}>{label}</Text>
+      <View style={styles.card}>{children}</View>
+    </View>
+  );
+}
+
+function Row({ label, value, onPress, first }: { label: string; value: string; onPress?: () => void; first?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} style={[styles.row, !first && styles.divider]}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={styles.rowValue}>{value}</Text>
+    </Pressable>
+  );
+}
+
+function ToggleRow({ label, value, onChange, first }: { label: string; value: boolean; onChange: (v: boolean) => void; first?: boolean }) {
+  return (
+    <View style={[styles.row, !first && styles.divider]}>
+      <Text style={[styles.rowLabel, styles.rowLabelWide]}>{label}</Text>
+      <Toggle value={value} onChange={onChange} label={label} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  body: { paddingHorizontal: space.xl, paddingBottom: 60, gap: space.lg },
+  hero: { alignItems: 'center', gap: space.xs, paddingTop: space.md },
+  avatarWrap: { width: 96, height: 96 },
+  avatar: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  avatarImg: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.chip },
+  avatarText: { color: colors.onPrimary, fontSize: 38, fontWeight: '800' },
+  camera: { position: 'absolute', right: -4, bottom: -2, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  cameraText: { fontSize: 11, fontWeight: '700', color: colors.ink },
+  name: { fontSize: 22, fontWeight: '800', color: colors.ink, letterSpacing: -0.4, marginTop: space.sm },
+  bio: { fontSize: 14, color: colors.inkSoft, textAlign: 'center' },
+  muted: { fontSize: 13, color: colors.muted },
+  editBtn: { marginTop: space.sm, height: 36, paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, justifyContent: 'center' },
+  editText: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  stats: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: space.lg },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statValue: { fontSize: 20, fontWeight: '800', color: colors.primary },
+  statLabel: { fontSize: 11, fontWeight: '600', color: colors.muted },
+  section: { gap: space.xs },
+  sectionLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginLeft: 4 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 52, paddingVertical: 12 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  rowLabel: { fontSize: 15, color: colors.ink },
+  rowLabelWide: { flex: 1 },
+  rowValue: { fontSize: 15, color: colors.muted, fontWeight: '600' },
+  signOut: { height: 52, borderRadius: radius.lg, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  signOutText: { color: colors.danger, fontSize: 16, fontWeight: '700' },
+  footnote: { fontSize: 12, color: colors.muted, textAlign: 'center' },
+  error: { color: colors.danger, fontSize: 14 },
+  pressed: { transform: [{ scale: 0.98 }] },
+  backdrop: { flex: 1, backgroundColor: 'rgba(14,23,20,0.35)' },
+  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: 40, gap: space.md },
+  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.chip },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sheetTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  cancelBtn: { height: 36, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, justifyContent: 'center' },
+  cancelText: { fontSize: 14, fontWeight: '600', color: colors.inkSoft },
+  saveBtn: { height: 36, paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: colors.primary, justifyContent: 'center' },
+  saveText: { fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+  ctaOff: { opacity: 0.4 },
+  fieldLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
+  field: { fontSize: 16, color: colors.ink, backgroundColor: colors.bg, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: 12 },
+  fieldMulti: { minHeight: 96, textAlignVertical: 'top' },
+  hint: { fontSize: 12, color: colors.muted, textAlign: 'right' },
+  segment: { flexDirection: 'row', backgroundColor: colors.chip, borderRadius: radius.md, padding: 4, gap: 4 },
+  seg: { flex: 1, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.surface },
+  segText: { fontSize: 14, fontWeight: '600', color: colors.muted },
+  segTextOn: { color: colors.ink },
+});

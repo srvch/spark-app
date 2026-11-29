@@ -24,6 +24,7 @@ const patchSchema = z
     quietHours: z.boolean(),
     timezone: z.string().max(64).refine(isValidTimeZone, { message: 'Unknown time zone' }),
     onboarded: z.literal(true),
+    avatar: z.union([z.null(), z.string().max(300_000).regex(/^data:image\/(jpeg|png);base64,/)]),
   })
   .partial()
   .strict()
@@ -80,7 +81,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
     }
 
     startSession(reply, userId);
-    return { userId };
+    // The mobile app keeps this token and sends it as "Authorization: Bearer ...". The web app uses the cookie.
+    return { userId, token: signSession(userId) };
   });
 
   app.post('/auth/guest', async (req, reply) => {
@@ -97,7 +99,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
     );
     const userId = created.rows[0].id as string;
     startSession(reply, userId);
-    return { userId };
+    // The mobile app keeps this token and sends it as "Authorization: Bearer ...". The web app uses the cookie.
+    return { userId, token: signSession(userId) };
   });
 
   app.post('/auth/logout', { preHandler: requireAuth }, async (_req, reply) => {
@@ -106,7 +109,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.get('/me', { preHandler: requireAuth }, async (req) => {
-    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone, avatar FROM users WHERE id = $1', [req.userId]);
     if (!rows[0]) throw new AppError(401, 'unauthenticated', 'Sign in required');
     return {
       userId: rows[0].id,
@@ -117,6 +120,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       notifyChat: rows[0].notify_chat,
       notifyFollows: rows[0].notify_follows,
       bio: rows[0].bio,
+      avatar: rows[0].avatar,
       quietHours: rows[0].quiet_hours,
       timezone: rows[0].timezone,
       suspended: rows[0].suspended_at !== null,
@@ -130,12 +134,21 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       `SELECT u.created_at AS member_since,
          (SELECT count(*)::int FROM sparks s WHERE s.host_id = u.id AND s.status <> 'cancelled') AS hosted,
          (SELECT count(*)::int FROM joins j JOIN sparks s ON s.id = j.spark_id
-            WHERE j.user_id = u.id AND j.status = 'joined' AND s.host_id <> u.id AND s.status <> 'cancelled') AS joined
+            WHERE j.user_id = u.id AND j.status = 'joined' AND s.host_id <> u.id AND s.status <> 'cancelled') AS joined,
+         (SELECT count(*)::int FROM joins j JOIN sparks s ON s.id = j.spark_id
+            WHERE j.user_id = u.id AND j.status = 'joined' AND j.checked_in_at IS NOT NULL) AS checked_in,
+         (SELECT count(*)::int FROM sparks s WHERE s.status = 'active' AND s.starts_at > now() AND (s.host_id = u.id OR EXISTS (SELECT 1 FROM joins j WHERE j.spark_id = s.id AND j.user_id = u.id AND j.status = 'joined'))) AS upcoming
        FROM users u WHERE u.id = $1`,
       [req.userId],
     );
     if (!rows[0]) throw new AppError(401, 'unauthenticated', 'Sign in required');
-    return { hosted: rows[0].hosted, joined: rows[0].joined, memberSince: new Date(rows[0].member_since).toISOString() };
+    return {
+      hosted: rows[0].hosted,
+      joined: rows[0].joined,
+      checkedIn: rows[0].checked_in,
+      upcoming: rows[0].upcoming,
+      memberSince: new Date(rows[0].member_since).toISOString(),
+    };
   });
 
   app.patch('/me', { preHandler: requireAuth }, async (req) => {
@@ -149,9 +162,10 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
          bio = COALESCE($7, bio),
          quiet_hours = COALESCE($8, quiet_hours),
          timezone = COALESCE($9, timezone),
-         onboarded_at = CASE WHEN $5::boolean THEN COALESCE(onboarded_at, now()) ELSE onboarded_at END
+         onboarded_at = CASE WHEN $5::boolean THEN COALESCE(onboarded_at, now()) ELSE onboarded_at END,
+         avatar = CASE WHEN $10::boolean THEN $11 ELSE avatar END
        WHERE id = $1`,
-      [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true, p.notifyFollows ?? null, p.bio ?? null, p.quietHours ?? null, p.timezone ?? null],
+      [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true, p.notifyFollows ?? null, p.bio ?? null, p.quietHours ?? null, p.timezone ?? null, p.avatar !== undefined, p.avatar ?? null],
     );
     const { rows } = await deps.db.query('SELECT display_name, notify_reminders, notify_chat, notify_follows, bio, quiet_hours, timezone, onboarded_at FROM users WHERE id = $1', [req.userId]);
     return {

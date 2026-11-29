@@ -63,6 +63,13 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
     return { ok: true };
   });
 
+  app.get('/blocks', { preHandler: requireAuth }, async (req) => {
+    const { rows } = await deps.db.query(
+      'SELECT b.blocked_id AS user_id, u.display_name FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = $1 ORDER BY u.display_name',
+      [req.userId],
+    );
+    return { blocked: rows.map((r) => ({ userId: r.user_id, displayName: r.display_name })) };
+  });
   app.delete('/blocks/:userId', { preHandler: requireAuth }, async (req) => {
     await deps.db.query('DELETE FROM blocks WHERE blocker_id = $1 AND blocked_id = $2', [
       req.userId,

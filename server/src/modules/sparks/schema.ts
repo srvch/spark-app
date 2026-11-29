@@ -11,6 +11,7 @@ export interface SparkInput {
   lng: number;
   areaLabel: string;
   venueText: string;
+  address: string;
   startsAt: Date;
   durationMin: number;
   capacity: number;
@@ -31,6 +32,7 @@ export const createSparkSchema = z.object({
   lng,
   areaLabel: z.string().trim().min(1).max(80),
   venueText: z.string().trim().min(1).max(200),
+  address: z.string().trim().max(200).default(''),
   startsAt: z.coerce.date(),
   durationMin: z.number().int().min(30).max(90),
   capacity: z.number().int().min(2).max(20).default(6),

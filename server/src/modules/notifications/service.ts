@@ -52,9 +52,9 @@ const TITLE_WITH_SPARK: Partial<Record<NotificationType, (sparkTitle: string) =>
   waitlist_promoted: (t) => `You're in: ${t}`,
 };
 
-/** Where tapping the push should land. Chat goes straight to the chat tab. */
+/** Where tapping the push should land. Chat goes straight to the chat screen. */
 export const urlFor = (type: NotificationType, sparkId: string): string =>
-  type === 'chat_message' ? `/sparks/${sparkId}?tab=chat` : `/sparks/${sparkId}`;
+  type === 'chat_message' ? `/sparks/${sparkId}/chat` : `/sparks/${sparkId}`;
 
 const PUSH_HOSTS = ['fcm.googleapis.com', 'push.apple.com', 'updates.push.services.mozilla.com', 'notify.windows.com'];
 

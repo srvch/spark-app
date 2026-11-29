@@ -1,0 +1,621 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Image, KeyboardAvoidingView, Linking, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { api, ApiError } from '../api';
+import { CATEGORIES, CATEGORY_LABEL, FALLBACK_LOCATION, type Category } from '../config';
+import { CATEGORY_IMAGE } from '../categoryImages';
+import { currentPoint, type Point } from '../location';
+import type { RootStackParamList } from '../navigation';
+import { colors, radius, space } from '../theme';
+import type { SparkSummary } from '../types';
+import { distanceLabel, formatWhen } from '../components/SparkCard';
+import { useNotifications } from '../notifications';
+import { useBrowsePlace } from '../areaStore';
+import { Toggle } from '../components/Toggle';
+
+type Sort = 'soonest' | 'nearest' | 'spots';
+type Place = { name: string; label: string; lat: number; lng: number };
+type When = 'any' | 'now' | 'today' | 'weekend';
+
+interface Filters {
+  when: When;
+  radiusKm: 1 | 3 | 5 | 10;
+  verifiedOnly: boolean;
+  hasSpots: boolean;
+  sort: Sort;
+}
+
+const DEFAULT_FILTERS: Filters = { when: 'any', radiusKm: 5, verifiedOnly: false, hasSpots: false, sort: 'soonest' };
+const PAGE = 20;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+const WHEN_LABEL: Record<When, string> = { any: 'Any time', now: 'Now', today: 'Today', weekend: 'This weekend' };
+const SORT_LABEL: Record<Sort, string> = { soonest: 'Soonest', nearest: 'Nearest', spots: 'Most spots' };
+
+/** Opens a Spark from the list. The navigator passes this up to the stack. */
+type BrowseNav = {
+  navigate: (...args: [keyof RootStackParamList, object?]) => void;
+};
+
+/** Browse: search, filters, sort, your own Sparks, and the nearby list with empty and error states. */
+export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
+  const [point, setPoint] = useState<Point>(FALLBACK_LOCATION);
+  const [denied, setDenied] = useState(false);
+  const [bannerOpen, setBannerOpen] = useState(true);
+  const [category, setCategory] = useState<Category | null>(null);
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [pickedName, setPickedName] = useState<string | null>(null);
+  const browsePlace = useBrowsePlace();
+  const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [sparks, setSparks] = useState<SparkSummary[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [mine, setMine] = useState<SparkSummary[]>([]);
+  const { unread } = useNotifications();
+  const requestId = useRef(0);
+
+  // Search updates after the person stops typing for 300 ms.
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  const activeCount =
+    (category ? 1 : 0) +
+    (filters.when !== 'any' ? 1 : 0) +
+    (filters.radiusKm !== 5 ? 1 : 0) +
+    (filters.verifiedOnly ? 1 : 0) +
+    (filters.hasSpots ? 1 : 0);
+
+  /** Loads one page. A new search or filter starts again at the top; scrolling appends the next page. */
+  const fetchPage = useCallback(
+    async (offset: number) => {
+      const id = ++requestId.current;
+      const params = new URLSearchParams({
+        lat: String(point.lat),
+        lng: String(point.lng),
+        radiusM: String(filters.radiusKm * 1000),
+        sort: filters.sort,
+        when: filters.when,
+        verifiedOnly: String(filters.verifiedOnly),
+        hasSpots: String(filters.hasSpots),
+        limit: String(PAGE),
+        offset: String(offset),
+      });
+      if (category) params.set('category', category);
+      if (debouncedQuery) params.set('q', debouncedQuery);
+      const rows = await api<SparkSummary[]>(`/sparks?${params}`);
+      return { id, rows };
+    },
+    [point, category, debouncedQuery, filters],
+  );
+
+  const reload = useCallback(async () => {
+    try {
+      const { id, rows } = await fetchPage(0);
+      if (id !== requestId.current) return;
+      setSparks(rows);
+      setHasMore(rows.length === PAGE);
+      setError('');
+    } catch (e) {
+      // Keep the last list on screen; the banner offers a retry.
+      setError(e instanceof ApiError ? e.message : "Couldn't load Sparks. Check your connection.");
+      setSparks((s) => s ?? []);
+    }
+  }, [fetchPage]);
+
+  const loadMore = useCallback(async () => {
+    if (!hasMore || loadingMore || sparks === null) return;
+    setLoadingMore(true);
+    try {
+      const { rows } = await fetchPage(sparks.length);
+      setSparks((s) => [...(s ?? []), ...rows]);
+      setHasMore(rows.length === PAGE);
+    } catch {
+      setError("Couldn't load more Sparks.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [fetchPage, hasMore, loadingMore, sparks]);
+
+  // Location once, then the first page.
+  useEffect(() => {
+    void (async () => {
+      const found = await currentPoint().catch(() => ({ point: FALLBACK_LOCATION, denied: true }));
+      setPoint(found.point);
+      setDenied(found.denied);
+    })();
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  // An area chosen on the Area screen moves Browse to that place.
+  useEffect(() => {
+    if (!browsePlace) return;
+    setPoint({ lat: browsePlace.lat, lng: browsePlace.lng });
+    setPickedName(browsePlace.name);
+    setDenied(false);
+  }, [browsePlace]);
+
+  // Coming back to this tab: pick up Sparks joined or left elsewhere, and my own list.
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+      api<SparkSummary[]>('/sparks/mine')
+        .then((rows) => {
+          const now = Date.now();
+          setMine(rows.filter((s) => new Date(s.startsAt).getTime() <= now + WEEK_MS && new Date(s.endsAt).getTime() > now));
+        })
+        .catch(() => setMine([]));
+    }, [reload]),
+  );
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await reload();
+    setRefreshing(false);
+  }
+
+  function clearFilters() {
+    setFilters(DEFAULT_FILTERS);
+    setCategory(null);
+  }
+
+  const place = pickedName ?? (denied ? 'Bengaluru' : (sparks?.[0]?.areaLabel ?? 'Bengaluru'));
+  const [featured, ...rest] = sparks ?? [];
+  const filtering = activeCount > 0 || debouncedQuery !== '';
+
+  const header = (
+    <View>
+      <View style={styles.topRow}>
+        <Pressable onPress={() => navigation.navigate('AreaPicker', { target: 'browse' })} accessibilityRole="button" accessibilityLabel="Change area" style={styles.locationRow}>
+          <View style={styles.logo}>
+            <Ionicons name="flash" size={18} color={colors.onPrimary} />
+          </View>
+          <View>
+            <Text style={styles.deliverTo}>Near you</Text>
+            <View style={styles.placeRow}>
+              <Text style={styles.place}>{place}</Text>
+              <Ionicons name="chevron-down" size={14} color={colors.ink} />
+            </View>
+          </View>
+        </Pressable>
+        <Pressable onPress={() => navigation.navigate('Inbox')} accessibilityRole="button" style={styles.bell} accessibilityLabel={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}>
+          <Ionicons name="notifications-outline" size={20} color={colors.ink} />
+          {unread > 0 && <View style={styles.bellDot} />}
+        </Pressable>
+      </View>
+
+      <Text style={styles.heading}>
+        Find your{'\n'}
+        <Text style={styles.accent}>next Spark</Text>
+      </Text>
+
+      <View style={styles.search}>
+        <Ionicons name="search" size={18} color={colors.muted} />
+        <TextInput
+          style={styles.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search Sparks, places, people"
+          placeholderTextColor={colors.faint}
+          returnKeyType="search"
+          accessibilityLabel="Search Sparks"
+        />
+        <Pressable onPress={() => setSheetOpen(true)} accessibilityRole="button" accessibilityLabel="Filters" style={styles.filterBtn}>
+          <Ionicons name="options-outline" size={18} color={colors.ink} />
+          {activeCount > 0 && <View style={styles.filterCount}><Text style={styles.filterCountText}>{activeCount}</Text></View>}
+        </Pressable>
+      </View>
+
+      <View style={styles.catGrid}>
+        {[null, ...CATEGORIES].map((item) => {
+          const active = item === category;
+          const label = item ? CATEGORY_LABEL[item] : 'All';
+          return (
+            <Pressable key={item ?? 'all'} onPress={() => setCategory(item)} accessibilityRole="button" accessibilityState={{ selected: active }} accessibilityLabel={label} style={styles.catItem}>
+              <View style={[styles.catCircle, active && styles.catCircleOn]}>
+                {item ? <Image source={CATEGORY_IMAGE[item]} style={styles.catImage} resizeMode="contain" /> : <Ionicons name="grid-outline" size={22} color={colors.ink} />}
+              </View>
+              <Text style={[styles.catLabel, active && styles.catLabelOn]} numberOfLines={1}>{active ? label : " "}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+
+      {denied && bannerOpen && (
+        <View style={styles.notice}>
+          <View style={styles.noticeText}>
+            <Text style={styles.noticeTitle}>Turn on location to see Sparks near you</Text>
+            <Text style={styles.noticeSub}>Showing Sparks in the default area for now.</Text>
+          </View>
+          <Pressable onPress={() => void Linking.openSettings()} accessibilityRole="button" style={styles.noticeBtn}>
+            <Text style={styles.noticeBtnText}>Turn on</Text>
+          </Pressable>
+          <Pressable onPress={() => setBannerOpen(false)} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={8}>
+            <Ionicons name="close" size={18} color={colors.muted} />
+          </Pressable>
+        </View>
+      )}
+
+      {mine.length > 0 && (
+        <>
+          <View style={styles.sectionRow}>
+            <Text style={styles.sectionTitle}>Your Sparks</Text>
+            <Text style={styles.sectionHint}>Next 7 days</Text>
+          </View>
+          {mine.map((s) => (
+            <CompactRow key={`mine-${s.id}`} spark={s} onPress={() => navigation.navigate('Spark', { id: s.id, title: s.title })} />
+          ))}
+        </>
+      )}
+
+      <View style={styles.sectionRow}>
+        <Text style={styles.sectionTitle}>{debouncedQuery ? 'Results' : 'Starting soon'}</Text>
+        <Pressable onPress={() => navigation.navigate('AllSparks', point)} accessibilityRole="button" accessibilityLabel="See all Sparks" hitSlop={10}>
+          <Text style={styles.seeAll}>See all</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.sortRow}>
+        {(['soonest', 'nearest', 'spots'] as const).map((s) => {
+          const on = filters.sort === s;
+          return (
+            <Pressable
+              key={s}
+              onPress={() => setFilters((f) => ({ ...f, sort: s }))}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              style={[styles.sortPill, on && styles.sortPillOn]}
+            >
+              <Text style={[styles.sortText, on && styles.sortTextOn]}>{SORT_LABEL[s]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {error !== '' && (
+        <Pressable onPress={() => void reload()} accessibilityRole="button" style={styles.errorBox}>
+          <Text style={styles.errorText}>{error} Tap to retry.</Text>
+        </Pressable>
+      )}
+      {sparks === null && error === '' && <ActivityIndicator color={colors.primary} style={styles.loader} />}
+      {featured && !debouncedQuery && (
+        <FeaturedCard spark={featured} onPress={() => navigation.navigate('Spark', { id: featured.id, title: featured.title })} />
+      )}
+    </View>
+  );
+
+  const listRows = debouncedQuery ? sparks ?? [] : rest;
+
+  return (
+    <View style={styles.screen}>
+      {/* The soft mint glow behind the top-left header, as in the approved design */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={['rgba(205,239,224,0.95)', 'rgba(205,239,224,0.5)', 'rgba(205,239,224,0)']}
+        start={{ x: 0.2, y: 0.2 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.glow}
+      />
+      <FlatList
+        data={sparks === null ? [] : listRows}
+        keyExtractor={(s) => s.id}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        ListHeaderComponent={header}
+        renderItem={({ item }) => <CompactRow spark={item} onPress={() => navigation.navigate('Spark', { id: item.id, title: item.title })} />}
+        onEndReached={() => void loadMore()}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={loadingMore ? <ActivityIndicator color={colors.primary} style={styles.loader} /> : undefined}
+        ListEmptyComponent={
+          sparks !== null && (sparks.length === 0 || (debouncedQuery && listRows.length === 0)) && error === '' ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>{filtering ? 'No Sparks match' : 'No Sparks here yet'}</Text>
+              <Text style={styles.emptySub}>
+                {filtering ? 'Try a wider distance or a different day.' : 'Start one and people nearby can join.'}
+              </Text>
+              {filtering && (
+                <Pressable onPress={clearFilters} accessibilityRole="button" style={styles.emptyBtn}>
+                  <Text style={styles.emptyBtnText}>Clear filters</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : undefined
+        }
+      />
+
+      <FilterSheet
+        visible={sheetOpen}
+        filters={filters}
+        onChange={setFilters}
+        onClose={() => setSheetOpen(false)}
+        onReset={clearFilters}
+      />
+    </View>
+  );
+}
+
+/** Filter sheet: when, distance, verified hosts, spots. Changes apply straight away. Category stays in the chip row. */
+function FilterSheet({
+  visible,
+  filters,
+  onChange,
+  onClose,
+  onReset,
+}: {
+  visible: boolean;
+  filters: Filters;
+  onChange: (f: Filters) => void;
+  onClose: () => void;
+  onReset: () => void;
+}) {
+  const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close filters" />
+      <View style={styles.sheet}>
+        <View style={styles.grabber} />
+        <View style={styles.sheetHead}>
+          <Pressable onPress={onReset} accessibilityRole="button" accessibilityLabel="Reset filters" style={({ pressed }) => [styles.resetBtn, pressed && styles.pressed]}>
+            <Text style={styles.resetText}>Reset</Text>
+          </Pressable>
+          <Text style={styles.sheetTitle}>Filters</Text>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Done" style={({ pressed }) => [styles.doneBtn, pressed && styles.pressed]}>
+            <Text style={styles.doneText}>Done</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.group}>
+          <Text style={styles.groupLabel}>When</Text>
+          <View style={styles.wrapRow}>
+            {(Object.keys(WHEN_LABEL) as When[]).map((w) => (
+              <Choice key={w} label={WHEN_LABEL[w]} on={filters.when === w} onPress={() => set({ when: w })} />
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.group}>
+          <Text style={styles.groupLabel}>Distance</Text>
+          <View style={styles.wrapRow}>
+            {([1, 3, 5, 10] as const).map((km) => (
+              <Choice key={km} label={`${km} km`} on={filters.radiusKm === km} onPress={() => set({ radiusKm: km })} />
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text style={styles.switchTitle}>Only verified hosts</Text>
+            <Text style={styles.switchSub}>Hosts who have confirmed their phone</Text>
+          </View>
+          <Toggle value={filters.verifiedOnly} onChange={(v) => set({ verifiedOnly: v })} label="Only verified hosts" />
+        </View>
+
+        <View style={styles.divider} />
+
+        <View style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text style={styles.switchTitle}>Spots available</Text>
+            <Text style={styles.switchSub}>Hide Sparks that are full</Text>
+          </View>
+          <Toggle value={filters.hasSpots} onChange={(v) => set({ hasSpots: v })} label="Spots available" />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** A pill: white when not chosen, the app's green when chosen. */
+function Choice({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.choice, on && styles.choiceOn]}>
+      <Text style={[styles.choiceText, on && styles.choiceTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** The next Spark, shown large with its art, time, place and who is going. */
+function FeaturedCard({ spark, onPress }: { spark: SparkSummary; onPress: () => void }) {
+  const category = spark.category as Category;
+  const left = Math.max(0, spark.capacity - spark.joinedCount);
+  const going = Math.min(3, spark.joinedCount);
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${spark.title}, ${left} spots left`} style={({ pressed }) => [styles.featured, pressed && styles.pressed]}>
+      <View style={styles.featuredArt}>
+        <Image source={CATEGORY_IMAGE[category]} style={styles.featuredImage} resizeMode="contain" />
+        <View style={styles.timeBadge}>
+          <View style={styles.liveDot} />
+          <Text style={styles.timeBadgeText}>{formatWhen(spark.startsAt)}</Text>
+        </View>
+      </View>
+      <View style={styles.featuredBody}>
+        <Text style={styles.featuredTitle} numberOfLines={1}>
+          {spark.title}
+        </Text>
+        <View style={styles.metaRow}>
+          <Ionicons name="location-outline" size={14} color={colors.muted} />
+          <Text style={styles.meta}>
+            {spark.areaLabel} · {distanceLabel(spark.distanceM)}
+          </Text>
+        </View>
+        <View style={styles.footRow}>
+          <View style={styles.avatars}>
+            {Array.from({ length: going }).map((_, i) => (
+              <View key={i} style={[styles.avatar, { marginLeft: i === 0 ? 0 : -8, backgroundColor: AVATAR_TINTS[i % AVATAR_TINTS.length] }]} />
+            ))}
+            {spark.joinedCount > going && <Text style={styles.moreCount}>+{spark.joinedCount - going}</Text>}
+          </View>
+          <Text style={styles.spotsPill}>{spotsTag(spark)}</Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** "Full" at zero spots, "Almost full" at one, otherwise the count. */
+export function spotsTag(spark: Pick<SparkSummary, 'capacity' | 'joinedCount'>): string {
+  const left = Math.max(0, spark.capacity - spark.joinedCount);
+  if (left === 0) return 'Full';
+  if (left === 1) return 'Almost full';
+  return `${left} spots`;
+}
+
+const AVATAR_TINTS = ['#CDEBDD', '#F9D9C4', '#DCE6F7'];
+
+/** The rest of the Sparks, as compact rows. */
+function CompactRow({ spark, onPress }: { spark: SparkSummary; onPress: () => void }) {
+  const category = spark.category as Category;
+  const tag = spotsTag(spark);
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${spark.title}, ${formatWhen(spark.startsAt)}, ${tag}`} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <View style={styles.rowTile}>
+        <Image source={CATEGORY_IMAGE[category]} style={styles.rowImage} resizeMode="contain" />
+      </View>
+      <View style={styles.rowBody}>
+        <Text style={styles.rowTitle} numberOfLines={1}>
+          {spark.title}
+        </Text>
+        <Text style={styles.meta} numberOfLines={1}>
+          {spark.areaLabel} · {distanceLabel(spark.distanceM)}
+        </Text>
+      </View>
+      <View style={styles.rowSide}>
+        <View style={styles.rowTime}>
+          <Text style={styles.rowTimeText}>{formatWhen(spark.startsAt)}</Text>
+        </View>
+        <Text style={[styles.rowTag, tag === 'Full' && styles.rowTagFull]}>{tag}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  glow: { position: 'absolute', top: -140, left: -110, width: 380, height: 380, borderRadius: 190 },
+  content: { paddingTop: 60, paddingHorizontal: space.xl, paddingBottom: 130, gap: 12 },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  locationRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logo: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  deliverTo: { fontSize: 11, fontWeight: '600', color: colors.muted },
+  placeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  place: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  bell: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  bellDot: { position: 'absolute', top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent, borderWidth: 2, borderColor: colors.surface },
+  heading: { fontSize: 32, fontWeight: '800', letterSpacing: -1, lineHeight: 36, color: colors.ink, marginTop: 14 },
+  accent: { color: colors.primary },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderRadius: 20, height: 52, paddingLeft: 16, paddingRight: 6, marginTop: 6 },
+  searchInput: { flex: 1, fontSize: 16, fontWeight: '400', letterSpacing: 0, color: colors.ink, height: 52, paddingVertical: 0 },
+  filterBtn: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
+  filterCount: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  filterCountText: { color: colors.onPrimary, fontSize: 10, fontWeight: '800' },
+  chipList: { flexGrow: 0, marginHorizontal: -space.xl, marginTop: space.lg },
+  chips: { paddingHorizontal: space.xl, gap: space.sm, paddingVertical: 4 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8, paddingRight: 14, height: 40, borderRadius: radius.pill, backgroundColor: colors.surface },
+  chipOn: { backgroundColor: colors.primary },
+  catGrid: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.md },
+  catItem: { width: 50, alignItems: 'center', gap: 4 },
+  catCircle: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: 'transparent' },
+  catCircleOn: { borderColor: colors.primary },
+  catImage: { width: 26, height: 26 },
+  catLabel: { fontSize: 10, fontWeight: '700', color: colors.primary, textAlign: 'center', height: 14, width: 50 },
+  catLabelOn: { color: colors.primary },
+  chipImage: { width: 26, height: 26 },
+  chipText: { fontSize: 14, fontWeight: '600', color: colors.inkSoft },
+  chipTextOn: { color: colors.onPrimary },
+  activeBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.primarySoft, borderRadius: radius.md, paddingHorizontal: space.lg, height: 40 },
+  activeText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  clear: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.md },
+  noticeText: { flex: 1, gap: 2 },
+  noticeTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  noticeSub: { fontSize: 12, color: colors.muted },
+  noticeBtn: { height: 32, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.primary, justifyContent: 'center' },
+  noticeBtnText: { color: colors.onPrimary, fontSize: 12, fontWeight: '700' },
+  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
+  sectionTitle: { fontSize: 19, fontWeight: '800', letterSpacing: -0.4, color: colors.ink },
+  sectionHint: { fontSize: 12, color: colors.muted, fontWeight: '600' },
+  seeAll: { fontSize: 13, fontWeight: '600', color: colors.primary },
+  sortRow: { flexDirection: 'row', gap: space.sm },
+  sortPill: { height: 32, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.surface, justifyContent: 'center' },
+  sortPillOn: { backgroundColor: colors.primarySoft },
+  sortText: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  sortTextOn: { color: colors.primary, fontWeight: '700' },
+  loader: { marginVertical: 30 },
+  errorBox: { padding: space.lg, borderRadius: radius.md, backgroundColor: '#FBE9E7' },
+  errorText: { fontSize: 13, fontWeight: '600', color: colors.danger },
+  featured: { backgroundColor: colors.surface, borderRadius: 28, padding: 10, marginTop: 8, shadowColor: colors.dark, shadowOpacity: 0.12, shadowRadius: 20, shadowOffset: { width: 0, height: 12 }, elevation: 3 },
+  featuredArt: { height: 132, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  featuredImage: { width: 92, height: 92 },
+  timeBadge: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 6 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
+  timeBadgeText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  featuredBody: { padding: 14, paddingBottom: 8, gap: 4 },
+  featuredTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.3, color: colors.ink },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  meta: { fontSize: 14, color: colors.muted },
+  footRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
+  avatars: { flexDirection: 'row', alignItems: 'center' },
+  avatar: { width: 30, height: 30, borderRadius: 15, borderWidth: 2.5, borderColor: colors.surface },
+  moreCount: { marginLeft: 8, fontSize: 12, fontWeight: '700', color: colors.inkSoft },
+  spotsPill: { fontSize: 13, fontWeight: '700', color: colors.ink, backgroundColor: colors.chip, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 12, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.surface, borderRadius: 24, padding: 12, marginTop: 4 },
+  rowTile: { width: 58, height: 58, borderRadius: 18, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  rowImage: { width: 40, height: 40 },
+  rowBody: { flex: 1, minWidth: 0, gap: 3 },
+  rowTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  rowSide: { alignItems: 'flex-end', gap: 4 },
+  rowTime: { backgroundColor: colors.accentSoft, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
+  rowTimeText: { fontSize: 12, fontWeight: '700', color: '#B4480F' },
+  rowTag: { fontSize: 11, fontWeight: '700', color: colors.muted },
+  rowTagFull: { color: colors.danger },
+  pressed: { transform: [{ scale: 0.98 }] },
+  empty: { alignItems: 'center', gap: space.sm, paddingTop: 30 },
+  emptyTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  emptySub: { fontSize: 14, color: colors.muted, textAlign: 'center' },
+  emptyBtn: { marginTop: space.sm, height: 40, paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: colors.dark, justifyContent: 'center' },
+  emptyBtnText: { color: colors.onPrimary, fontWeight: '700', fontSize: 14 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(14,23,20,0.35)' },
+  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: 40 },
+  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.chip, marginBottom: space.sm },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.lg },
+  sheetTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  done: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  groupLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, color: colors.muted, textTransform: 'uppercase' },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm },
+  group: { gap: 0 },
+  resetBtn: { height: 36, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' },
+  resetText: { fontSize: 14, fontWeight: '600', color: colors.inkSoft },
+  doneBtn: { height: 36, paddingHorizontal: space.xl, borderRadius: radius.pill, backgroundColor: colors.primary, justifyContent: 'center' },
+  doneText: { fontSize: 14, fontWeight: '700', color: colors.onPrimary },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: space.sm },
+  choice: { paddingHorizontal: space.lg, height: 38, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, justifyContent: 'center' },
+  choiceOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  choiceText: { fontSize: 14, fontWeight: '600', color: colors.inkSoft },
+  choiceTextOn: { color: colors.onPrimary },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.md },
+  switchText: { flex: 1, paddingRight: space.md, gap: 2 },
+  switchTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  switchSub: { fontSize: 12, color: colors.muted },
+  modalWrap: { flex: 1, justifyContent: 'flex-end' },
+  searchField: { fontSize: 16, color: colors.ink, backgroundColor: colors.bg, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: 12 },
+  areaList: { maxHeight: 240 },
+  areaRow: { paddingVertical: 12, gap: 2 },
+  areaDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  areaName: { fontSize: 16, fontWeight: '600', color: colors.ink },
+  areaLabel: { fontSize: 13, color: colors.muted },
+  areaNote: { fontSize: 13, color: colors.muted, paddingVertical: 12 },
+});

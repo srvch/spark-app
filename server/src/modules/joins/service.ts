@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { tx } from '../../db';
 import { AppError } from '../../errors';
 import type { Deps } from '../../deps';
+import { isAdminOf } from '../sparks/service';
 import { assertNotSuspended } from '../../lib/suspension';
 import { withNotifications, type NotificationInput } from '../notifications/service';
 
@@ -165,18 +166,55 @@ export async function decideRequest(
   });
 }
 
-export async function removeMember(deps: Deps, hostId: string, sparkId: string, userId: string): Promise<void> {
+/** The host can remove any member. An admin can remove members who are not admins. Nobody removes the host. */
+export async function removeMember(deps: Deps, actorId: string, sparkId: string, userId: string): Promise<void> {
   await withNotifications(deps, async (c, notify) => {
     const spark = await lockSpark(c, sparkId);
-    if (spark.host_id !== hostId) throw new AppError(403, 'forbidden', 'Only the host can do this');
-    if (userId === hostId) throw new AppError(422, 'host_cannot_leave', 'Hosts cannot remove themselves');
+    const isHost = spark.host_id === actorId;
+    if (!isHost && !(await isAdminOf(deps, sparkId, actorId))) throw new AppError(403, 'forbidden', 'Only the host or an admin can do this');
+    if (userId === spark.host_id) throw new AppError(422, 'host_cannot_leave', 'The host cannot be removed');
+    if (!isHost && (await isAdminOf(deps, sparkId, userId))) throw new AppError(403, 'admins_cannot_remove_admins', 'Only the host can remove an admin');
     const was = (await c.query('SELECT status FROM joins WHERE spark_id = $1 AND user_id = $2 FOR UPDATE', [sparkId, userId])).rows[0]?.status;
     const res = await c.query(
       `UPDATE joins SET status = 'removed', updated_at = now() WHERE spark_id = $1 AND user_id = $2 AND status IN ('joined','requested','waitlisted')`,
       [sparkId, userId],
     );
     if (res.rowCount === 0) throw new AppError(404, 'not_found', 'Member not found');
+    await c.query('DELETE FROM spark_admins WHERE spark_id = $1 AND user_id = $2', [sparkId, userId]);
     notify({ userId, type: 'removed_from_spark', sparkId });
     if (was === 'joined') await promoteWaitlist(c, notify, sparkId, spark.title);
+  });
+}
+
+/** Host marks a joined member as a no-show. Only after the Spark has ended, and only for people who never checked in. */
+export async function markNoShow(deps: Deps, hostId: string, sparkId: string, userId: string, now = new Date()): Promise<void> {
+  await tx(deps.db, async (c) => {
+    const spark = await lockSpark(c, sparkId);
+    if (spark.host_id !== hostId) throw new AppError(403, 'forbidden', 'Only the host can do this');
+    if (new Date(spark.ends_at).getTime() > now.getTime()) {
+      throw new AppError(422, 'spark_not_ended', 'You can mark no-shows after the Spark ends');
+    }
+    const res = await c.query(
+      `UPDATE joins SET no_show_at = now(), updated_at = now()
+       WHERE spark_id = $1 AND user_id = $2 AND status = 'joined' AND checked_in_at IS NULL AND user_id <> $3`,
+      [sparkId, userId, hostId],
+    );
+    if (res.rowCount === 0) throw new AppError(422, 'not_a_no_show', 'Only members who did not check in can be marked');
+  });
+}
+
+/** Only the host makes or removes admins. Admins must be joined members, and the host is never an admin. */
+export async function setAdmin(deps: Deps, hostId: string, sparkId: string, userId: string, on: boolean): Promise<void> {
+  await tx(deps.db, async (c) => {
+    const spark = await lockSpark(c, sparkId);
+    if (spark.host_id !== hostId) throw new AppError(403, 'forbidden', 'Only the host can change admins');
+    if (userId === hostId) throw new AppError(422, 'host_is_not_admin', 'The host is already the owner');
+    if (on) {
+      const member = await c.query(`SELECT 1 FROM joins WHERE spark_id = $1 AND user_id = $2 AND status = 'joined'`, [sparkId, userId]);
+      if ((member.rowCount ?? 0) === 0) throw new AppError(422, 'not_a_member', 'Only joined members can be made admins');
+      await c.query('INSERT INTO spark_admins (spark_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [sparkId, userId]);
+    } else {
+      await c.query('DELETE FROM spark_admins WHERE spark_id = $1 AND user_id = $2', [sparkId, userId]);
+    }
   });
 }

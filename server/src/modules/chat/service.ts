@@ -3,6 +3,7 @@ import type { Deps } from '../../deps';
 import { AppError } from '../../errors';
 import { assertNotSuspended } from '../../lib/suspension';
 import { withNotifications } from '../notifications/service';
+import { isAdminOf } from '../sparks/service';
 
 export const CHAT_CLOSES_AFTER_END_MS = 12 * 3_600_000;
 const MESSAGES_PER_MINUTE = 15;
@@ -134,4 +135,54 @@ export async function postMessage(deps: Deps, userId: string, sparkId: string, b
     console.warn('chat notification failed', err); // the message is already saved; never fail the send over an alert
   }
   return message;
+}
+
+export interface ChatMember {
+  userId: string;
+  displayName: string | null;
+  isHost: boolean;
+  isAdmin: boolean;
+  checkedIn: boolean;
+  verified: boolean;
+  isMe: boolean;
+}
+
+/** Who is in this Spark's chat: the host and the joined members. Never includes phone numbers; hides anyone blocked either way. */
+export async function listMembers(deps: Deps, userId: string, sparkId: string): Promise<{ members: ChatMember[] }> {
+  await access(deps, userId, sparkId);
+  const { rows } = await deps.db.query(
+    `SELECT u.id AS user_id, u.display_name, (u.id = s.host_id) AS is_host,
+            EXISTS (SELECT 1 FROM spark_admins a WHERE a.spark_id = s.id AND a.user_id = u.id) AS is_admin,
+            COALESCE((SELECT j.checked_in_at IS NOT NULL FROM joins j WHERE j.spark_id = s.id AND j.user_id = u.id), false) AS checked_in,
+            (u.phone IS NOT NULL AND NOT u.is_guest) AS verified
+     FROM sparks s
+     JOIN users u ON u.id = s.host_id
+        OR u.id IN (SELECT j.user_id FROM joins j WHERE j.spark_id = s.id AND j.status = 'joined')
+     WHERE s.id = $2
+       AND (u.id = $1 OR NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = $1 AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = $1)))
+     ORDER BY is_host DESC, u.display_name`,
+    [userId, sparkId],
+  );
+  return {
+    members: rows.map((r) => ({
+      userId: r.user_id,
+      displayName: r.display_name,
+      isHost: r.is_host,
+      isAdmin: r.is_admin,
+      checkedIn: r.checked_in === true,
+      verified: r.verified,
+      isMe: r.user_id === userId,
+    })),
+  };
+}
+
+/** The host or an admin hides a message. The text is kept in the database but shown as removed. */
+export async function hideMessage(deps: Deps, actorId: string, sparkId: string, messageId: string): Promise<void> {
+  const { rows } = await deps.db.query('SELECT host_id FROM sparks WHERE id = $1', [sparkId]);
+  if (!rows[0]) throw new AppError(404, 'not_found', 'Spark not found');
+  if (rows[0].host_id !== actorId && !(await isAdminOf(deps, sparkId, actorId))) {
+    throw new AppError(403, 'forbidden', 'Only the host or an admin can remove messages');
+  }
+  const res = await deps.db.query('UPDATE messages SET hidden_at = now() WHERE id = $1 AND spark_id = $2 AND hidden_at IS NULL', [messageId, sparkId]);
+  if ((res.rowCount ?? 0) === 0) throw new AppError(404, 'not_found', 'Message not found');
 }

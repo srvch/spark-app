@@ -1,0 +1,146 @@
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
+import { SessionProvider, useSession } from './src/session';
+import type { RootStackParamList } from './src/navigation';
+import { colors, radius } from './src/theme';
+import { BrowseScreen } from './src/screens/BrowseScreen';
+import { ProfileScreen } from './src/screens/ProfileScreen';
+import { SignInScreen } from './src/screens/SignInScreen';
+import { SparkScreen } from './src/screens/SparkScreen';
+import { ChatScreen } from './src/screens/ChatScreen';
+import { CreateScreen } from './src/screens/CreateScreen';
+import { InboxScreen } from './src/screens/InboxScreen';
+import { ChatsScreen } from './src/screens/ChatsScreen';
+import { AllSparksScreen } from './src/screens/AllSparksScreen';
+import { StartTimeScreen } from './src/screens/StartTimeScreen';
+import { ChatInfoScreen } from './src/screens/ChatInfoScreen';
+import { AreaPickerScreen } from './src/screens/AreaPickerScreen';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tabs = createBottomTabNavigator();
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+/** The floating dark tab bar from the approved design. Host opens Create; it is an action, not a screen. */
+function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
+  const items: { route: string; label: string; icon: IconName; iconOn: IconName }[] = [
+    { route: 'Explore', label: 'Explore', icon: 'compass-outline', iconOn: 'compass' },
+    { route: 'Host', label: 'Host', icon: 'add', iconOn: 'add' },
+    { route: 'Chats', label: 'Chats', icon: 'chatbubble-ellipses-outline', iconOn: 'chatbubble-ellipses' },
+    { route: 'You', label: 'You', icon: 'person-circle-outline', iconOn: 'person-circle' },
+  ];
+  const current = state.routes[state.index]?.name;
+  return (
+    <View style={styles.tabWrap} pointerEvents="box-none">
+      <View style={styles.tabBar}>
+        {items.map((item) => {
+          const active = current === item.route;
+          return (
+            <Pressable
+              key={item.route}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={item.label}
+              onPress={() => {
+                if (item.route === 'Host') navigation.navigate('Create' as never);
+                else navigation.navigate(item.route as never);
+              }}
+              style={[styles.tabItem, active && styles.tabItemOn]}
+            >
+              <Ionicons name={active ? item.iconOn : item.icon} size={20} color={active ? colors.ink : colors.faint} />
+              {active && <Text style={styles.tabLabel}>{item.label}</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function MainTabs() {
+  return (
+    <Tabs.Navigator screenOptions={{ headerShown: false }} tabBar={(props) => <FloatingTabBar {...props} />}>
+      <Tabs.Screen name="Explore" component={BrowseScreen} />
+      <Tabs.Screen name="Host" component={BrowseScreen} />
+      <Tabs.Screen name="Chats" component={ChatsScreen} />
+      <Tabs.Screen name="You" component={ProfileScreen} />
+    </Tabs.Navigator>
+  );
+}
+
+function Root() {
+  const { me, loading } = useSession();
+  if (loading) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+  if (!me) return <SignInScreen />;
+
+  return (
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.bg },
+      }}
+    >
+      <Stack.Screen name="Tabs" component={MainTabs} options={{ headerShown: false }} />
+      <Stack.Screen name="Spark" component={SparkScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="StartTime" component={StartTimeScreen} options={{ title: 'Start time' }} />
+      <Stack.Screen name="AllSparks" component={AllSparksScreen} options={{ title: 'Starting soon' }} />
+      <Stack.Screen name="Chat" component={ChatScreen} options={{ title: 'Chat' }} />
+      <Stack.Screen name="ChatInfo" component={ChatInfoScreen} options={{ title: 'Chat info' }} />
+      <Stack.Screen name="Inbox" component={InboxScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AreaPicker" component={AreaPickerScreen} options={{ headerShown: false }} />
+      <Stack.Screen
+        name="Create"
+        component={CreateScreen}
+        options={{ title: 'New Spark' }}
+      />
+    </Stack.Navigator>
+  );
+}
+
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <SessionProvider>
+        <NavigationContainer>
+          <Root />
+        </NavigationContainer>
+        <StatusBar style="dark" />
+      </SessionProvider>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  headerBack: { marginLeft: 4 },
+  badge: {
+    position: 'absolute',
+    top: 4,
+    right: 6,
+    minWidth: 16,
+    height: 16,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: colors.onPrimary, fontSize: 10, fontWeight: '800' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+  tabWrap: { position: 'absolute', left: 0, right: 0, bottom: 22, alignItems: 'center' },
+  tabBar: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.dark, borderRadius: 32, padding: 6, shadowColor: colors.dark, shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 14 }, elevation: 10 },
+  tabItem: { height: 52, minWidth: 52, borderRadius: 26, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  tabItemOn: { backgroundColor: colors.surface, paddingHorizontal: 18 },
+  tabLabel: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  close: { color: colors.primary, fontSize: 16, fontWeight: '600', borderRadius: radius.pill },
+});
