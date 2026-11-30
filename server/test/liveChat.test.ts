@@ -124,9 +124,10 @@ describe('interests', () => {
     const viewer = await t.login('+919876543210', 'Viewer');
     await t.app.inject({ method: 'PATCH', url: '/api/me', headers: { cookie: viewer.cookie }, payload: { interests: ['fitness'] } });
     const host = await t.login('+919876543211', 'Host');
-    const soon = new Date(Date.now() + 3 * 3_600_000);
+    // Both Sparks start within the next hour, so they fall on the same day (the test must not depend on the time of day).
+    const soon = new Date(Date.now() + 20 * 60_000);
     await insertSpark(t.deps.db, { hostId: host.userId, title: 'Study night', category: 'study', startsAt: soon });
-    await insertSpark(t.deps.db, { hostId: host.userId, title: 'Morning run', category: 'fitness', startsAt: new Date(soon.getTime() + 60 * 60_000) });
+    await insertSpark(t.deps.db, { hostId: host.userId, title: 'Morning run', category: 'fitness', startsAt: new Date(soon.getTime() + 20 * 60_000) });
     const res = await t.app.inject({ method: 'GET', url: '/api/sparks?sort=soonest&lat=12.97&lng=77.59&radiusM=20000', headers: { cookie: viewer.cookie } });
     const titles = res.json().map((s: { title: string }) => s.title);
     expect(titles.indexOf('Morning run')).toBeLessThan(titles.indexOf('Study night'));

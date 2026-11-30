@@ -54,7 +54,8 @@ describe('Account deletion', () => {
     const sparkId = await insertSpark(t.deps.db, { hostId: host.userId, startsAt: soon(180) });
     const r = await del(host.cookie, '/api/me'); if (r.statusCode !== 200) console.log('DBG', r.body); expect(r.statusCode).toBe(200);
     const row = (await t.deps.db.query('SELECT phone, display_name, deleted_at FROM users WHERE id = $1', [host.userId])).rows[0];
-    expect(row.phone.startsWith('deleted:')).toBe(true);
+    // The number is kept for 30 days, so the account can be restored. It is freed later by the retention job.
+    expect(row.phone.startsWith('deleted:')).toBe(false);
     expect(row.display_name).toBeNull();
     expect(row.deleted_at).not.toBeNull();
     const s = (await t.deps.db.query('SELECT status FROM sparks WHERE id = $1', [sparkId])).rows[0];
