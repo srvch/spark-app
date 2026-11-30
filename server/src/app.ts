@@ -30,6 +30,7 @@ import { registerReviewRoutes } from './modules/reviews/routes';
 import { registerSafetyRoutes } from './modules/safety/routes';
 import { registerSosRoutes } from './modules/safety/sos';
 import { registerPassportRoutes } from './modules/passport/routes';
+import { registerExportRoutes } from './modules/privacy/export';
 import { registerLegalPages } from './modules/legal/pages';
 import { registerProRoutes } from './modules/pro/routes';
 import { registerTravelRoutes } from './modules/pro/travel';
@@ -84,6 +85,7 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
       registerSafetyRoutes(api, deps);
       registerSosRoutes(api, deps);
       registerPassportRoutes(api, deps);
+      registerExportRoutes(api, deps);
       registerUserRoutes(api, deps);
       registerReviewRoutes(api, deps);
       registerFeatureRoutes(api, deps);
