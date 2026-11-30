@@ -349,9 +349,7 @@ export function ProfileScreen() {
         </Section>
 
         <Section label="Notifications">
-          <ToggleRow label="Reminders before a Spark" value={me.notifyReminders} onChange={(v) => void save({ notifyReminders: v })} first />
-          <ToggleRow label="Chat messages" value={me.notifyChat} onChange={(v) => void save({ notifyChat: v })} />
-          <ToggleRow label="New Sparks from people you follow" value={me.notifyFollows} onChange={(v) => void save({ notifyFollows: v })} />
+          <Row label="Choose what reaches your phone" value="Open" onPress={() => nav.navigate('NotificationSettings')} first />
         </Section>
 
         <Section label="Safety">
@@ -369,6 +367,11 @@ export function ProfileScreen() {
         {me.isAdmin && (
           <Pressable onPress={() => nav.navigate('AdminReports')} accessibilityRole="button" style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
             <Text style={styles.adminText}>Reports (admin)</Text>
+          </Pressable>
+        )}
+        {me.isAdmin && (
+          <Pressable onPress={() => nav.navigate('AdminCrashes')} accessibilityRole="button" style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>
+            <Text style={styles.adminText}>Crash reports (admin)</Text>
           </Pressable>
         )}
         <Pressable onPress={confirmSignOut} accessibilityRole="button" style={({ pressed }) => [styles.signOut, pressed && styles.pressed]}>

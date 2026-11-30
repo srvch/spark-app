@@ -12,6 +12,12 @@ export interface Me {
   dateOfBirth?: string | null;
   gender?: string | null;
   termsAccepted?: boolean;
+  notifyReminders?: boolean;
+  notifyChat?: boolean;
+  notifyFollows?: boolean;
+  notifySparkUpdates?: boolean;
+  notifyInvites?: boolean;
+  quietHours?: boolean;
 }
 
 interface SessionValue {

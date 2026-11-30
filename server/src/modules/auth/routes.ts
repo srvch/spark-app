@@ -27,6 +27,8 @@ const patchSchema = z
     notifyFollows: z.boolean(),
     bio: z.string().trim().max(160),
     quietHours: z.boolean(),
+    notifySparkUpdates: z.boolean(),
+    notifyInvites: z.boolean(),
     timezone: z.string().max(64).refine(isValidTimeZone, { message: 'Unknown time zone' }),
     onboarded: z.literal(true),
     dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
@@ -119,7 +121,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.get('/me', { preHandler: requireAuth }, async (req) => {
-    const { rows } = await deps.db.query('SELECT id, to_char(date_of_birth, \'YYYY-MM-DD\') AS dob, terms_accepted_at IS NOT NULL AS terms, gender, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone, avatar, deleted_at, interests, prompts, plan, plan_until FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT id, notify_spark_updates, notify_invites, to_char(date_of_birth, \'YYYY-MM-DD\') AS dob, terms_accepted_at IS NOT NULL AS terms, gender, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone, avatar, deleted_at, interests, prompts, plan, plan_until FROM users WHERE id = $1', [req.userId]);
     if (!rows[0] || rows[0].deleted_at) throw new AppError(401, 'unauthenticated', 'Sign in required');
     return {
       userId: rows[0].id,
@@ -129,12 +131,14 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       notifyReminders: rows[0].notify_reminders,
       notifyChat: rows[0].notify_chat,
       notifyFollows: rows[0].notify_follows,
+      notifySparkUpdates: rows[0].notify_spark_updates,
+      notifyInvites: rows[0].notify_invites,
       bio: rows[0].bio,
       avatar: rows[0].avatar,
       dateOfBirth: rows[0].dob,
       gender: rows[0].gender,
       termsAccepted: rows[0].terms,
-      profileComplete: profileComplete({ dob: rows[0].dob, termsAccepted: rows[0].terms, hasPhoto: rows[0].avatar !== null }),
+      profileComplete: profileComplete({ dob: rows[0].dob, termsAccepted: rows[0].terms }),
       interests: rows[0].interests ?? [],
       prompts: rows[0].prompts ?? [],
       plan: planFor(rows[0]),
@@ -204,6 +208,10 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
          prompts = COALESCE($13::jsonb, prompts)
        WHERE id = $1`,
       [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true, p.notifyFollows ?? null, p.bio ?? null, p.quietHours ?? null, p.timezone ?? null, p.avatar !== undefined, p.avatar ?? null, p.interests ?? null, p.prompts ? JSON.stringify(p.prompts) : null],
+    );
+    await deps.db.query(
+      `UPDATE users SET notify_spark_updates = COALESCE($2, notify_spark_updates), notify_invites = COALESCE($3, notify_invites) WHERE id = $1`,
+      [req.userId, p.notifySparkUpdates ?? null, p.notifyInvites ?? null],
     );
     await deps.db.query(
       `UPDATE users SET date_of_birth = COALESCE($2::date, date_of_birth), gender = COALESCE($3, gender),

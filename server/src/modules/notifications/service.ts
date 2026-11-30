@@ -79,6 +79,38 @@ export function isAllowedPushEndpoint(raw: string): boolean {
   return PUSH_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
 }
 
+/** The choices a person has made for pushes. Quiet hours apply on top. */
+export interface PushPrefs {
+  quiet_hours: boolean;
+  timezone: string;
+  notify_reminders: boolean;
+  notify_chat: boolean;
+  notify_follows: boolean;
+  notify_spark_updates: boolean;
+  notify_invites: boolean;
+}
+export const PREF_COLUMNS = 'quiet_hours, timezone, notify_reminders, notify_chat, notify_follows, notify_spark_updates, notify_invites';
+
+/** Whether a person wants a push for this kind of notification. The Inbox always keeps every notification. */
+export function wantsPush(p: PushPrefs, type: NotificationType): boolean {
+  switch (type) {
+    case 'chat_message':
+      return p.notify_chat;
+    case 'reminder_60':
+    case 'reminder_15':
+    case 'rate_spark':
+      return p.notify_reminders;
+    case 'followed_spark':
+    case 'series_next':
+      return p.notify_follows;
+    case 'spark_invite':
+      return p.notify_invites;
+    default:
+      // Join requests and answers, Spark changes and cancellations, removals and waitlist moves.
+      return p.notify_spark_updates;
+  }
+}
+
 export const titleFor = (type: NotificationType, sparkTitle?: string): string =>
   (sparkTitle && TITLE_WITH_SPARK[type]?.(sparkTitle)) || TITLES[type];
 
@@ -117,8 +149,9 @@ async function sendDevicePushes(deps: Deps, items: NotificationInput[]): Promise
   if (!deps.devicePush) return;
   const messages: { to: string; title: string; data: object }[] = [];
   for (const n of items) {
-    const pref = (await deps.db.query('SELECT quiet_hours, timezone FROM users WHERE id = $1', [n.userId])).rows[0];
-    if (pref?.quiet_hours && isQuietHour(new Date(), pref.timezone)) continue;
+    const pref = (await deps.db.query(`SELECT ${PREF_COLUMNS} FROM users WHERE id = $1`, [n.userId])).rows[0];
+    if (!pref || !wantsPush(pref, n.type)) continue;
+    if (pref.quiet_hours && isQuietHour(new Date(), pref.timezone)) continue;
     const { rows } = await deps.db.query('SELECT token FROM device_tokens WHERE user_id = $1', [n.userId]);
     for (const r of rows) {
       messages.push({ to: r.token, title: titleFor(n.type, n.sparkTitle), data: { type: n.type, sparkId: n.sparkId, url: urlFor(n.type, n.sparkId) } });
@@ -140,8 +173,9 @@ async function sendPushes(deps: Deps, items: NotificationInput[]): Promise<void>
     items.map(async (n) => {
       try {
         // Quiet hours: nothing is pushed at night. The notification still waits in the Inbox.
-        const pref = (await deps.db.query('SELECT quiet_hours, timezone FROM users WHERE id = $1', [n.userId])).rows[0];
-        if (pref?.quiet_hours && isQuietHour(new Date(), pref.timezone)) return;
+        const pref = (await deps.db.query(`SELECT ${PREF_COLUMNS} FROM users WHERE id = $1`, [n.userId])).rows[0];
+        if (!pref || !wantsPush(pref, n.type)) return;
+        if (pref.quiet_hours && isQuietHour(new Date(), pref.timezone)) return;
         const { rows } = await deps.db.query(
           'SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1',
           [n.userId],

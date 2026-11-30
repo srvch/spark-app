@@ -37,15 +37,15 @@ export function ageBand(dob: string | null, now = new Date()): string | null {
   return '45+';
 }
 
-/** Whether a profile has what Spark needs: a birthday of an adult, accepted terms, and a photo. */
-export function profileComplete(u: { dob: string | null; termsAccepted: boolean; hasPhoto: boolean }, now = new Date()): boolean {
-  return Boolean(u.dob && ageOn(u.dob, now) >= MIN_AGE && u.termsAccepted && u.hasPhoto);
+/** Whether a profile has what Spark needs: a birthday of an adult and accepted terms. A photo is optional for now. */
+export function profileComplete(u: { dob: string | null; termsAccepted: boolean }, now = new Date()): boolean {
+  return Boolean(u.dob && ageOn(u.dob, now) >= MIN_AGE && u.termsAccepted);
 }
 
-/** Joining or hosting needs a complete profile. Throws a clear AppError for the first thing missing. */
+/** Joining or hosting needs an adult birthday and accepted terms. Throws a clear AppError for the first thing missing. */
 export async function assertCanTakePart(db: Pick<Db, 'query'>, userId: string, now = new Date()): Promise<void> {
   const { rows } = await db.query(
-    `SELECT to_char(date_of_birth, 'YYYY-MM-DD') AS dob, terms_accepted_at IS NOT NULL AS terms, avatar IS NOT NULL AS photo
+    `SELECT to_char(date_of_birth, 'YYYY-MM-DD') AS dob, terms_accepted_at IS NOT NULL AS terms
      FROM users WHERE id = $1`,
     [userId],
   );
@@ -53,5 +53,4 @@ export async function assertCanTakePart(db: Pick<Db, 'query'>, userId: string, n
   if (!u?.dob) throw new AppError(403, 'profile_incomplete', 'Add your birthday to continue');
   if (ageOn(u.dob, now) < MIN_AGE) throw new AppError(403, 'too_young', `You must be ${MIN_AGE} or older to use Spark`);
   if (!u.terms) throw new AppError(403, 'terms_required', 'Accept the terms to continue');
-  if (!u.photo) throw new AppError(422, 'photo_required', 'Add a profile photo before you join or host a Spark');
 }

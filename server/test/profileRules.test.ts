@@ -45,9 +45,8 @@ describe('Profile setup', () => {
     const res = await patch(user.cookie, { dateOfBirth: yearsAgo(25), gender: 'woman', acceptTerms: true, onboarded: true });
     expect(res.statusCode).toBe(200);
     const me = (await t.app.inject({ method: 'GET', url: '/api/me', headers: { cookie: user.cookie } })).json();
-    expect(me).toMatchObject({ gender: 'woman', termsAccepted: true, profileComplete: false });
-    await t.deps.db.query("UPDATE users SET avatar = 'data:image/png;base64,AAAA' WHERE id = $1", [user.userId]);
-    expect((await t.app.inject({ method: 'GET', url: '/api/me', headers: { cookie: user.cookie } })).json().profileComplete).toBe(true);
+    // A photo is optional, so the profile is complete as soon as the birthday and terms are in.
+    expect(me).toMatchObject({ gender: 'woman', termsAccepted: true, profileComplete: true });
   });
 
   it('rejects an under-18 birthday on save', async () => {
@@ -57,7 +56,7 @@ describe('Profile setup', () => {
     expect(res.json().code).toBe('too_young');
   });
 
-  it('blocks joining without terms, and without a photo, and says what is missing', async () => {
+  it('blocks joining without terms, and says what is missing; a photo is not needed', async () => {
     const host = await t.login('+919800000123', 'Host');
     const member = await t.login('+919800000124', 'Member');
     const id = await insertSpark(t.deps.db, { hostId: host.userId, startsAt: soon() });
@@ -66,9 +65,6 @@ describe('Profile setup', () => {
     expect((await join(member.cookie, id)).json().code).toBe('terms_required');
 
     await t.deps.db.query('UPDATE users SET terms_accepted_at = now(), avatar = NULL WHERE id = $1', [member.userId]);
-    expect((await join(member.cookie, id)).json().code).toBe('photo_required');
-
-    await t.deps.db.query("UPDATE users SET avatar = 'data:image/png;base64,AAAA' WHERE id = $1", [member.userId]);
     expect((await join(member.cookie, id)).statusCode).toBe(200);
   });
 

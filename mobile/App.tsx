@@ -33,6 +33,8 @@ import { EditSparkScreen } from './src/screens/EditSparkScreen';
 import { FirstRunTour } from './src/components/FirstRunTour';
 import { setTarget } from './src/tour/targets';
 import { AdminReportsScreen } from './src/screens/AdminReportsScreen';
+import { AdminCrashesScreen } from './src/screens/AdminCrashesScreen';
+import { NotificationSettingsScreen } from './src/screens/NotificationSettingsScreen';
 import { AreaPickerScreen } from './src/screens/AreaPickerScreen';
 import { TravelPlanScreen } from './src/screens/TravelPlanScreen';
 import { ProfileSetupScreen } from './src/screens/ProfileSetupScreen';
@@ -124,6 +126,8 @@ function Root() {
       <Stack.Screen name="Inbox" component={InboxScreen} options={{ headerShown: false }} />
       <Stack.Screen name="EditSpark" component={EditSparkScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AdminReports" component={AdminReportsScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="AdminCrashes" component={AdminCrashesScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="MySparks" component={MySparksScreen} options={{ headerShown: false }} />
       <Stack.Screen name="HostProfile" component={HostProfileScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AreaPicker" component={AreaPickerScreen} options={{ headerShown: false }} />

@@ -15,6 +15,8 @@ export type RootStackParamList = {
   MySparks: undefined;
   EditSpark: { id: string };
   AdminReports: undefined;
+  AdminCrashes: undefined;
+  NotificationSettings: undefined;
   HostProfile: { id: string; name?: string };
   Create: { startsAt?: string; place?: Place; category?: Category } | undefined;
   AreaPicker: { target: 'browse' | 'create' | 'trip'; current?: string };
