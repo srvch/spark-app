@@ -1,3 +1,4 @@
+import { config } from '../../config';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Deps } from '../../deps';
@@ -47,7 +48,7 @@ export function registerWalkRoute(app: FastifyInstance, deps: Deps): void {
     let result: { minutes: number; distanceM: number; source: 'route' | 'estimate' };
     try {
       const res = await fetch(
-        `https://router.project-osrm.org/route/v1/foot/${from.lng},${from.lat};${to.lng},${to.lat}?overview=false`,
+        walkRouteUrl(from, to),
         { signal: AbortSignal.timeout(ROUTE_TIMEOUT_MS) },
       );
       if (!res.ok) throw new Error(`route ${res.status}`);
@@ -64,4 +65,14 @@ export function registerWalkRoute(app: FastifyInstance, deps: Deps): void {
     await deps.redis.set(key, JSON.stringify(result), 'EX', CACHE_SECONDS).catch(() => undefined);
     return result;
   });
+}
+
+/** The OSRM route request for a walk. Set WALK_ROUTER_URL to use a walking routing server of your own. */
+export function walkRouteUrl(
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+  base = config.walkRouterUrl,
+  profile = config.walkRouterProfile,
+): string {
+  return `${base}/route/v1/${profile}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=false`;
 }

@@ -67,6 +67,9 @@ export const config = {
   vapidPrivateKey: process.env.VAPID_PRIVATE_KEY ?? '',
   vapidSubject: process.env.VAPID_SUBJECT ?? 'mailto:admin@example.com',
   // Razorpay for Host Pro. Without the keys, checkout says payments are not set up yet.
+  // Walking routes come from an OSRM server. The public one only has driving routes; point this at your own walking server.
+  walkRouterUrl: (process.env.WALK_ROUTER_URL ?? 'https://router.project-osrm.org').replace(/\/$/, ''),
+  walkRouterProfile: process.env.WALK_ROUTER_PROFILE ?? 'foot',
   razorpayKeyId: process.env.RAZORPAY_KEY_ID ?? '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET ?? '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? '',
