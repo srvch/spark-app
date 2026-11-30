@@ -78,6 +78,13 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
   await app.register(
     async (api) => {
       api.get('/health', async () => ({ ok: true }));
+      // Checks the database and Redis. Returns no details, so it is safe to expose to uptime checks.
+      api.get('/health/deep', async (_req, reply) => {
+        const db = await deps.db.query('SELECT 1').then(() => 'ok', () => 'down');
+        const redis = await deps.redis.ping().then((r) => (r === 'PONG' ? 'ok' : 'down'), () => 'down');
+        const ok = db === 'ok' && redis === 'ok';
+        return reply.status(ok ? 200 : 503).send({ ok, db, redis });
+      });
       registerAuthRoutes(api, deps, { exposeDevOtp: opts.exposeDevOtp, allowGuests: opts.allowGuests });
       registerNotificationRoutes(api, deps);
       registerSparkRoutes(api, deps);

@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors';
 import { requireAdmin, requireAuth } from '../../lib/auth';
+import { failingJobs } from '../../lib/jobHealth';
 import type { Deps } from '../../deps';
 import { withNotifications } from '../notifications/service';
 
@@ -128,6 +129,9 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
     );
     return { ok: true };
   });
+
+  // Background steps that have failed since they last worked, for admins to look at.
+  app.get('/admin/health', { preHandler: admin }, async () => ({ failing: await failingJobs(deps) }));
 
   // The record of what admins did, newest first. Read-only: nothing here can be edited.
   app.get('/admin/audit', { preHandler: admin }, async () => {
