@@ -1,3 +1,4 @@
+import { assertCanTakePart } from '../../lib/profile';
 import { PLAN_LIMITS, planFor } from '../../lib/plans';
 import type { PoolClient } from 'pg';
 import { tx } from '../../db';
@@ -22,6 +23,7 @@ function assertStartWindow(startsAt: Date, now: Date, leadMs: number): void {
 const point = (lat: number, lng: number) => `ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography`;
 
 export async function createSpark(deps: Deps, hostId: string, input: SparkInput, now = new Date(), repeat?: Repeat): Promise<string> {
+  await assertCanTakePart(deps.db, hostId, now);
   const f = fuzzPoint(input.lat, input.lng);
   const endsAt = new Date(input.startsAt.getTime() + input.durationMin * 60_000);
 

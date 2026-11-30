@@ -35,6 +35,7 @@ import { setTarget } from './src/tour/targets';
 import { AdminReportsScreen } from './src/screens/AdminReportsScreen';
 import { AreaPickerScreen } from './src/screens/AreaPickerScreen';
 import { TravelPlanScreen } from './src/screens/TravelPlanScreen';
+import { ProfileSetupScreen } from './src/screens/ProfileSetupScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator();
@@ -103,8 +104,8 @@ function Root() {
     );
   }
   if (!me) return <SignInScreen />;
-  // New people choose their interests once before the app opens; skipping counts as done.
-  if (!me.onboarded) return <InterestsScreen onDone={() => undefined} />;
+  // Before the app opens, new people add the details Spark needs: name, birthday (18+), terms and a photo.
+  if (!me.profileComplete) return <ProfileSetupScreen />;
 
   return (
     <>

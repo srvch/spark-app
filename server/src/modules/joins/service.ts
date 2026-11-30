@@ -1,3 +1,4 @@
+import { assertCanTakePart } from '../../lib/profile';
 import type { PoolClient } from 'pg';
 import { tx } from '../../db';
 import { AppError } from '../../errors';
@@ -87,6 +88,7 @@ export async function joinSpark(
 ): Promise<{ status: 'joined' | 'requested' } | { status: 'waitlisted'; position: number }> {
   return withNotifications(deps, async (c, notify) => {
     await assertNotSuspended(c, userId);
+    await assertCanTakePart(c, userId);
     const spark = await lockSpark(c, sparkId);
     if (await isBlockedEitherWay(c, userId, spark.host_id)) throw new AppError(404, 'not_found', 'Spark not found');
     if (spark.audience === 'verified') {

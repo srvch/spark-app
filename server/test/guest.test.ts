@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { buildTestApp, insertSpark, type TestCtx } from './helpers';
+import { buildTestApp, completeProfile, insertSpark, type TestCtx } from './helpers';
 
 let t: TestCtx;
 beforeAll(async () => (t = await buildTestApp()));
@@ -38,7 +38,9 @@ describe('guest mode', () => {
   it('lets a guest browse, join and see their stats like anyone else', async () => {
     const host = await t.login('+919876543211', 'Host');
     const id = await insertSpark(t.deps.db, { hostId: host.userId });
-    const g = cookieOf(await guest());
+    const signedIn = await guest();
+    await completeProfile(t.deps.db, signedIn.json().userId);
+    const g = cookieOf(signedIn);
     expect((await t.app.inject({ method: 'GET', url: '/api/sparks?lat=12.9716&lng=77.5946&radiusM=5000', headers: { cookie: g } })).json()).toHaveLength(1);
     expect((await t.app.inject({ method: 'POST', url: `/api/sparks/${id}/join`, headers: { cookie: g }, payload: {} })).statusCode).toBe(200);
     expect((await t.app.inject({ method: 'GET', url: '/api/me/stats', headers: { cookie: g } })).json()).toMatchObject({ hosted: 0, joined: 1 });

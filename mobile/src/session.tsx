@@ -7,6 +7,11 @@ export interface Me {
   phone: string | null;
   onboarded: boolean;
   interests: string[];
+  /** A birthday of an adult, terms accepted, and a photo. Spark needs all three before joining or hosting. */
+  profileComplete?: boolean;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  termsAccepted?: boolean;
 }
 
 interface SessionValue {

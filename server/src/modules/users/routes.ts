@@ -1,3 +1,4 @@
+import { ageBand } from '../../lib/profile';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors';
@@ -18,7 +19,7 @@ export function registerUserRoutes(app: FastifyInstance, deps: Deps): void {
     const viewer = req.userId;
 
     const { rows } = await deps.db.query(
-      `SELECT u.id, u.display_name, u.bio, u.created_at, u.prompts, (u.phone IS NOT NULL AND NOT u.is_guest) AS verified,
+      `SELECT u.id, u.display_name, u.bio, u.created_at, u.prompts, to_char(u.date_of_birth, 'YYYY-MM-DD') AS dob, (u.phone IS NOT NULL AND NOT u.is_guest) AS verified,
          (SELECT count(*)::int FROM sparks s WHERE s.host_id = u.id AND s.status = 'active' AND s.ends_at <= now()) AS hosted,
          (SELECT count(*)::int FROM joins j JOIN sparks s ON s.id = j.spark_id
             WHERE j.user_id = u.id AND j.status = 'joined' AND j.no_show_at IS NULL AND s.status = 'active' AND s.ends_at <= now()) AS attended,
@@ -44,6 +45,7 @@ export function registerUserRoutes(app: FastifyInstance, deps: Deps): void {
       id: u.id,
       displayName: u.display_name,
       bio: u.bio,
+      ageBand: ageBand(u.dob),
       verified: u.verified,
       joinedAt: new Date(u.created_at).toISOString(),
       hostedCount: u.hosted,

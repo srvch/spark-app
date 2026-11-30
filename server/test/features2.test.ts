@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { isQuietHour } from '../src/lib/quietHours';
-import { buildTestApp, insertSpark, type TestCtx } from './helpers';
+import { completeProfile, buildTestApp, insertSpark, type TestCtx } from './helpers';
 
 let t: TestCtx;
 beforeAll(async () => (t = await buildTestApp()));
@@ -17,6 +17,7 @@ const body = (startsAt: Date, over: Record<string, unknown> = {}) => ({
 async function guest(): Promise<{ cookie: string; userId: string }> {
   const res = await t.app.inject({ method: 'POST', url: '/api/auth/guest' });
   const cookie = String(res.headers['set-cookie']).split(';')[0];
+  await completeProfile(t.deps.db, res.json().userId);
   return { cookie, userId: res.json().userId };
 }
 

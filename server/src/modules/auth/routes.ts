@@ -1,3 +1,4 @@
+import { assertDateOfBirth, profileComplete } from '../../lib/profile';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors';
@@ -28,6 +29,9 @@ const patchSchema = z
     quietHours: z.boolean(),
     timezone: z.string().max(64).refine(isValidTimeZone, { message: 'Unknown time zone' }),
     onboarded: z.literal(true),
+    dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
+    gender: z.enum(['man', 'woman', 'non_binary', 'prefer_not']),
+    acceptTerms: z.literal(true),
     avatar: z.union([z.null(), z.string().max(300_000).regex(/^data:image\/(jpeg|png);base64,/)]),
     interests: z.array(z.enum(CATEGORIES)).max(CATEGORIES.length),
     prompts: z.array(z.object({ key: z.enum(PROMPT_KEYS), answer: z.string().trim().min(1).max(140) })).max(3),
@@ -115,7 +119,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.get('/me', { preHandler: requireAuth }, async (req) => {
-    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone, avatar, deleted_at, interests, prompts, plan, plan_until FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT id, to_char(date_of_birth, \'YYYY-MM-DD\') AS dob, terms_accepted_at IS NOT NULL AS terms, gender, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone, avatar, deleted_at, interests, prompts, plan, plan_until FROM users WHERE id = $1', [req.userId]);
     if (!rows[0] || rows[0].deleted_at) throw new AppError(401, 'unauthenticated', 'Sign in required');
     return {
       userId: rows[0].id,
@@ -127,6 +131,10 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       notifyFollows: rows[0].notify_follows,
       bio: rows[0].bio,
       avatar: rows[0].avatar,
+      dateOfBirth: rows[0].dob,
+      gender: rows[0].gender,
+      termsAccepted: rows[0].terms,
+      profileComplete: profileComplete({ dob: rows[0].dob, termsAccepted: rows[0].terms, hasPhoto: rows[0].avatar !== null }),
       interests: rows[0].interests ?? [],
       prompts: rows[0].prompts ?? [],
       plan: planFor(rows[0]),
@@ -180,6 +188,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
 
   app.patch('/me', { preHandler: requireAuth }, async (req) => {
     const p = patchSchema.parse(req.body);
+    if (p.dateOfBirth !== undefined) assertDateOfBirth(p.dateOfBirth);
     await deps.db.query(
       `UPDATE users SET
          display_name = COALESCE($2, display_name),
@@ -195,6 +204,12 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
          prompts = COALESCE($13::jsonb, prompts)
        WHERE id = $1`,
       [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true, p.notifyFollows ?? null, p.bio ?? null, p.quietHours ?? null, p.timezone ?? null, p.avatar !== undefined, p.avatar ?? null, p.interests ?? null, p.prompts ? JSON.stringify(p.prompts) : null],
+    );
+    await deps.db.query(
+      `UPDATE users SET date_of_birth = COALESCE($2::date, date_of_birth), gender = COALESCE($3, gender),
+         terms_accepted_at = CASE WHEN $4::boolean THEN COALESCE(terms_accepted_at, now()) ELSE terms_accepted_at END
+       WHERE id = $1`,
+      [req.userId, p.dateOfBirth ?? null, p.gender ?? null, p.acceptTerms === true],
     );
     const { rows } = await deps.db.query('SELECT display_name, notify_reminders, notify_chat, notify_follows, bio, quiet_hours, timezone, onboarded_at, interests, prompts FROM users WHERE id = $1', [req.userId]);
     return {

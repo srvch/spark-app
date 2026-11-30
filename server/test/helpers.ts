@@ -41,6 +41,8 @@ export async function buildTestApp(): Promise<TestCtx> {
       if (res.statusCode !== 200) throw new Error(`login failed: ${res.body}`);
       // Quiet hours depend on the real clock; tests that expect pushes turn them off (quiet-hours tests set their own).
       await deps.db.query('UPDATE users SET quiet_hours = false WHERE id = $1', [res.json().userId]);
+      // A complete profile by default: an adult, terms accepted, and a photo. Tests of the rules clear these.
+      await deps.db.query("UPDATE users SET date_of_birth = '1995-01-01', terms_accepted_at = now(), avatar = 'data:image/png;base64,AAAA' WHERE id = $1", [res.json().userId]);
       const setCookie = res.headers['set-cookie'];
       const raw = Array.isArray(setCookie) ? setCookie[0] : String(setCookie);
       const cookie = raw.split(';')[0];
@@ -107,6 +109,11 @@ export async function insertSpark(db: Db, s: RawSpark): Promise<string> {
 }
 
 /** Gives a test user an active Host Pro plan, straight in the database. */
+/** Gives an account a complete profile: an adult, terms accepted, and a photo. */
+export async function completeProfile(db: Db, userId: string): Promise<void> {
+  await db.query("UPDATE users SET date_of_birth = '1995-01-01', terms_accepted_at = now(), avatar = 'data:image/png;base64,AAAA' WHERE id = $1", [userId]);
+}
+
 export async function makePro(db: Db, userId: string): Promise<void> {
   await db.query(`UPDATE users SET plan = 'pro', plan_until = now() + interval '30 days' WHERE id = $1`, [userId]);
 }
