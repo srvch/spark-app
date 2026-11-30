@@ -35,3 +35,12 @@ export function webhookSignatureOk(rawBody: string, signature: string): boolean 
   const expected = createHmac('sha256', config.razorpayWebhookSecret).update(rawBody).digest('hex');
   return sameHex(expected, signature);
 }
+
+/** The payments Razorpay has for an order: used to finish an order whose confirmation never reached us. */
+export async function orderPayments(orderId: string, fetchFn: typeof fetch = fetch): Promise<{ id: string; status: string }[]> {
+  const auth = Buffer.from(`${config.razorpayKeyId}:${config.razorpayKeySecret}`).toString('base64');
+  const res = await fetchFn(`${API}/orders/${encodeURIComponent(orderId)}/payments`, { headers: { authorization: `Basic ${auth}` } });
+  if (!res.ok) throw new Error(`razorpay order payments failed: ${res.status}`);
+  const body = (await res.json()) as { items?: { id: string; status: string }[] };
+  return body.items ?? [];
+}
