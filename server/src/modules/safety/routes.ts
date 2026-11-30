@@ -6,6 +6,8 @@ import type { Deps } from '../../deps';
 import { withNotifications } from '../notifications/service';
 
 export const REPORT_REASONS = ['spam', 'unsafe', 'harassment', 'other'] as const;
+/** Reports from different people about the same thing that put it at the top of the admin queue. */
+export const FLAG_AFTER_REPORTS = 3;
 const REASON_LABEL: Record<(typeof REPORT_REASONS)[number], string> = {
   spam: 'Spam or scam',
   unsafe: 'Feels unsafe',
@@ -94,7 +96,7 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
                                 FROM messages m JOIN sparks ms ON ms.id = m.spark_id JOIN users mu ON mu.id = m.user_id WHERE m.id = r.target_id)
          END AS preview
        FROM reports r JOIN users u ON u.id = r.reporter_id
-       WHERE r.status = $1 ORDER BY r.created_at ASC LIMIT 200`,
+       WHERE r.status = $1 ORDER BY report_count DESC, r.created_at ASC LIMIT 200`,
       [status],
     );
     return rows.map((r) => ({
@@ -107,6 +109,8 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
       createdAt: r.created_at,
       reporterName: r.reporter_name,
       reportCount: r.report_count,
+      // Many people have reported this, so it is looked at first. An admin still decides what to do.
+      flagged: r.report_count >= FLAG_AFTER_REPORTS,
       preview: r.preview,
     }));
   });
