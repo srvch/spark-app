@@ -1,3 +1,4 @@
+import { limitAction } from '../../lib/ratelimit';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors';
@@ -30,6 +31,7 @@ const listSchema = z.object({ status: z.enum(['open', 'reviewed', 'dismissed']).
 
 export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
   app.post('/reports', { preHandler: requireAuth }, async (req, reply) => {
+    await limitAction(deps, `rl:report:${req.userId}`, 20, 3600);
     const r = reportSchema.parse(req.body);
     if (r.targetType === 'message') {
       const { rows } = await deps.db.query(

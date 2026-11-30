@@ -1,3 +1,4 @@
+import { limitAction } from '../../lib/ratelimit';
 import { randomBytes } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -102,6 +103,8 @@ export function registerInvitePage(app: FastifyInstance, deps: Deps): void {
   });
 
   app.post('/i/:token/rsvp', async (req) => {
+    // Anyone with the link can reply, so replies from one address are limited.
+    await limitAction(deps, `rl:rsvp:${req.ip}`, 30, 3600);
     const token = (req.params as { token: string }).token;
     if (!/^[0-9a-f]{48}$/.test(token)) throw new AppError(404, 'not_found', 'Invitation not found');
     const { name, answer } = replySchema.parse(req.body);

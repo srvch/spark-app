@@ -1,3 +1,4 @@
+import { limitAction } from '../../lib/ratelimit';
 import { assertDateOfBirth, profileComplete } from '../../lib/profile';
 const FREE_SLOTS_LIST = ['mon','tue','wed','thu','fri','sat','sun'].flatMap((d) => ['morning','afternoon','evening'].map((p) => `${d}-${p}`));
 import type { FastifyInstance, FastifyReply } from 'fastify';
@@ -71,6 +72,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.post('/auth/otp/verify', async (req, reply) => {
+    // Guessing codes across many numbers from one address is refused, not only guessing one number.
+    await limitAction(deps, `rl:otp-verify:${req.ip}`, 60, 3600);
     const { phone, code, displayName } = verifySchema.parse(req.body);
     await checkOtp(deps, phone, code);
 

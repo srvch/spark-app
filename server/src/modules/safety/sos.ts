@@ -1,3 +1,4 @@
+import { limitAction } from '../../lib/ratelimit';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors';
@@ -46,6 +47,7 @@ export function registerSosRoutes(app: FastifyInstance, deps: Deps): void {
 
   app.post('/sparks/:id/sos', { preHandler: requireAuth }, async (req) => {
     const sparkId = (req.params as { id: string }).id;
+    await limitAction(deps, `rl:sos:${req.userId}`, 10, 3600);
     const p = sosSchema.parse(req.body ?? {});
     const { rows } = await deps.db.query(
       `SELECT s.title, s.starts_at, s.ends_at, j.status

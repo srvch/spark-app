@@ -1,3 +1,4 @@
+import { limitAction } from '../../lib/ratelimit';
 import type { FastifyInstance } from 'fastify';
 import { requireAuth } from '../../lib/auth';
 import type { Deps } from '../../deps';
@@ -6,9 +7,10 @@ import { checkIn, decideRequest, joinSpark, leaveSpark, markCame, markNoShow, re
 type P = { id: string; userId?: string };
 
 export function registerJoinRoutes(app: FastifyInstance, deps: Deps): void {
-  app.post('/sparks/:id/join', { preHandler: requireAuth }, async (req) =>
-    joinSpark(deps, req.userId, (req.params as P).id),
-  );
+  app.post('/sparks/:id/join', { preHandler: requireAuth }, async (req) => {
+    await limitAction(deps, `rl:join:${req.userId}`, 30, 3600);
+    return joinSpark(deps, req.userId, (req.params as P).id);
+  });
   app.post('/sparks/:id/checkin', { preHandler: requireAuth }, async (req) => {
     await checkIn(deps, req.userId, (req.params as P).id);
     return { checkedIn: true };
