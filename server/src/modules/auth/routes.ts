@@ -109,10 +109,23 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
     if (Number(res?.[0]?.[1] ?? 0) > GUESTS_PER_HOUR_PER_IP) {
       throw new AppError(429, 'rate_limited', 'Too many guest sessions from this network. Try again later.');
     }
+    // A device that was a guest before gets its old guest account back, instead of a new one every time.
+    const deviceId = typeof (req.body as { deviceId?: unknown } | undefined)?.deviceId === 'string'
+      ? ((req.body as { deviceId: string }).deviceId.trim())
+      : '';
+    const validDevice = deviceId.length >= 8 && deviceId.length <= 100 ? deviceId : null;
+    if (validDevice) {
+      const back = await deps.db.query('SELECT id FROM users WHERE is_guest AND deleted_at IS NULL AND guest_device = $1', [validDevice]);
+      if (back.rows[0]) {
+        const existing = back.rows[0].id as string;
+        startSession(reply, existing);
+        return { userId: existing, token: signSession(existing) };
+      }
+    }
     const name = `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
     const created = await deps.db.query(
-      'INSERT INTO users (phone, display_name, is_guest) VALUES (NULL, $1, true) RETURNING id',
-      [name],
+      'INSERT INTO users (phone, display_name, is_guest, guest_device) VALUES (NULL, $1, true, $2) RETURNING id',
+      [name, validDevice],
     );
     const userId = created.rows[0].id as string;
     startSession(reply, userId);

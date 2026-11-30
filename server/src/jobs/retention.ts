@@ -37,9 +37,24 @@ export async function purgeLiveLocations(db: Db, now = new Date()): Promise<numb
   return (shares.rowCount ?? 0) + (sos.rowCount ?? 0);
 }
 
+/**
+ * Guest accounts that were never used are removed after 30 days: nothing they did is kept,
+ * and any guest with a Spark is kept (it has people's plans in it).
+ */
+export async function purgeStaleGuests(db: Db, now = new Date()): Promise<number> {
+  const res = await db.query(
+    `UPDATE users SET deleted_at = $1, display_name = NULL, bio = '', avatar = NULL, guest_device = NULL
+     WHERE is_guest AND deleted_at IS NULL AND created_at < $1::timestamptz - interval '30 days'
+       AND NOT EXISTS (SELECT 1 FROM joins j WHERE j.user_id = users.id)
+       AND NOT EXISTS (SELECT 1 FROM sparks s WHERE s.host_id = users.id)`,
+    [now],
+  );
+  return res.rowCount ?? 0;
+}
+
 export function startRetentionJob(db: Db): NodeJS.Timeout {
   const run = () =>
-    Promise.all([purgeExactLocations(db), purgeOldMessages(db), purgeLiveLocations(db)]).catch((err) => console.error('retention job failed', err));
+    Promise.all([purgeExactLocations(db), purgeOldMessages(db), purgeLiveLocations(db), purgeStaleGuests(db)]).catch((err) => console.error('retention job failed', err));
   void run();
   return setInterval(run, 24 * 3_600_000);
 }
