@@ -10,7 +10,7 @@ const req = (method: 'GET' | 'POST' | 'DELETE', cookie: string, url: string, pay
   t.app.inject({ method, url: `/api${url}`, headers: { cookie }, ...(payload ? { payload: payload as object } : {}) });
 const sparkBody = (over: Record<string, unknown> = {}) => ({
   title: 'Sunrise run', category: 'fitness', lat: 12.9716, lng: 77.5946, areaLabel: 'Indiranagar', venueText: 'Gate 2',
-  startsAt: new Date(Date.now() + 3 * 3_600_000).toISOString(), durationMin: 60, capacity: 6, joinMode: 'instant', ...over,
+  startsAt: new Date(Date.now() + 3 * 3_600_000).toISOString(), durationMin: 60, capacity: 5, joinMode: 'instant', ...over,
 });
 const types = async (userId: string) =>
   (await t.deps.db.query('SELECT type FROM notifications WHERE user_id = $1 ORDER BY created_at', [userId])).rows.map((r) => r.type);

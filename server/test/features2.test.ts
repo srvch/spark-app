@@ -12,7 +12,7 @@ const req = (method: 'GET' | 'POST' | 'PATCH', cookie: string, url: string, payl
 const inHours = (h: number) => new Date(Date.now() + h * 3_600_000);
 const body = (startsAt: Date, over: Record<string, unknown> = {}) => ({
   title: 'Study jam', category: 'study', lat: 12.9716, lng: 77.5946, areaLabel: 'Indiranagar', venueText: 'Table 4',
-  startsAt: startsAt.toISOString(), durationMin: 60, capacity: 6, joinMode: 'instant', ...over,
+  startsAt: startsAt.toISOString(), durationMin: 60, capacity: 5, joinMode: 'instant', ...over,
 });
 async function guest(): Promise<{ cookie: string; userId: string }> {
   const res = await t.app.inject({ method: 'POST', url: '/api/auth/guest' });
@@ -40,7 +40,7 @@ describe('skill level and verified-only Sparks', () => {
 
   it('a verified-only Spark turns guests away, but lets verified members in', async () => {
     const host = await t.login('+919876543211', 'Host');
-    const id = await insertSpark(t.deps.db, { hostId: host.userId, capacity: 6 });
+    const id = await insertSpark(t.deps.db, { hostId: host.userId, capacity: 5 });
     await t.deps.db.query(`UPDATE sparks SET audience = 'verified' WHERE id = $1`, [id]);
     const g = await guest();
     const refused = await req('POST', g.cookie, `/sparks/${id}/join`);

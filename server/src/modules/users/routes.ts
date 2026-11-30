@@ -19,7 +19,9 @@ export function registerUserRoutes(app: FastifyInstance, deps: Deps): void {
     const viewer = req.userId;
 
     const { rows } = await deps.db.query(
-      `SELECT u.id, u.display_name, u.bio, u.created_at, u.prompts, to_char(u.date_of_birth, 'YYYY-MM-DD') AS dob, (u.phone IS NOT NULL AND NOT u.is_guest) AS verified,
+      `SELECT u.id, u.display_name, u.bio, u.created_at, u.prompts, u.avatar IS NOT NULL AS has_photo, to_char(u.date_of_birth, 'YYYY-MM-DD') AS dob,
+         (SELECT round(avg(rv.rating), 1)::float FROM reviews rv JOIN sparks sp ON sp.id = rv.spark_id WHERE sp.host_id = u.id) AS host_rating,
+         (SELECT count(*)::int FROM reviews rv JOIN sparks sp ON sp.id = rv.spark_id WHERE sp.host_id = u.id) AS host_rating_count, (u.phone IS NOT NULL AND NOT u.is_guest) AS verified,
          (SELECT count(*)::int FROM sparks s WHERE s.host_id = u.id AND s.status = 'active' AND s.ends_at <= now()) AS hosted,
          (SELECT count(*)::int FROM joins j JOIN sparks s ON s.id = j.spark_id
             WHERE j.user_id = u.id AND j.status = 'joined' AND j.no_show_at IS NULL AND s.status = 'active' AND s.ends_at <= now()) AS attended,
@@ -47,6 +49,12 @@ export function registerUserRoutes(app: FastifyInstance, deps: Deps): void {
       bio: u.bio,
       ageBand: ageBand(u.dob),
       verified: u.verified,
+      trust: {
+        phoneVerified: u.verified,
+        hasPhoto: u.has_photo === true,
+        adultConfirmed: u.dob !== null && ageBand(u.dob) !== null,
+        hostRating: u.host_rating_count > 0 ? { average: u.host_rating, count: u.host_rating_count } : null,
+      },
       joinedAt: new Date(u.created_at).toISOString(),
       hostedCount: u.hosted,
       attendedCount: u.attended,

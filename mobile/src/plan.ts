@@ -4,7 +4,7 @@ import { api } from './api';
 export interface PlanLimits {
   capacity: number;
   leadMs: number;
-  activeHosted: number;
+  createdPerDay: number;
   repeatingSeries: number;
   interestsPerDay: number;
   featuredPerMonth: number;
@@ -26,9 +26,9 @@ export interface PlanInfo {
 
 /** Until the plan loads, use the free limits. They are the stricter ones, so nothing is allowed by mistake. */
 export const FREE_FALLBACK: PlanLimits = {
-  capacity: 8,
+  capacity: 5,
   leadMs: 24 * 3_600_000,
-  activeHosted: 2,
+  createdPerDay: 1,
   repeatingSeries: 0,
   interestsPerDay: 3,
   featuredPerMonth: 0,

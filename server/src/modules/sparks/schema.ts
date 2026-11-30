@@ -25,7 +25,10 @@ export interface SparkInput {
 const lat = z.number().min(-90).max(90);
 const lng = z.number().min(-180).max(180);
 
+export const ACCESS_NEEDS = ['step_free', 'wheelchair', 'quiet', 'loud', 'pet_friendly', 'low_light', 'parking'] as const;
+
 export const createSparkSchema = z.object({
+  accessNeeds: z.array(z.enum(ACCESS_NEEDS)).max(ACCESS_NEEDS.length).default([]),
   title: z.string().trim().min(3).max(80),
   description: z.string().trim().max(500).default(''),
   category: z.enum(CATEGORIES),
@@ -38,7 +41,7 @@ export const createSparkSchema = z.object({
   cover: z.string().max(300_000).regex(/^data:image\/(jpeg|png);base64,/).nullable().optional(),
   startsAt: z.coerce.date(),
   durationMin: z.number().int().min(30).max(240),
-  capacity: z.number().int().min(2).max(30).default(6),
+  capacity: z.number().int().min(2).max(30).default(5),
   joinMode: z.enum(['instant', 'approval']),
   skill: z.enum(['any', 'beginner', 'intermediate']).default('any'),
   audience: z.enum(['everyone', 'verified']).default('everyone'),

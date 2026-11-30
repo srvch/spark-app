@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { ACCESS_OPTIONS } from './CreateScreen';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { addToCalendar, openDirections } from '../calendar';
 import { api, ApiError } from '../api';
+import { currentPoint } from '../location';
 import { usePlan } from '../plan';
 import { CATEGORY_LABEL, type Category } from '../config';
 import { CATEGORY_IMAGE } from '../categoryImages';
@@ -54,6 +56,63 @@ export function fullWhen(startsAt: string, endsAt: string): string {
 }
 
 /** One Spark, top to bottom as docs/mobile-features-design.md section 4 lays it out. */
+/** A row in the host tools sheet. */
+function HostRow({ icon, label, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.htRow, pressed && styles.pressedSoft]}>
+      <Ionicons name={icon} size={20} color={colors.primary} />
+      <Text style={styles.htRowText}>{label}</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+/** One action on the Spark ticket. Check in is the only filled one; the rest are quiet, equal-sized tiles. */
+function ActionTile({
+  icon,
+  label,
+  onPress,
+  primary,
+  active,
+  badge,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+  active?: boolean;
+  badge?: number;
+}) {
+  const tint = primary ? colors.onPrimary : colors.primary;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.tile, primary && styles.tilePrimary, active && styles.tileActive, pressed && styles.pressedSoft]}
+    >
+      <Ionicons name={icon} size={18} color={tint} />
+      <Text style={[styles.tileText, primary && styles.tileTextPrimary]} numberOfLines={1}>{label}</Text>
+      {badge ? <Text style={styles.tileBadge}>{badge}</Text> : null}
+    </Pressable>
+  );
+}
+
+/** One number in the host tools: a count and what it counts. */
+function HostStat({ label, value }: { label: string; value: number }) {
+  return (
+    <View style={styles.hostStat}>
+      <Text style={styles.hostStatValue}>{value}</Text>
+      <Text style={styles.hostStatLabel}>{label}</Text>
+    </View>
+  );
+}
+
+const ACCESS_LABEL: Record<string, string> = Object.fromEntries(ACCESS_OPTIONS.map((o) => [o.key, o.label]));
+
+/** Whether a Spark has ended, from its end time. */
+const isEnded = (endsAt: string) => new Date(endsAt).getTime() <= Date.now();
+
 /** The reviews for a Spark. `feedback` holds the private issue counts, and is null unless you are the host or an admin. */
 type ReviewsData = {
   average: number | null;
@@ -80,7 +139,168 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
   const insets = useSafeAreaInsets();
   const [interested, setInterested] = useState(false);
   // The share sheet: the Spark's link and its QR code, made by the server when you share.
+  // Sharing your live location with a friend for the Spark. It updates while the app is open.
+  const [safety, setSafety] = useState<{ token: string; url: string } | null>(null);
+  const safetyTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const safetyToken = useRef<string | null>(null);
+
+  async function pushLocation(token: string) {
+    try {
+      const { point } = await currentPoint();
+      await api(`/safety-shares/${token}/location`, { method: 'POST', body: { lat: point.lat, lng: point.lng } });
+    } catch {
+      // A missed update is fine; the next one comes in a minute.
+    }
+  }
+
+  async function startSafety() {
+    try {
+      const res = await api<{ token: string; url: string }>(`/sparks/${id}/safety-share`, { method: 'POST' });
+      setSafety(res);
+      safetyToken.current = res.token;
+      await Share.share({ message: `I'm heading to ${spark?.title ?? 'a Spark'}. Follow my location here: ${res.url}` });
+      void pushLocation(res.token);
+      safetyTimer.current = setInterval(() => void pushLocation(res.token), 60_000);
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not start sharing');
+    }
+  }
+
+  async function stopSafety() {
+    if (safetyTimer.current) clearInterval(safetyTimer.current);
+    safetyTimer.current = null;
+    const token = safetyToken.current;
+    safetyToken.current = null;
+    setSafety(null);
+    if (token) await api(`/safety-shares/${token}/stop`, { method: 'POST' }).catch(() => undefined);
+  }
+
+  // Leaving the Spark screen ends the share, so no one is tracked after you have left.
+  useEffect(
+    () => () => {
+      if (safetyTimer.current) clearInterval(safetyTimer.current);
+      const token = safetyToken.current;
+      if (token) void api(`/safety-shares/${token}/stop`, { method: 'POST' }).catch(() => undefined);
+    },
+    [],
+  );
+
+  // Cancel is asked for here, so the confirmation sheet is shown on the Spark screen.
+  useEffect(() => {
+    if (route.params?.cancelPrompt) setConfirmCancel(true);
+  }, [route.params?.cancelPrompt]);
   const [shareQr, setShareQr] = useState<{ link: string; qr: string } | null>(null);
+  // What you have done on this Spark: saved, on your way, and whether you asked about its next time.
+  const [extras, setExtras] = useState<{ saved: boolean; onMyWay: boolean; onMyWayCount: number; isSeries: boolean; seriesSubscribed: boolean; accessNeeds?: string[] } | null>(null);
+
+  // The recap after the Spark: who came and kudos. Only shown to people who came.
+  type Recap = { title: string; minutes: number; cameCount: number; yourSparksThisMonth: number; people: { userId: string; displayName: string | null; kudos: number; mine: boolean; touch: 'none' | 'pending' | 'connected' }[] };
+  const [recap, setRecap] = useState<Recap | null>(null);
+  const loadRecap = useCallback(async () => {
+    try {
+      setRecap(await api<Recap>(`/sparks/${id}/recap`));
+    } catch {
+      setRecap(null);
+    }
+  }, [id]);
+  useEffect(() => {
+    if (spark && isEnded(spark.endsAt) && spark.myStatus !== 'waitlisted' && spark.myStatus !== 'requested') void loadRecap();
+  }, [spark, loadRecap]);
+
+  async function keepInTouch(userId: string) {
+    try {
+      await api(`/sparks/${id}/keep-in-touch`, { method: 'POST', body: { userId } });
+      await loadRecap();
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not send the request');
+    }
+  }
+
+  async function toggleKudos(userId: string, mine: boolean) {
+    try {
+      await api(`/sparks/${id}/kudos`, { method: mine ? 'DELETE' : 'POST', body: { userId } });
+      await loadRecap();
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not give kudos');
+    }
+  }
+
+  // The invitation card: a link anyone can open to reply by name. The host sees the totals.
+  const [rsvps, setRsvps] = useState<{ going: number; maybe: number; no: number } | null>(null);
+  useEffect(() => {
+    if (spark?.myStatus === 'host') void api<{ going: number; maybe: number; no: number }>(`/sparks/${id}/rsvps`).then(setRsvps).catch(() => setRsvps(null));
+  }, [id, spark?.myStatus]);
+
+  async function sendInvitation() {
+    if (!spark) return;
+    try {
+      const { url } = await api<{ url: string }>(`/sparks/${id}/invite-link`, { method: 'POST' });
+      await Share.share({ message: `${spark.title} · ${fullWhen(spark.startsAt, spark.endsAt)}\nReply here: ${url}` });
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not send the invitation');
+    }
+  }
+
+  // How long the walk is from where you are. Asked once you have opened the Spark; it is not shown if location is off.
+  const [walk, setWalk] = useState<{ minutes: number; distanceM: number; source: 'route' | 'estimate' } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const { point, denied } = await currentPoint();
+        if (denied || !alive) return;
+        const res = await api<{ minutes: number; distanceM: number; source: 'route' | 'estimate' }>(`/sparks/${id}/walk?lat=${point.lat}&lng=${point.lng}`);
+        if (alive) setWalk(res);
+      } catch {
+        // No walk time is shown if it cannot be worked out.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
+  const refreshExtras = useCallback(async () => {
+    try {
+      setExtras(await api(`/sparks/${id}/extras`));
+    } catch {
+      // The extras are extra: the Spark still works without them.
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void refreshExtras();
+  }, [refreshExtras]);
+
+  async function toggleSaved() {
+    if (!extras) return;
+    try {
+      await api(`/sparks/${id}/save`, { method: extras.saved ? 'DELETE' : 'POST' });
+      await refreshExtras();
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not save this Spark');
+    }
+  }
+
+  async function toggleOnWay() {
+    if (!extras) return;
+    try {
+      await api(`/sparks/${id}/on-my-way`, { method: extras.onMyWay ? 'DELETE' : 'POST' });
+      await refreshExtras();
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not update');
+    }
+  }
+
+  async function toggleSeries() {
+    if (!extras) return;
+    try {
+      await api(`/sparks/${id}/series/subscribe`, { method: extras.seriesSubscribed ? 'DELETE' : 'POST' });
+      await refreshExtras();
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not update');
+    }
+  }
   const planState = usePlan();
 
   const load = useCallback(async () => {
@@ -152,13 +372,26 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
 
   const checkInOpen = !!spark && Date.now() >= new Date(spark.startsAt).getTime() - 30 * 60_000 && Date.now() <= new Date(spark.endsAt).getTime();
 
+  // Check-in counts only when your phone is at the venue, so the host knows who has really arrived.
   async function checkIn() {
     setChecking(true);
     try {
-      await api(`/sparks/${id}/checkin`, { method: 'POST' });
+      const { point, denied } = await currentPoint();
+      if (denied) {
+        Alert.alert('Turn on location', 'Check in needs your location, so the host knows you are at the venue. Turn it on in Settings.');
+        return;
+      }
+      await api(`/sparks/${id}/arrive`, { method: 'POST', body: { lat: point.lat, lng: point.lng } });
       await load();
     } catch (e) {
-      setNotice(e instanceof ApiError ? e.message : 'Could not check in');
+      Alert.alert(
+        'Could not check in',
+        e instanceof ApiError && e.code === 'not_at_venue'
+          ? 'You need to be at the venue to check in. Check-in works once you are there.'
+          : e instanceof ApiError
+            ? e.message
+            : 'Try again in a moment.',
+      );
     } finally {
       setChecking(false);
     }
@@ -306,9 +539,14 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
             <Ionicons name="chevron-back" size={20} color={colors.ink} />
           </Pressable>
           <Text style={styles.topTitle}>Spark</Text>
+          <View style={styles.topActions}>
+          <Pressable onPress={() => void toggleSaved()} accessibilityRole="button" accessibilityLabel={extras?.saved ? 'Remove from saved' : 'Save this Spark'} style={styles.topCircle}>
+            <Ionicons name={extras?.saved ? 'bookmark' : 'bookmark-outline'} size={19} color={colors.ink} />
+          </Pressable>
           <Pressable onPress={share} accessibilityRole="button" accessibilityLabel="Share" style={styles.topCircle}>
             <Ionicons name="share-outline" size={19} color={colors.ink} />
           </Pressable>
+          </View>
         </View>
 
         <View style={styles.sheet}>
@@ -383,63 +621,50 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
                 <Text style={styles.ticketRowLabel}>Who can join</Text>
                 <Text style={styles.ticketRowValue}>{spark.audience === 'verified' ? 'Verified only' : 'Anyone'}</Text>
               </View>
-              {isHost && spark.status === 'active' && !closed && (
-                <View style={styles.ticketActions}>
-                  <Pressable onPress={() => setConfirmCancel(true)} accessibilityRole="button" style={({ pressed }) => [styles.ticketAction, styles.ticketActionDanger, pressed && styles.pressedSoft]}>
-                    <Ionicons name="close-circle-outline" size={16} color={colors.danger} />
-                    <Text style={[styles.ticketActionText, styles.ticketActionTextDanger]}>Cancel Spark</Text>
-                  </Pressable>
+              {extras && extras.accessNeeds && extras.accessNeeds.length > 0 && (
+                <View style={styles.accessRow}>
+                  {extras.accessNeeds.map((k) => (
+                    <View key={k} style={styles.accessTag}>
+                      <Text style={styles.accessTagText}>{ACCESS_LABEL[k] ?? k}</Text>
+                    </View>
+                  ))}
                 </View>
               )}
-              {isHost && (
-                <View style={styles.ticketActions}>
-                  <Pressable onPress={() => navigation.navigate('Interested', { id })} accessibilityRole="button" style={({ pressed }) => [styles.ticketAction, pressed && styles.pressedSoft]}>
-                    <Ionicons name="people-outline" size={16} color={colors.primary} />
-                    <Text style={styles.ticketActionText}>Who is interested</Text>
-                  </Pressable>
-                  {planState.limits.featuredPerMonth > 0 && (
-                    <Pressable onPress={() => void featureSpark()} accessibilityRole="button" style={({ pressed }) => [styles.ticketAction, pressed && styles.pressedSoft]}>
-                      <Ionicons name="flash-outline" size={16} color={colors.primary} />
-                      <Text style={styles.ticketActionText}>Feature this Spark</Text>
-                    </Pressable>
-                  )}
+              {walk && !isHost && (
+                <View style={styles.ticketRow}>
+                  <Text style={styles.ticketRowLabel}>Walk from you</Text>
+                  <Text style={styles.ticketRowValue}>
+                    {walk.minutes} min · {walk.distanceM < 1000 ? `${walk.distanceM} m` : `${(walk.distanceM / 1000).toFixed(1)} km`}
+                    {walk.source === 'estimate' ? ' (about)' : ''}
+                  </Text>
                 </View>
               )}
-              {!isMember && !closed && (
-                <View style={styles.ticketActions}>
-                  <Pressable
-                    onPress={() => void toggleInterest()}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: interested }}
-                    style={({ pressed }) => [styles.ticketAction, interested && styles.ticketActionOn, pressed && styles.pressedSoft]}
-                  >
-                    <Ionicons name={interested ? 'heart' : 'heart-outline'} size={16} color={interested ? colors.onPrimary : colors.primary} />
-                    <Text style={[styles.ticketActionText, interested && styles.ticketActionTextOn]}>{interested ? "You're interested" : "I'm interested"}</Text>
-                  </Pressable>
-                </View>
-              )}
-              {isMember && (
-                <View style={styles.ticketActions}>
-                  <Pressable
-                    onPress={() => void addToCalendar({ id, title: spark.title, startsAt: spark.startsAt, endsAt: spark.endsAt, location: spark.venueText ?? spark.areaLabel, description: spark.description }).catch(() => Alert.alert('Could not add', 'Try again in a moment.'))}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.ticketAction, pressed && styles.pressedSoft]}
-                  >
-                    <Ionicons name="calendar-outline" size={16} color={colors.primary} />
-                    <Text style={styles.ticketActionText}>Add to calendar</Text>
-                  </Pressable>
-                  {spark.venueText ? (
-                    <Pressable
-                      onPress={() => void openDirections(`${spark.venueText}, ${spark.areaLabel}`).catch(() => Alert.alert('Could not open maps', 'Try again in a moment.'))}
-                      accessibilityRole="button"
-                      style={({ pressed }) => [styles.ticketAction, pressed && styles.pressedSoft]}
-                    >
-                      <Ionicons name="navigate-outline" size={16} color={colors.primary} />
-                      <Text style={styles.ticketActionText}>Directions</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              )}
+              <View style={styles.actionGrid}>
+                {isMember && !isHost && !closed && !spark.myCheckedIn && checkInOpen && (
+                  <ActionTile icon="location-outline" label={checking ? 'Checking in…' : 'Check in'} primary onPress={() => void checkIn()} />
+                )}
+                {extras && isMember && !isHost && !closed && Date.now() >= new Date(spark.startsAt).getTime() - 2 * 3_600_000 && Date.now() < new Date(spark.endsAt).getTime() && (
+                  <ActionTile icon={extras.onMyWay ? 'navigate' : 'navigate-outline'} label={extras.onMyWay ? 'On my way' : 'I’m on my way'} active={extras.onMyWay} onPress={() => void toggleOnWay()} />
+                )}
+                {extras && isMember && !isHost && !closed && Date.now() >= new Date(spark.startsAt).getTime() - 2 * 3_600_000 && Date.now() < new Date(spark.endsAt).getTime() + 3_600_000 && (
+                  <ActionTile icon={safety ? 'shield-checkmark' : 'shield-outline'} label={safety ? 'Stop sharing' : 'Share location'} active={!!safety} onPress={() => void (safety ? stopSafety() : startSafety())} />
+                )}
+                {extras && isMember && !isHost && !closed && extras.isSeries && (
+                  <ActionTile icon={extras.seriesSubscribed ? 'notifications' : 'notifications-outline'} label={extras.seriesSubscribed ? 'Notifying you' : 'Notify me'} active={extras.seriesSubscribed} onPress={() => void toggleSeries()} />
+                )}
+                {isHost && !closed && (
+                  <ActionTile icon="options-outline" label="Host tools" badge={rsvps ? rsvps.going + rsvps.maybe : undefined} onPress={() => navigation.navigate('HostTools', { id, title: spark.title })} />
+                )}
+                {!isMember && !closed && (
+                  <ActionTile icon={interested ? 'heart' : 'heart-outline'} label={interested ? 'Interested' : 'I’m interested'} active={interested} onPress={() => void toggleInterest()} />
+                )}
+                {isMember && (
+                  <ActionTile icon="calendar-outline" label="Calendar" onPress={() => void addToCalendar({ id, title: spark.title, startsAt: spark.startsAt, endsAt: spark.endsAt, location: spark.venueText ?? spark.areaLabel, description: spark.description ?? '' })} />
+                )}
+                {isMember && spark.venueText ? (
+                  <ActionTile icon="navigate-outline" label="Directions" onPress={() => void openDirections(`${spark.venueText}, ${spark.areaLabel}`).catch(() => Alert.alert('Could not open maps', 'Try again in a moment.'))} />
+                ) : null}
+              </View>
             </View>
           </View>
 
@@ -465,6 +690,35 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
                     </View>
                   </View>
                 ))}
+            </View>
+          </View>
+        )}
+        {recap && (
+          <View style={styles.reviewsWrap}>
+            <Text style={styles.heading}>Your recap</Text>
+            <View style={styles.reviewCard}>
+              <Text style={styles.reviewText}>
+                {recap.cameCount} came · {recap.minutes} minutes together · {recap.yourSparksThisMonth} Spark{recap.yourSparksThisMonth === 1 ? '' : 's'} this month
+              </Text>
+              {recap.people.map((p) => (
+                <View key={p.userId} style={styles.presenceRow}>
+                  <Text style={styles.reviewText} numberOfLines={1}>
+                    {p.displayName ?? 'Someone'}{p.kudos > 0 ? ` · ${p.kudos} kudos` : ''}
+                  </Text>
+                  <Pressable onPress={() => void toggleKudos(p.userId, p.mine)} accessibilityRole="button" style={[styles.presenceBtn, p.mine && styles.presenceBtnOn]}>
+                    <Text style={[styles.presenceText, p.mine && styles.presenceTextOn]}>{p.mine ? 'Kudos given' : 'Give kudos'}</Text>
+                  </Pressable>
+                  {p.touch === 'connected' ? (
+                    <Text style={styles.touchDone}>Connected</Text>
+                  ) : p.touch === 'pending' ? (
+                    <Text style={styles.touchDone}>Requested</Text>
+                  ) : (
+                    <Pressable onPress={() => void keepInTouch(p.userId)} accessibilityRole="button" style={styles.presenceBtn}>
+                      <Text style={styles.presenceText}>Keep in touch</Text>
+                    </Pressable>
+                  )}
+                </View>
+              ))}
             </View>
           </View>
         )}
@@ -529,11 +783,7 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
         ) : isMember ? (
           <>
             <Action label="Leave" danger busy={busy} onPress={leave} />
-            {checkInOpen && !spark.myCheckedIn ? (
-              <Action label={checking ? '…' : 'Check in'} primary busy={checking} onPress={checkIn} />
-            ) : (
-              <Action label="Open chat" primary onPress={() => navigation.navigate('Chat', { id, title: spark.title })} />
-            )}
+            <Action label="Open chat" primary onPress={() => navigation.navigate('Chat', { id, title: spark.title })} />
           </>
         ) : isWaiting ? (
           <Action label={spark.myStatus === 'requested' ? 'Requested' : spark.myWaitPosition ? `Waitlist #${spark.myWaitPosition}` : 'Waitlisted'} disabled />
@@ -614,6 +864,35 @@ const styles = StyleSheet.create({
   circle: { position: 'absolute', top: 58, width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', shadowColor: colors.dark, shadowOpacity: 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
   circleLeft: { position: 'absolute', top: 58, left: space.xl },
   circleRight: { right: space.lg },
+  actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
+  tile: { width: '48.5%', height: 48, borderRadius: radius.lg, backgroundColor: colors.bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: space.sm },
+  tilePrimary: { backgroundColor: colors.primary },
+  tileActive: { backgroundColor: colors.primarySoft },
+  tileText: { fontSize: 14, fontWeight: '700', color: colors.ink, flexShrink: 1 },
+  tileTextPrimary: { color: colors.onPrimary },
+  tileBadge: { fontSize: 12, fontWeight: '800', color: colors.onPrimary, backgroundColor: colors.primary, paddingHorizontal: 6, borderRadius: radius.pill, overflow: 'hidden' },
+  hostBadge: { fontSize: 12, fontWeight: '800', color: colors.onPrimary, backgroundColor: colors.primary, paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.pill, overflow: 'hidden' },
+  htBackdrop: { flex: 1, backgroundColor: 'rgba(14,23,20,0.4)' },
+  htSheet: { backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: space.xl, paddingTop: space.sm, gap: space.sm },
+  htGrabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.chip, marginBottom: space.sm },
+  htTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginBottom: space.xs },
+  htStats: { flexDirection: 'row', gap: space.sm, marginBottom: space.sm },
+  htRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  htRowText: { flex: 1, fontSize: 16, fontWeight: '600', color: colors.ink },
+  htCancel: { alignSelf: 'center', paddingVertical: space.md, marginTop: space.xs },
+  htCancelText: { fontSize: 15, fontWeight: '700', color: colors.danger },
+  hostCard: { marginTop: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.bg, gap: space.sm },
+  hostTitle: { fontSize: 13, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
+  hostStats: { flexDirection: 'row', gap: space.sm },
+  hostStat: { flex: 1, alignItems: 'center', paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: colors.surface },
+  hostStatValue: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  hostStatLabel: { fontSize: 11, fontWeight: '600', color: colors.muted, marginTop: 2 },
+  hostButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  hostCancel: { alignSelf: 'center', paddingVertical: space.xs },
+  hostCancelText: { fontSize: 14, fontWeight: '700', color: colors.danger },
+  hostButton: { width: '48%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
+  hostButtonText: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: 52, paddingBottom: space.sm, backgroundColor: colors.bg },
   topCircle: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   topTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
@@ -670,6 +949,10 @@ const styles = StyleSheet.create({
   qrPrimaryText: { fontSize: 16, fontWeight: '800', color: colors.onPrimary },
   qrClose: { height: 40, alignItems: 'center', justifyContent: 'center' },
   qrCloseText: { fontSize: 15, fontWeight: '700', color: colors.muted },
+  accessRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
+  accessTag: { paddingHorizontal: 10, height: 30, borderRadius: radius.pill, backgroundColor: colors.bg, justifyContent: 'center' },
+  accessTagText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  touchDone: { fontSize: 12, fontWeight: '700', color: colors.primary, alignSelf: 'center' },
   presenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.sm, gap: space.sm },
   presenceBtns: { flexDirection: 'row', gap: 6 },
   presenceBtn: { height: 32, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },

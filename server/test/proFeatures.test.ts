@@ -27,7 +27,7 @@ function sparkBody(overrides: Record<string, unknown> = {}) {
     address: '',
     startsAt: hours(3).toISOString(),
     durationMin: 60,
-    capacity: 6,
+    capacity: 5,
     joinMode: 'instant',
     skill: 'any',
     audience: 'everyone',
@@ -39,13 +39,13 @@ const create = (cookie: string, overrides: Record<string, unknown> = {}) =>
   t.app.inject({ method: 'POST', url: '/api/sparks', headers: { cookie }, payload: sparkBody(overrides) });
 
 describe('Host Pro limits', () => {
-  it('caps a free host at 8 people and a Pro host at 30', async () => {
+  it('caps a free host at 5 people and a Pro host at 30', async () => {
     const free = await t.login('+919800000001', 'Free');
     const pro = await t.login('+919800000002', 'Pro');
     await makePro(t.deps.db, pro.userId);
-    const tooMany = await create(free.cookie, { capacity: 9 });
+    const tooMany = await create(free.cookie, { capacity: 6 });
     expect(tooMany.json().code).toBe('capacity_over_plan');
-    expect((await create(free.cookie, { capacity: 8 })).statusCode).toBe(201);
+    expect((await create(free.cookie, { capacity: 5 })).statusCode).toBe(201);
     expect((await create(pro.cookie, { capacity: 30 })).statusCode).toBe(201);
   });
 

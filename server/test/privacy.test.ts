@@ -27,7 +27,7 @@ async function createAsHost() {
       venueText: VENUE,
       startsAt: new Date(Date.now() + 3_600_000).toISOString(),
       durationMin: 60,
-      capacity: 6,
+      capacity: 5,
       joinMode: 'approval',
     },
   });

@@ -16,7 +16,7 @@ export function EditSparkScreen({ route, navigation }: RootProps<'EditSpark'>) {
   const [note, setNote] = useState('');
   const [venue, setVenue] = useState('');
   const [address, setAddress] = useState('');
-  const [capacity, setCapacity] = useState(6);
+  const [capacity, setCapacity] = useState(5);
   const [joined, setJoined] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

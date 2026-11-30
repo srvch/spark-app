@@ -19,14 +19,20 @@ export interface ChatState {
   closedReason: 'cancelled' | 'ended' | null;
 }
 
+export const REACTIONS = ['❤️', '😂', '👍', '🔥', '😮', '🎉'] as const;
+
 export interface ChatMessage {
   id: string;
   seq: number;
+  /** Reactions on the message: how many of each, and which one the viewer chose. */
+  reactions?: { counts: Record<string, number>; mine: string | null };
   userId: string;
   displayName: string | null;
   body: string;
   hidden?: boolean;
   announcement?: boolean;
+  /** How many other people have read this message. */
+  readCount?: number;
   createdAt: string;
 }
 
@@ -54,6 +60,19 @@ export async function access(deps: Deps, userId: string, sparkId: string, now = 
   return { title: r.title, hostId: r.host_id, open: closedReason === null, closedReason };
 }
 
+/** The read count of each message, as a column: how many other people are at or past it. */
+const READS = `(SELECT count(*)::int FROM chat_reads cr WHERE cr.spark_id = m.spark_id AND cr.read_seq >= m.seq AND cr.user_id <> m.user_id) AS read_count`;
+
+/** Records that the viewer has read the chat up to a message. Never goes backwards. */
+export async function markRead(deps: Deps, userId: string, sparkId: string, seq: number): Promise<void> {
+  await access(deps, userId, sparkId);
+  await deps.db.query(
+    `INSERT INTO chat_reads (spark_id, user_id, read_seq) VALUES ($1, $2, $3)
+     ON CONFLICT (spark_id, user_id) DO UPDATE SET read_seq = GREATEST(chat_reads.read_seq, EXCLUDED.read_seq), updated_at = now()`,
+    [sparkId, userId, seq],
+  );
+}
+
 export async function listMessages(
   deps: Deps,
   userId: string,
@@ -62,31 +81,48 @@ export async function listMessages(
 ): Promise<ChatState & { messages: ChatMessage[] }> {
   const a = await access(deps, userId, sparkId);
   const hideBlocked = `NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = $1 AND b.blocked_id = m.user_id) OR (b.blocker_id = m.user_id AND b.blocked_id = $1))`;
+  // How many others have read this message: their read position is at or past it.
   const { rows } =
     q.after !== undefined
       ? await deps.db.query(
-          `SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.hidden_at, m.announcement, m.created_at FROM messages m JOIN users u ON u.id = m.user_id
+          `SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.hidden_at, m.announcement, m.created_at, ${READS} FROM messages m JOIN users u ON u.id = m.user_id
            WHERE m.spark_id = $2 AND m.seq > $3 AND ${hideBlocked} ORDER BY m.seq ASC LIMIT $4`,
           [userId, sparkId, q.after, q.limit],
         )
       : await deps.db.query(
           `SELECT * FROM (
-             SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.hidden_at, m.announcement, m.created_at FROM messages m JOIN users u ON u.id = m.user_id
+             SELECT m.id, m.seq, m.user_id, u.display_name, m.body, m.hidden_at, m.announcement, m.created_at, ${READS} FROM messages m JOIN users u ON u.id = m.user_id
              WHERE m.spark_id = $2 AND ${hideBlocked} ORDER BY m.seq DESC LIMIT $3
            ) latest ORDER BY seq ASC`,
           [userId, sparkId, q.limit],
         );
+  const ids = rows.map((r) => r.id);
+  const reactionRows = ids.length
+    ? (await deps.db.query('SELECT message_id, user_id, emoji FROM message_reactions WHERE message_id = ANY($1::uuid[])', [ids])).rows
+    : [];
+  const reactionsFor = (id: string) => {
+    const counts: Record<string, number> = {};
+    let mine: string | null = null;
+    for (const r of reactionRows) {
+      if (r.message_id !== id) continue;
+      counts[r.emoji] = (counts[r.emoji] ?? 0) + 1;
+      if (r.user_id === userId) mine = r.emoji;
+    }
+    return { counts, mine };
+  };
   return {
     open: a.open,
     closedReason: a.closedReason,
     messages: rows.map((r) => ({
       id: r.id,
       seq: Number(r.seq),
+      reactions: reactionsFor(r.id),
       userId: r.user_id,
       displayName: r.display_name,
       body: r.hidden_at ? '' : r.body,
       ...(r.hidden_at ? { hidden: true } : {}),
       ...(r.announcement ? { announcement: true } : {}),
+      readCount: Number(r.read_count),
       createdAt: new Date(r.created_at).toISOString(),
     })),
   };

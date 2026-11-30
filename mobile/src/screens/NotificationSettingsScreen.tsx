@@ -21,7 +21,7 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
   },
   {
     title: 'Reminders',
-    rows: [{ key: 'notifyReminders', label: 'Before a Spark starts', hint: 'A reminder an hour and fifteen minutes before, and a request to rate a Spark after it ends.' }],
+    rows: [{ key: 'notifyReminders', label: 'Before a Spark starts', hint: 'A reminder a day, an hour and 15 minutes before a Spark starts, and a request to rate a Spark after it ends.' }],
   },
   {
     title: 'People',

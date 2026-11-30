@@ -2,7 +2,7 @@ import type { Deps } from '../../deps';
 import { withNotifications, type NotificationType } from '../notifications/service';
 
 interface Window {
-  kind: Extract<NotificationType, 'reminder_60' | 'reminder_15'>;
+  kind: Extract<NotificationType, 'reminder_day' | 'reminder_60' | 'reminder_15'>;
   /** Send when the Spark starts more than `fromMin` and at most `toMin` minutes from now. */
   fromMin: number;
   toMin: number;
@@ -10,6 +10,7 @@ interface Window {
 
 // A late "in 1 hour" is skipped once the Spark is under 30 minutes away: the 15-minute reminder covers it.
 const WINDOWS: Window[] = [
+  { kind: 'reminder_day', fromMin: 1380, toMin: 1440 },
   { kind: 'reminder_60', fromMin: 30, toMin: 60 },
   { kind: 'reminder_15', fromMin: 0, toMin: 15 },
 ];

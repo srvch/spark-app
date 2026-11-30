@@ -2,8 +2,8 @@ import type { Db } from '../db';
 
 /** The limits each plan gets. Change numbers here, and they apply everywhere. */
 export const PLAN_LIMITS = {
-  free: { capacity: 8, leadMs: 24 * 3_600_000, activeHosted: 2, repeatingSeries: 0, interestsPerDay: 3, featuredPerMonth: 0, insights: false },
-  pro: { capacity: 30, leadMs: 7 * 86_400_000, activeHosted: 10, repeatingSeries: 3, interestsPerDay: 20, featuredPerMonth: 1, insights: true },
+  free: { capacity: 5, leadMs: 24 * 3_600_000, createdPerDay: 1, repeatingSeries: 0, interestsPerDay: 3, featuredPerMonth: 0, insights: false },
+  pro: { capacity: 30, leadMs: 7 * 86_400_000, createdPerDay: 30, repeatingSeries: 3, interestsPerDay: 20, featuredPerMonth: 1, insights: true },
 } as const;
 
 export type Plan = keyof typeof PLAN_LIMITS;

@@ -36,12 +36,13 @@ export async function createSpark(deps: Deps, hostId: string, input: SparkInput,
       throw new AppError(422, 'capacity_over_plan', `Free hosts can set up to ${PLAN_LIMITS.free.capacity} people. Host Pro allows up to ${PLAN_LIMITS.pro.capacity}.`);
     }
     await assertNotSuspended(c, hostId);
+    // Sparks made in the last 24 hours. Repeats from a series do not count, since the host set those up once.
     const { rows: counts } = await c.query(
-      `SELECT count(*)::int AS n FROM sparks WHERE host_id = $1 AND status = 'active' AND ends_at > $2`,
+      `SELECT count(*)::int AS n FROM sparks WHERE host_id = $1 AND series_id IS NULL AND created_at > $2::timestamptz - interval '24 hours'`,
       [hostId, now],
     );
-    if (counts[0].n >= limits.activeHosted) {
-      throw new AppError(429, 'host_limit', `You can host up to ${limits.activeHosted} active Sparks on your plan`);
+    if (counts[0].n >= limits.createdPerDay) {
+      throw new AppError(429, 'host_limit', `You can create ${limits.createdPerDay} Spark${limits.createdPerDay === 1 ? '' : 's'} in 24 hours on your plan`);
     }
     if (input.cover && plan !== 'pro') {
       throw new AppError(403, 'pro_required', 'Cover pictures are part of Host Pro');

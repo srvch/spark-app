@@ -75,6 +75,7 @@ export function registerSparkRoutes(app: FastifyInstance, deps: Deps): void {
   app.post('/sparks', { preHandler: requireAuth }, async (req, reply) => {
     const { repeat, ...input } = createSparkRequestSchema.parse(req.body);
     const id = await createSpark(deps, req.userId, input, new Date(), repeat);
+    await deps.db.query('UPDATE sparks SET access_needs = $2 WHERE id = $1', [id, [...new Set(input.accessNeeds ?? [])]]);
     await notifyFollowers(deps, id);
     return reply.status(201).send({ id });
   });

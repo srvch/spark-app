@@ -3,7 +3,7 @@ import type { Redis } from 'ioredis';
 import { z } from 'zod';
 import type { Deps } from '../../deps';
 import { requireAuth, userIdFromToken } from '../../lib/auth';
-import { access, chatChannel, hideMessage, listMembers, listMessages, messageSchema, postMessage } from './service';
+import { access, chatChannel, hideMessage, listMembers, listMessages, markRead, messageSchema, postMessage, REACTIONS } from './service';
 
 const listSchema = z.object({
   after: z.coerce.number().int().min(0).optional(),
@@ -59,6 +59,12 @@ export function registerChatRoutes(app: FastifyInstance, deps: Deps): void {
   });
 
   // The host's broadcast to everyone in the Spark: shown highlighted in chat and pushed to each member.
+  // The viewer has read the chat up to this message. Sent by the app as the chat is on screen.
+  app.post('/sparks/:id/messages/read', { preHandler: requireAuth }, async (req) => {
+    const { seq } = z.object({ seq: z.number().int().min(0).max(1e12) }).parse(req.body);
+    await markRead(deps, req.userId, (req.params as { id: string }).id, seq);
+    return { ok: true };
+  });
   app.post('/sparks/:id/announce', { preHandler: requireAuth }, async (req, reply) => {
     const { body } = messageSchema.parse(req.body);
     const message = await postMessage(deps, req.userId, (req.params as { id: string }).id, body, { announcement: true });
@@ -112,6 +118,25 @@ export function registerChatRoutes(app: FastifyInstance, deps: Deps): void {
   app.get('/sparks/:id/chat/members', { preHandler: requireAuth }, async (req) =>
     listMembers(deps, req.userId, (req.params as { id: string }).id),
   );
+
+  // A quick reaction on a message. One per person: choosing another replaces it, and choosing the same one removes it.
+  const reactSchema = z.object({ emoji: z.enum(REACTIONS) });
+  app.post('/sparks/:id/messages/:msgId/react', { preHandler: requireAuth }, async (req) => {
+    const p = req.params as { id: string; msgId: string };
+    const { emoji } = reactSchema.parse(req.body);
+    await access(deps, req.userId, p.id);
+    const { rows } = await deps.db.query('SELECT emoji FROM message_reactions WHERE message_id = $1 AND user_id = $2', [p.msgId, req.userId]);
+    if (rows[0]?.emoji === emoji) {
+      await deps.db.query('DELETE FROM message_reactions WHERE message_id = $1 AND user_id = $2', [p.msgId, req.userId]);
+      return { mine: null };
+    }
+    await deps.db.query(
+      `INSERT INTO message_reactions (message_id, user_id, emoji) VALUES ($1, $2, $3)
+       ON CONFLICT (message_id, user_id) DO UPDATE SET emoji = EXCLUDED.emoji, created_at = now()`,
+      [p.msgId, req.userId, emoji],
+    );
+    return { mine: emoji };
+  });
 
   app.post('/sparks/:id/messages/:msgId/hide', { preHandler: requireAuth }, async (req) => {
     const p = req.params as { id: string; msgId: string };

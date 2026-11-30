@@ -45,11 +45,35 @@ function toRows(messages: ChatMessage[]): Row[] {
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 /** The Spark's group chat, named after the Spark. Messages refresh every few seconds. */
+/** The quick reactions a person can choose. Must match the server's list. */
+const REACTION_CHOICES = ['❤️', '😂', '👍', '🔥', '😮', '🎉'];
+
 export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
   const { id } = route.params;
   const { me } = useSession();
   const [spark, setSpark] = useState<SparkDetail | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // The message whose reaction choices are open, and the function that sends a reaction.
+  const [reactingTo, setReactingTo] = useState<string | null>(null);
+  async function react(messageId: string, emoji: string) {
+    setReactingTo(null);
+    try {
+      const res = await api<{ mine: string | null }>(`/sparks/${id}/messages/${messageId}/react`, { method: 'POST', body: { emoji } });
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== messageId) return m;
+          const counts = { ...(m.reactions?.counts ?? {}) };
+          const before = m.reactions?.mine ?? null;
+          if (before) counts[before] = (counts[before] ?? 1) - 1;
+          if (res.mine) counts[res.mine] = (counts[res.mine] ?? 0) + 1;
+          for (const k of Object.keys(counts)) if (counts[k] <= 0) delete counts[k];
+          return { ...m, reactions: { counts, mine: res.mine } };
+        }),
+      );
+    } catch (e) {
+      Alert.alert('Could not react', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    }
+  }
   const [closed, setClosed] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
@@ -115,6 +139,16 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
       if (timer) clearTimeout(timer);
     };
   }, [id]);
+
+  // Tell the server how far you have read, so senders can see who has seen their messages. Sent once per new message.
+  const readSent = useRef(0);
+  useEffect(() => {
+    const top = messages.length ? messages[messages.length - 1].seq : 0;
+    if (top > readSent.current && !(messages.length === 0)) {
+      readSent.current = top;
+      void api(`/sparks/${id}/messages/read`, { method: 'POST', body: { seq: top } }).catch(() => undefined);
+    }
+  }, [messages, id]);
 
   // Stay at the newest message, unless the reader scrolled up: then offer a way back.
   useEffect(() => {
@@ -225,12 +259,31 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
               );
             }
             return (
-              <Pressable onLongPress={() => onLongPress(m)} delayLongPress={350} style={[styles.row, mine ? styles.rowMine : styles.rowOther, head && styles.rowHead]}>
+              <Pressable onLongPress={() => onLongPress(m)} onPress={() => setReactingTo(reactingTo === m.id ? null : m.id)} delayLongPress={350} style={[styles.row, mine ? styles.rowMine : styles.rowOther, head && styles.rowHead]}>
                 {!mine && head && <Text style={styles.name}>{m.displayName ?? 'Someone'} · {timeOf(m.createdAt)}</Text>}
                 <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther, m.hidden && styles.bubbleHidden]}>
                   <Text style={[styles.bubbleText, mine && styles.bubbleTextMine, m.hidden && styles.hiddenText]}>{m.hidden ? 'Message removed' : m.body}</Text>
                 </View>
                 {mine && head && <Text style={styles.mineTime}>{timeOf(m.createdAt)}</Text>}
+                {mine && !!m.readCount && <Text style={styles.seenText}>Seen by {m.readCount}</Text>}
+                {!m.hidden && m.reactions && Object.keys(m.reactions.counts).length > 0 && (
+                  <View style={styles.reactionCounts}>
+                    {Object.entries(m.reactions.counts).map(([emoji, n]) => (
+                      <View key={emoji} style={[styles.reactionChip, m.reactions?.mine === emoji && styles.reactionChipMine]}>
+                        <Text style={styles.reactionText}>{emoji} {n}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+                {reactingTo === m.id && !m.hidden && (
+                  <View style={styles.reactionBar}>
+                    {REACTION_CHOICES.map((emoji) => (
+                      <Pressable key={emoji} onPress={() => void react(m.id, emoji)} accessibilityRole="button" accessibilityLabel={`React ${emoji}`} style={styles.reactionPick}>
+                        <Text style={styles.reactionPickText}>{emoji}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
               </Pressable>
             );
           }}
@@ -324,6 +377,14 @@ const styles = StyleSheet.create({
   bubbleText: { fontSize: 16, lineHeight: 22, color: colors.ink },
   bubbleTextMine: { color: colors.onPrimary },
   hiddenText: { fontStyle: 'italic', color: colors.muted },
+  seenText: { fontSize: 11, color: colors.muted, marginTop: 2, alignSelf: 'flex-end' },
+  reactionCounts: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
+  reactionChip: { paddingHorizontal: 8, height: 24, borderRadius: 12, backgroundColor: colors.surface, justifyContent: 'center' },
+  reactionChipMine: { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary },
+  reactionText: { fontSize: 12, color: colors.ink },
+  reactionBar: { flexDirection: 'row', gap: 6, marginTop: 6, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 4, alignSelf: 'flex-start' },
+  reactionPick: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  reactionPickText: { fontSize: 20 },
   mineTime: { fontSize: 12, color: colors.faint, marginTop: 2, marginRight: 4 },
   newPill: { alignSelf: 'center', position: 'absolute', bottom: 92, backgroundColor: colors.surface, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, shadowColor: colors.dark, shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
   newText: { fontSize: 13, fontWeight: '700', color: colors.primary },

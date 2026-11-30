@@ -18,6 +18,7 @@ export interface Me {
   notifySparkUpdates?: boolean;
   notifyInvites?: boolean;
   quietHours?: boolean;
+  freeSlots?: string[];
 }
 
 interface SessionValue {

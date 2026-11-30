@@ -71,7 +71,18 @@ export async function generateDueOccurrences(deps: Deps, now = new Date()): Prom
              AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = $2 AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = $2))`,
           [prev.rows[0].id, s.host_id],
         );
-        for (const r of regulars.rows) notify({ userId: r.id, type: 'series_next', sparkId, sparkTitle: s.title });
+        // People who asked to hear about this series get the news too, even if they did not go last time.
+        const subscribers = await c.query(
+          `SELECT u.id FROM series_subscriptions ss JOIN users u ON u.id = ss.user_id
+           WHERE ss.series_id = $1 AND u.id <> $2 AND u.notify_follows AND u.suspended_at IS NULL`,
+          [id, s.host_id],
+        );
+        const notified = new Set<string>();
+        for (const r of [...regulars.rows, ...subscribers.rows]) {
+          if (notified.has(r.id)) continue;
+          notified.add(r.id);
+          notify({ userId: r.id, type: 'series_next', sparkId, sparkTitle: s.title });
+        }
       }
 
       const left = remaining === null ? null : remaining - 1;

@@ -1,4 +1,5 @@
 import { assertDateOfBirth, profileComplete } from '../../lib/profile';
+const FREE_SLOTS_LIST = ['mon','tue','wed','thu','fri','sat','sun'].flatMap((d) => ['morning','afternoon','evening'].map((p) => `${d}-${p}`));
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors';
@@ -29,6 +30,7 @@ const patchSchema = z
     quietHours: z.boolean(),
     notifySparkUpdates: z.boolean(),
     notifyInvites: z.boolean(),
+    freeSlots: z.array(z.string().max(20)).max(21),
     timezone: z.string().max(64).refine(isValidTimeZone, { message: 'Unknown time zone' }),
     onboarded: z.literal(true),
     dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
@@ -121,7 +123,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.get('/me', { preHandler: requireAuth }, async (req) => {
-    const { rows } = await deps.db.query('SELECT id, notify_spark_updates, notify_invites, to_char(date_of_birth, \'YYYY-MM-DD\') AS dob, terms_accepted_at IS NOT NULL AS terms, gender, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone, avatar, deleted_at, interests, prompts, plan, plan_until FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT id, notify_spark_updates, notify_invites, free_slots, to_char(date_of_birth, \'YYYY-MM-DD\') AS dob, terms_accepted_at IS NOT NULL AS terms, gender, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone, avatar, deleted_at, interests, prompts, plan, plan_until FROM users WHERE id = $1', [req.userId]);
     if (!rows[0] || rows[0].deleted_at) throw new AppError(401, 'unauthenticated', 'Sign in required');
     return {
       userId: rows[0].id,
@@ -133,6 +135,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       notifyFollows: rows[0].notify_follows,
       notifySparkUpdates: rows[0].notify_spark_updates,
       notifyInvites: rows[0].notify_invites,
+      freeSlots: rows[0].free_slots ?? [],
       bio: rows[0].bio,
       avatar: rows[0].avatar,
       dateOfBirth: rows[0].dob,
@@ -193,6 +196,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   app.patch('/me', { preHandler: requireAuth }, async (req) => {
     const p = patchSchema.parse(req.body);
     if (p.dateOfBirth !== undefined) assertDateOfBirth(p.dateOfBirth);
+    if (p.freeSlots !== undefined) {
+      const allowed = new Set(FREE_SLOTS_LIST);
+      if (p.freeSlots.some((x) => !allowed.has(x))) throw new AppError(422, 'invalid_slot', 'Pick days and parts of the day from the list');
+      await deps.db.query('UPDATE users SET free_slots = $2 WHERE id = $1', [req.userId, p.freeSlots]);
+    }
     await deps.db.query(
       `UPDATE users SET
          display_name = COALESCE($2, display_name),

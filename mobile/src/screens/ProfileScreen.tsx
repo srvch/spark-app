@@ -22,6 +22,7 @@ type Me = {
   notifyReminders: boolean;
   notifyChat: boolean;
   notifyFollows: boolean;
+  freeSlots?: string[];
   interests?: string[];
   prompts?: { key: string; answer: string }[];
 };
@@ -84,6 +85,16 @@ export function ProfileScreen() {
       Alert.alert('Host Pro is on', 'Your 14-day free trial has started.');
     } catch (e) {
       Alert.alert('Could not start the trial', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    }
+  }
+
+  // A private calendar link: the phone's calendar app keeps the Sparks you are in up to date.
+  async function subscribeCalendar() {
+    try {
+      const { url } = await api<{ url: string }>('/me/calendar-link', { method: 'POST' });
+      await Linking.openURL(url);
+    } catch (e) {
+      Alert.alert('Could not add the calendar', e instanceof ApiError ? e.message : 'Try again in a moment.');
     }
   }
 
@@ -291,6 +302,14 @@ export function ProfileScreen() {
           <Stat label="Upcoming" value={stats.upcoming} />
         </View>
 
+        <Pressable onPress={() => nav.navigate('Plans')} accessibilityRole="button" accessibilityLabel="Compare plans" style={styles.plansBanner}>
+          <View style={styles.plansBannerText}>
+            <Text style={styles.plansBannerTitle}>{isPro ? 'Your plan: Host Pro' : 'Compare plans'}</Text>
+            <Text style={styles.plansBannerSub}>See what Free and Host Pro include, and the price</Text>
+          </View>
+          <Text style={styles.plansBannerGo}>›</Text>
+        </Pressable>
+
         <Section label="Host Pro">
           <View style={styles.proCard}>
             <Text style={styles.proTitle}>{isPro ? 'Host Pro is on' : planState.info?.trialAvailable || planState.info?.paymentsReady ? 'Host Pro' : 'Host Pro · coming soon'}</Text>
@@ -331,6 +350,9 @@ export function ProfileScreen() {
         </Section>
 
         <Section label="Your Sparks">
+          <Row label="Saved Sparks" value="Open" onPress={() => nav.navigate('Saved')} first />
+          <Row label="When you're usually free" value={`${me.freeSlots?.length ?? 0} times`} onPress={() => nav.navigate('FreeTime')} />
+          <Row label="Calendar subscription" value="Subscribe" onPress={() => void subscribeCalendar()} />
           <Row label="Your chats" value="Open" onPress={() => nav.navigate('Tabs', { screen: 'Chats' } as never)} first />
           <Row label="Sparks you host" value={`${stats.hosted}`} />
         </Section>
@@ -469,6 +491,11 @@ function ToggleRow({ label, value, onChange, first }: { label: string; value: bo
 }
 
 const styles = StyleSheet.create({
+  plansBanner: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.primary, borderRadius: radius.lg, padding: space.lg, marginBottom: space.md },
+  plansBannerText: { flex: 1, gap: 2 },
+  plansBannerTitle: { fontSize: 17, fontWeight: '800', color: colors.onPrimary },
+  plansBannerSub: { fontSize: 13, color: colors.onPrimary, opacity: 0.85 },
+  plansBannerGo: { fontSize: 28, fontWeight: '700', color: colors.onPrimary },
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   body: { paddingHorizontal: space.xl, paddingBottom: 60, gap: space.lg },

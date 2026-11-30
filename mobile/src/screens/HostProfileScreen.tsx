@@ -19,6 +19,7 @@ type PublicProfile = {
   hostedCount: number;
   attendedCount: number;
   reliability: { attended: number; noShows: number };
+  trust?: { phoneVerified: boolean; hasPhoto: boolean; adultConfirmed: boolean; hostRating: { average: number; count: number } | null };
   followerCount: number;
   iFollow: boolean;
   upcoming: SparkSummary[];
@@ -115,6 +116,15 @@ export function HostProfileScreen({ route }: RootProps<'HostProfile'>) {
             <Text style={styles.since}>Member since {since}</Text>
           </View>
           {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+          {profile.trust && (
+            <View style={styles.trustCard}>
+              <Text style={styles.trustTitle}>Trust</Text>
+              <TrustRow ok={profile.trust.phoneVerified} label="Phone verified" />
+              <TrustRow ok={profile.trust.hasPhoto} label="Photo added" />
+              <TrustRow ok={profile.trust.adultConfirmed} label="Confirmed 18 or older" />
+              <TrustRow ok={profile.trust.hostRating !== null} label={profile.trust.hostRating ? `Rated ${profile.trust.hostRating.average.toFixed(1)} ★ by ${profile.trust.hostRating.count} ${profile.trust.hostRating.count === 1 ? 'person' : 'people'} who came` : 'No ratings as a host yet'} />
+            </View>
+          )}
           {profile.badges && profile.badges.length > 0 && (
             <View style={styles.badgeRow}>
               {profile.badges.map((b) => (
@@ -193,7 +203,22 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** One check in the trust card. */
+function TrustRow({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <View style={styles.trustRow}>
+      <Ionicons name={ok ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={ok ? colors.primary : colors.faint} />
+      <Text style={[styles.trustLabel, !ok && styles.trustLabelOff]}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  trustCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.sm, marginTop: space.md },
+  trustTitle: { fontSize: 13, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
+  trustRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  trustLabel: { flex: 1, fontSize: 15, color: colors.ink },
+  trustLabelOff: { color: colors.muted },
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   content: { paddingHorizontal: space.lg, paddingBottom: 60, gap: space.md },

@@ -44,6 +44,10 @@ export interface SparkDetail extends Omit<SparkSummary, 'distanceM'> {
 export interface ChatMessage {
   id: string;
   seq: number;
+  /** Quick reactions: how many of each emoji, and the one this person chose. */
+  reactions?: { counts: Record<string, number>; mine: string | null };
+  /** How many others have read this message. */
+  readCount?: number;
   userId: string;
   displayName: string | null;
   body: string;

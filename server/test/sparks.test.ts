@@ -18,7 +18,7 @@ const body = (over: Record<string, unknown> = {}) => ({
   venueText: 'Near the bandstand',
   startsAt: inHours(2),
   durationMin: 60,
-  capacity: 6,
+  capacity: 5,
   joinMode: 'instant',
   ...over,
 });
@@ -93,18 +93,18 @@ describe('create Spark', () => {
     delete (payload as Record<string, unknown>).capacity;
     const res = await t.app.inject({ method: 'POST', url: '/api/sparks', headers: { cookie: a.cookie }, payload });
     const { rows } = await t.deps.db.query('SELECT capacity FROM sparks WHERE id = $1', [res.json().id]);
-    expect(rows[0].capacity).toBe(6);
+    expect(rows[0].capacity).toBe(5);
   });
 
-  it('limits a free host to 2 active Sparks, and a Pro host to 10', async () => {
+  it('limits a free host to 1 Spark in 24 hours, and a Pro host to 30', async () => {
     const a = await t.login('+919876543210', 'Asha');
-    for (let i = 0; i < 2; i++) expect((await create(a.cookie)).statusCode).toBe(201);
+    expect((await create(a.cookie)).statusCode).toBe(201);
     const third = await create(a.cookie);
     expect(third.statusCode).toBe(429);
     expect(third.json().code).toBe('host_limit');
     const pro = await t.login('+919876543211', 'Pro Host');
     await makePro(t.deps.db, pro.userId);
-    for (let i = 0; i < 10; i++) expect((await create(pro.cookie)).statusCode).toBe(201);
+    for (let i = 0; i < 30; i++) expect((await create(pro.cookie)).statusCode).toBe(201);
     expect((await create(pro.cookie)).json().code).toBe('host_limit');
   });
 

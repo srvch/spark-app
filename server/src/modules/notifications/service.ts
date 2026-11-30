@@ -18,7 +18,8 @@ export type NotificationType =
   | 'series_next'
   | 'waitlist_promoted'
   | 'spark_invite'
-  | 'rate_spark';
+  | 'rate_spark'
+  | 'reminder_day';
 
 export interface NotificationInput {
   userId: string;
@@ -39,6 +40,7 @@ const TITLES: Record<NotificationType, string> = {
   chat_message: 'New messages in a Spark',
   reminder_60: 'A Spark starts in 1 hour',
   reminder_15: 'A Spark starts in 15 minutes',
+  reminder_day: 'A Spark you are going to starts tomorrow',
   followed_spark: 'A new Spark from someone you follow',
   series_next: 'Your regular Spark is on again',
   waitlist_promoted: 'A place opened up: you are in',
@@ -51,6 +53,7 @@ const TITLE_WITH_SPARK: Partial<Record<NotificationType, (sparkTitle: string) =>
   chat_message: (t) => `New messages in ${t}`,
   reminder_60: (t) => `Starts in 1 hour: ${t}`,
   reminder_15: (t) => `Starts in 15 minutes: ${t}`,
+  reminder_day: (t) => `Tomorrow: ${t}`,
   followed_spark: (t) => `New Spark: ${t}`,
   series_next: (t) => `On again: ${t}`,
   waitlist_promoted: (t) => `You're in: ${t}`,
@@ -98,6 +101,7 @@ export function wantsPush(p: PushPrefs, type: NotificationType): boolean {
       return p.notify_chat;
     case 'reminder_60':
     case 'reminder_15':
+    case 'reminder_day':
     case 'rate_spark':
       return p.notify_reminders;
     case 'followed_spark':

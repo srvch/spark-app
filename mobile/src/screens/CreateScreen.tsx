@@ -47,7 +47,7 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
   const [venue, setVenue] = useState('');
   const [address, setAddress] = useState('');
   const [duration, setDuration] = useState(60);
-  const [capacity, setCapacity] = useState(6);
+  const [capacity, setCapacity] = useState(5);
   const [approval, setApproval] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   // 0 = once; 4, 8, 12 = repeat weekly for that many weeks; -1 = weekly until the host stops it
@@ -384,7 +384,23 @@ function Row({ label, children, error, first }: { label: string; children: React
   );
 }
 
+/** What a host can say a Spark is good for. Shown on the Spark, so people can plan. */
+export const ACCESS_OPTIONS = [
+  { key: 'step_free', label: 'Step-free access' },
+  { key: 'wheelchair', label: 'Wheelchair friendly' },
+  { key: 'quiet', label: 'Quiet' },
+  { key: 'loud', label: 'Lively and loud' },
+  { key: 'pet_friendly', label: 'Pet friendly' },
+  { key: 'low_light', label: 'Low light' },
+  { key: 'parking', label: 'Parking nearby' },
+] as const;
+
 const styles = StyleSheet.create({
+  accessWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  accessChip: { paddingHorizontal: 12, height: 36, borderRadius: radius.pill, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  accessChipOn: { backgroundColor: colors.primary },
+  accessText: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  accessTextOn: { color: colors.onPrimary },
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: space.xl, paddingTop: space.sm, gap: space.md, paddingBottom: 170 },
   section: { gap: space.xs },

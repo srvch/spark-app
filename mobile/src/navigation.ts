@@ -4,7 +4,7 @@ import type { Place } from './types';
 
 export type RootStackParamList = {
   Tabs: undefined;
-  Spark: { id: string; title?: string; justCreated?: boolean };
+  Spark: { id: string; title?: string; justCreated?: boolean; cancelPrompt?: number };
   Chat: { id: string; title?: string };
   ChatInfo: { id: string };
   Inbox: undefined;
@@ -16,6 +16,12 @@ export type RootStackParamList = {
   EditSpark: { id: string };
   AdminReports: undefined;
   AdminCrashes: undefined;
+  Saved: undefined;
+  People: { id: string };
+  HostTools: { id: string; title?: string };
+  FreeTime: undefined;
+  Plans: undefined;
+  Mystery: undefined;
   NotificationSettings: undefined;
   HostProfile: { id: string; name?: string };
   Create: { startsAt?: string; place?: Place; category?: Category } | undefined;

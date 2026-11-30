@@ -1,3 +1,9 @@
+import { registerMysteryRoutes } from './modules/mystery/routes';
+import { registerAvailabilityRoutes, registerSafetyPage } from './modules/availability/routes';
+import { registerInviteApi, registerInvitePage } from './modules/invites/routes';
+import { registerRecapRoutes } from './modules/features/recap';
+import { registerWalkRoute } from './modules/features/walk';
+import { registerFeatureRoutes } from './modules/features/routes';
 import { registerPaymentPage } from './modules/pro/paymentPage';
 import { registerPaymentRoutes } from './modules/pro/payments';
 import { registerPlanPage } from './modules/engage/planPage';
@@ -61,6 +67,8 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
   registerSharePage(app, deps);
   registerPlanPage(app, deps);
   registerPaymentPage(app, deps);
+  registerInvitePage(app, deps);
+  registerSafetyPage(app, deps);
 
   await app.register(
     async (api) => {
@@ -72,6 +80,12 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
       registerSafetyRoutes(api, deps);
       registerUserRoutes(api, deps);
       registerReviewRoutes(api, deps);
+      registerFeatureRoutes(api, deps);
+      registerWalkRoute(api, deps);
+      registerRecapRoutes(api, deps);
+      registerInviteApi(api, deps);
+      registerAvailabilityRoutes(api, deps);
+      registerMysteryRoutes(api, deps);
       registerFollowRoutes(api, deps);
       registerHostingRoutes(api, deps);
       registerFeedbackRoutes(api, deps);

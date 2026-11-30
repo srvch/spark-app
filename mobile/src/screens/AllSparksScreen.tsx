@@ -8,7 +8,7 @@ import { colors, radius, space } from '../theme';
 import type { SparkSummary } from '../types';
 import { SparkCard } from '../components/SparkCard';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { DEFAULT_FILTERS, FilterSheet, type Filters } from './BrowseScreen';
+import { DEFAULT_FILTERS, FeaturedCard, FilterSheet, type Filters } from './BrowseScreen';
 
 /**
  * Every Spark near you, opened from "See all" on Browse. Type to narrow by name, place or category,
@@ -141,7 +141,7 @@ export function AllSparksScreen({
         keyExtractor={(s) => s.id}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => <SparkCard spark={item} onPress={() => navigation.navigate('Spark', { id: item.id, title: item.title })} />}
+        renderItem={({ item }) => <FeaturedCard spark={item} onPress={() => navigation.navigate('Spark', { id: item.id, title: item.title })} />}
         ListHeaderComponent={header}
         onEndReached={() => {
           if (hasMore && !loadingMore) void loadPage(false);

@@ -34,6 +34,12 @@ import { FirstRunTour } from './src/components/FirstRunTour';
 import { setTarget } from './src/tour/targets';
 import { AdminReportsScreen } from './src/screens/AdminReportsScreen';
 import { AdminCrashesScreen } from './src/screens/AdminCrashesScreen';
+import { SavedSparksScreen } from './src/screens/SavedSparksScreen';
+import { PeopleScreen } from './src/screens/PeopleScreen';
+import { HostToolsScreen } from './src/screens/HostToolsScreen';
+import { FreeTimeScreen } from './src/screens/FreeTimeScreen';
+import { MysterySparkScreen } from './src/screens/MysterySparkScreen';
+import { PlansScreen } from './src/screens/PlansScreen';
 import { NotificationSettingsScreen } from './src/screens/NotificationSettingsScreen';
 import { AreaPickerScreen } from './src/screens/AreaPickerScreen';
 import { TravelPlanScreen } from './src/screens/TravelPlanScreen';
@@ -127,6 +133,12 @@ function Root() {
       <Stack.Screen name="EditSpark" component={EditSparkScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AdminReports" component={AdminReportsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AdminCrashes" component={AdminCrashesScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Saved" component={SavedSparksScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="People" component={PeopleScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="FreeTime" component={FreeTimeScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Plans" component={PlansScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Mystery" component={MysterySparkScreen} options={{ headerShown: false, animation: 'fade', gestureEnabled: false }} />
+      <Stack.Screen name="HostTools" component={HostToolsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="MySparks" component={MySparksScreen} options={{ headerShown: false }} />
       <Stack.Screen name="HostProfile" component={HostProfileScreen} options={{ headerShown: false }} />

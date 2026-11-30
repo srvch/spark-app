@@ -11,6 +11,7 @@ import type { RootStackParamList } from '../navigation';
 import { colors, isDark, radius, space } from '../theme';
 import type { SparkSummary } from '../types';
 import { distanceLabel, formatWhen } from '../components/SparkCard';
+import { SparkArt } from '../components/SparkArt';
 import { useNotifications } from '../notifications';
 import { setBrowsePlace, useBrowsePlace } from '../areaStore';
 import { tripRange, type Trip } from '../trip';
@@ -80,6 +81,15 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sparks, setSparks] = useState<SparkSummary[] | null>(null);
+  // Sparks that start when you are usually free. Only shown when you have set your free times.
+  const [freeTime, setFreeTime] = useState<{ id: string; title: string; areaLabel: string; startsAt: string; spotsLeft: number }[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void api<{ items: { id: string; title: string; areaLabel: string; startsAt: string; spotsLeft: number }[] }>(`/me/free-time-sparks?lat=${point.lat}&lng=${point.lng}&radiusM=${filters.radiusKm * 1000}`)
+      .then((r) => { if (alive) setFreeTime(r.items); })
+      .catch(() => { if (alive) setFreeTime([]); });
+    return () => { alive = false; };
+  }, [point, filters.radiusKm]);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -188,6 +198,15 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
 
   // Coming back to this tab: pick up Sparks joined or left elsewhere, and my own list.
   const [trip, setTrip] = useState<Trip | null>(null);
+  // Once today's surprise has been used, its card is hidden until tomorrow.
+  const [surpriseUsed, setSurpriseUsed] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      void api<{ used: boolean }>('/me/mystery/today')
+        .then((r) => setSurpriseUsed(r.used))
+        .catch(() => setSurpriseUsed(false));
+    }, []),
+  );
   useFocusEffect(
     useCallback(() => {
       void api<{ trip: Trip | null }>('/me/travel')
@@ -352,13 +371,40 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
         </>
       )}
 
+      {!debouncedQuery && !surpriseUsed && (
+        <Pressable onPress={() => navigation.navigate('Mystery')} accessibilityRole="button" accessibilityLabel="Surprise me with a Spark" style={styles.surprise}>
+          <View style={styles.surpriseText}>
+            <Text style={styles.surpriseKicker}>FOR YOU · TODAY</Text>
+            <Text style={styles.surpriseTitle}>Not sure what to do?</Text>
+            <Text style={styles.surpriseSub}>Let us pick one Spark for you.</Text>
+          </View>
+          <View style={styles.surpriseBtn}>
+            <Text style={styles.surpriseBtnText}>Surprise me</Text>
+          </View>
+        </Pressable>
+      )}
+
+      {freeTime.length > 0 && !debouncedQuery && (
+        <View style={styles.freeBlock}>
+          <Text style={styles.sectionTitle}>Fits your free time</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.freeRow}>
+            {freeTime.map((f) => (
+              <Pressable key={f.id} onPress={() => navigation.navigate('Spark', { id: f.id, title: f.title })} accessibilityRole="button" style={styles.freeCard}>
+                <Text style={styles.freeTitle} numberOfLines={1}>{f.title}</Text>
+                <Text style={styles.freeMeta} numberOfLines={1}>{formatWhen(f.startsAt)}</Text>
+                <Text style={styles.freeMeta} numberOfLines={1}>{f.areaLabel} · {f.spotsLeft} left</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
       <View style={styles.sectionRow}>
         <Text ref={(v) => setTarget('sparks', v)} style={styles.sectionTitle}>{debouncedQuery ? 'Results' : 'Starting soon'}</Text>
         <Pressable onPress={() => navigation.navigate('AllSparks', point)} accessibilityRole="button" accessibilityLabel="See all Sparks" hitSlop={10}>
           <Text style={styles.seeAll}>{'See all'}</Text>
         </Pressable>
       </View>
-
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sortScroll} contentContainerStyle={styles.sortRow}>
         {(['soonest', 'nearest', 'spots'] as const).map((s) => {
@@ -537,13 +583,15 @@ function Choice({ label, on, onPress }: { label: string; on: boolean; onPress: (
 }
 
 /** The next Spark, shown large with its art, time, place and who is going. */
-function FeaturedCard({ spark, onPress }: { spark: SparkSummary; onPress: () => void }) {
+/** A Spark card, as on Browse: the illustrated header, the time, the title, the place and who is going. */
+export function FeaturedCard({ spark, onPress }: { spark: SparkSummary; onPress: () => void }) {
   const category = spark.category as Category;
   const left = Math.max(0, spark.capacity - spark.joinedCount);
   const going = Math.min(3, spark.joinedCount);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${spark.title}, ${left} spots left`} style={({ pressed }) => [styles.featured, pressed && styles.pressed]}>
       <View style={styles.featuredArt}>
+        {!spark.hasCover && <SparkArt category={category} />}
         {spark.hasCover ? (
           <Image source={{ uri: `${API_URL}/sparks/${spark.id}/cover` }} style={styles.featuredCover} resizeMode="cover" />
         ) : (
@@ -631,6 +679,18 @@ const styles = StyleSheet.create({
   place: { fontSize: 16, fontWeight: '700', color: colors.ink },
   bell: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   bellDot: { position: 'absolute', top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent, borderWidth: 2, borderColor: colors.surface },
+  surprise: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.ink, borderRadius: radius.xl, padding: space.lg, marginBottom: space.md },
+  surpriseText: { flex: 1, gap: 2 },
+  surpriseKicker: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 0.4 },
+  surpriseTitle: { fontSize: 18, fontWeight: '800', color: colors.bg },
+  surpriseSub: { fontSize: 13, color: colors.faint },
+  surpriseBtn: { height: 40, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  surpriseBtnText: { fontSize: 14, fontWeight: '800', color: colors.onPrimary },
+  freeBlock: { gap: space.sm, marginBottom: space.md },
+  freeRow: { gap: space.sm, paddingRight: space.xl },
+  freeCard: { width: 190, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, gap: 4 },
+  freeTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  freeMeta: { fontSize: 12, color: colors.muted },
   tripBanner: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.primarySoft, marginBottom: space.md },
   tripText: { flex: 1 },
   tripTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
