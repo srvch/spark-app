@@ -117,12 +117,30 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
 
   app.patch('/admin/reports/:id', { preHandler: admin }, async (req) => {
     const { status } = statusSchema.parse(req.body);
-    const res = await deps.db.query('UPDATE reports SET status = $1 WHERE id = $2', [
-      status,
-      (req.params as { id: string }).id,
-    ]);
+    const reportId = (req.params as { id: string }).id;
+    const res = await deps.db.query('UPDATE reports SET status = $1 WHERE id = $2', [status, reportId]);
     if (res.rowCount === 0) throw new AppError(404, 'not_found', 'Report not found');
+    await deps.db.query(
+      'INSERT INTO admin_actions (admin_id, action, report_id) VALUES ($1, $2, $3)',
+      [req.userId, `mark_${status}`, reportId],
+    );
     return { ok: true };
+  });
+
+  // The record of what admins did, newest first. Read-only: nothing here can be edited.
+  app.get('/admin/audit', { preHandler: admin }, async () => {
+    const { rows } = await deps.db.query(
+      `SELECT x.id, x.action, x.target_type, x.target_id, x.created_at, u.display_name AS admin_name
+       FROM admin_actions x JOIN users u ON u.id = x.admin_id ORDER BY x.created_at DESC LIMIT 200`,
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      action: r.action,
+      targetType: r.target_type,
+      targetId: r.target_id,
+      createdAt: new Date(r.created_at).toISOString(),
+      adminName: r.admin_name,
+    }));
   });
 
   // Acts on what was reported, then closes every open report about the same thing.
@@ -159,6 +177,10 @@ export function registerSafetyRoutes(app: FastifyInstance, deps: Deps): void {
       await c.query(
         `UPDATE reports SET status = 'reviewed' WHERE target_type = $1 AND target_id = $2 AND status = 'open'`,
         [report.target_type, targetId],
+      );
+      await c.query(
+        'INSERT INTO admin_actions (admin_id, action, report_id, target_type, target_id) VALUES ($1, $2, $3, $4, $5)',
+        [req.userId, action, (req.params as { id: string }).id, report.target_type, targetId],
       );
     });
     return { ok: true };
