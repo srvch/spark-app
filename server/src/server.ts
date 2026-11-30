@@ -1,3 +1,4 @@
+import { storeTickets } from './modules/notifications/receipts';
 import { buildApp } from './app';
 import { assertProductionConfig, config } from './config';
 import { createPool } from './db';
@@ -12,12 +13,13 @@ import { startSeriesJob } from './jobs/series';
 
 assertProductionConfig(config);
 
+const db = createPool(config.databaseUrl);
 const deps = {
-  db: createPool(config.databaseUrl),
+  db,
   redis: createRedis(config.redisUrl),
   sms: config.smsDriver === 'msg91' ? new Msg91Sms() : new ConsoleSms(),
   push: new WebPushSender(),
-  devicePush: new ExpoPushSender(),
+  devicePush: new ExpoPushSender((tickets) => storeTickets(db, tickets)),
   geocoder: new NominatimGeocoder({ baseUrl: config.geocoderUrl, userAgent: config.geocoderUserAgent }),
 };
 
