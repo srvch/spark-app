@@ -20,9 +20,26 @@ export async function purgeOldMessages(db: Db, now = new Date()): Promise<number
   return res.rowCount ?? 0;
 }
 
+/**
+ * Live location shared with a friend is deleted three days after its share ends.
+ * An SOS keeps its alert, but its location is cleared after 90 days.
+ */
+export async function purgeLiveLocations(db: Db, now = new Date()): Promise<number> {
+  const shares = await db.query(
+    `DELETE FROM safety_shares WHERE expires_at < $1::timestamptz - interval '3 days'`,
+    [now],
+  );
+  const sos = await db.query(
+    `UPDATE sos_alerts SET lat = NULL, lng = NULL
+     WHERE created_at < $1::timestamptz - interval '90 days' AND (lat IS NOT NULL OR lng IS NOT NULL)`,
+    [now],
+  );
+  return (shares.rowCount ?? 0) + (sos.rowCount ?? 0);
+}
+
 export function startRetentionJob(db: Db): NodeJS.Timeout {
   const run = () =>
-    Promise.all([purgeExactLocations(db), purgeOldMessages(db)]).catch((err) => console.error('retention job failed', err));
+    Promise.all([purgeExactLocations(db), purgeOldMessages(db), purgeLiveLocations(db)]).catch((err) => console.error('retention job failed', err));
   void run();
   return setInterval(run, 24 * 3_600_000);
 }
