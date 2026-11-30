@@ -126,8 +126,12 @@ export function registerChatRoutes(app: FastifyInstance, deps: Deps): void {
     const { emoji } = reactSchema.parse(req.body);
     await access(deps, req.userId, p.id);
     const { rows } = await deps.db.query('SELECT emoji FROM message_reactions WHERE message_id = $1 AND user_id = $2', [p.msgId, req.userId]);
+    // Everyone in the chat is told at once, so reactions show without a refresh.
+    const announce = (mine: string | null) =>
+      deps.redis.publish(chatChannel(p.id), JSON.stringify({ type: 'reaction', messageId: p.msgId, userId: req.userId, emoji: mine }));
     if (rows[0]?.emoji === emoji) {
       await deps.db.query('DELETE FROM message_reactions WHERE message_id = $1 AND user_id = $2', [p.msgId, req.userId]);
+      await announce(null);
       return { mine: null };
     }
     await deps.db.query(
@@ -135,6 +139,7 @@ export function registerChatRoutes(app: FastifyInstance, deps: Deps): void {
        ON CONFLICT (message_id, user_id) DO UPDATE SET emoji = EXCLUDED.emoji, created_at = now()`,
       [p.msgId, req.userId, emoji],
     );
+    await announce(emoji);
     return { mine: emoji };
   });
 
