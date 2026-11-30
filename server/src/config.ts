@@ -59,9 +59,17 @@ export const config = {
   msg91TemplateId: process.env.MSG91_TEMPLATE_ID ?? '',
   // Absolute origin used in share links and previews, e.g. https://spark.example. Falls back to the request's own host.
   publicOrigin: (process.env.PUBLIC_ORIGIN ?? '').replace(/\/$/, ''),
+  // The Host Pro trial stays off until payments are connected. Set PRO_TRIAL=true to offer it.
+  proTrialEnabled: process.env.PRO_TRIAL === 'true',
   geocoderUrl: process.env.GEOCODER_URL ?? 'https://nominatim.openstreetmap.org',
   geocoderUserAgent: process.env.GEOCODER_USER_AGENT ?? 'Spark/1.0 (set GEOCODER_USER_AGENT with a contact)',
   vapidPublicKey: process.env.VAPID_PUBLIC_KEY ?? '',
   vapidPrivateKey: process.env.VAPID_PRIVATE_KEY ?? '',
   vapidSubject: process.env.VAPID_SUBJECT ?? 'mailto:admin@example.com',
+  // Razorpay for Host Pro. Without the keys, checkout says payments are not set up yet.
+  razorpayKeyId: process.env.RAZORPAY_KEY_ID ?? '',
+  razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET ?? '',
+  razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? '',
+  // Host Pro price in paise (100 paise = ₹1), for one 30-day period.
+  proPricePaise: Number(process.env.PRO_PRICE_PAISE ?? 29900),
 };

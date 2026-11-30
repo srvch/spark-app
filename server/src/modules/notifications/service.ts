@@ -16,7 +16,9 @@ export type NotificationType =
   | 'reminder_15'
   | 'followed_spark'
   | 'series_next'
-  | 'waitlist_promoted';
+  | 'waitlist_promoted'
+  | 'spark_invite'
+  | 'rate_spark';
 
 export interface NotificationInput {
   userId: string;
@@ -40,6 +42,8 @@ const TITLES: Record<NotificationType, string> = {
   followed_spark: 'A new Spark from someone you follow',
   series_next: 'Your regular Spark is on again',
   waitlist_promoted: 'A place opened up: you are in',
+  spark_invite: 'A host invited you to a Spark',
+  rate_spark: 'A Spark you went to has ended',
 };
 
 /** Types whose text names the Spark ('Starts in 1 hour: Board games'). */
@@ -50,6 +54,8 @@ const TITLE_WITH_SPARK: Partial<Record<NotificationType, (sparkTitle: string) =>
   followed_spark: (t) => `New Spark: ${t}`,
   series_next: (t) => `On again: ${t}`,
   waitlist_promoted: (t) => `You're in: ${t}`,
+  spark_invite: (t) => `Invitation: ${t}`,
+  rate_spark: (t) => `How was ${t}?`,
 };
 
 /** Where tapping the push should land. Chat goes straight to the chat screen. */
@@ -106,7 +112,29 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
+/** Native pushes for the phone app: one message per token, sent together. Tokens Expo rejects are removed. */
+async function sendDevicePushes(deps: Deps, items: NotificationInput[]): Promise<void> {
+  if (!deps.devicePush) return;
+  const messages: { to: string; title: string; data: object }[] = [];
+  for (const n of items) {
+    const pref = (await deps.db.query('SELECT quiet_hours, timezone FROM users WHERE id = $1', [n.userId])).rows[0];
+    if (pref?.quiet_hours && isQuietHour(new Date(), pref.timezone)) continue;
+    const { rows } = await deps.db.query('SELECT token FROM device_tokens WHERE user_id = $1', [n.userId]);
+    for (const r of rows) {
+      messages.push({ to: r.token, title: titleFor(n.type, n.sparkTitle), data: { type: n.type, sparkId: n.sparkId, url: urlFor(n.type, n.sparkId) } });
+    }
+  }
+  if (messages.length === 0) return;
+  try {
+    const dead = await withTimeout(deps.devicePush.send(messages), deps.pushTimeoutMs ?? DEFAULT_PUSH_TIMEOUT_MS);
+    if (dead.length > 0) await deps.db.query('DELETE FROM device_tokens WHERE token = ANY($1::text[])', [dead]);
+  } catch (err) {
+    console.warn('device push failed', err);
+  }
+}
+
 async function sendPushes(deps: Deps, items: NotificationInput[]): Promise<void> {
+  await sendDevicePushes(deps, items);
   const timeoutMs = deps.pushTimeoutMs ?? DEFAULT_PUSH_TIMEOUT_MS;
   await Promise.allSettled(
     items.map(async (n) => {

@@ -48,7 +48,7 @@ export async function buildTestApp(): Promise<TestCtx> {
     },
     async reset() {
       await deps.db.query(
-        'TRUNCATE reports, blocks, push_subscriptions, notifications, joins, sparks, feedback, users RESTART IDENTITY CASCADE',
+        'TRUNCATE reports, blocks, push_subscriptions, notifications, joins, sparks, feedback, payments, users RESTART IDENTITY CASCADE',
       );
       await deps.redis.flushdb();
       push.sent = [];
@@ -104,4 +104,9 @@ export async function insertSpark(db: Db, s: RawSpark): Promise<string> {
   );
   await db.query(`INSERT INTO joins (spark_id, user_id, status) VALUES ($1, $2, 'joined')`, [rows[0].id, s.hostId]);
   return rows[0].id;
+}
+
+/** Gives a test user an active Host Pro plan, straight in the database. */
+export async function makePro(db: Db, userId: string): Promise<void> {
+  await db.query(`UPDATE users SET plan = 'pro', plan_until = now() + interval '30 days' WHERE id = $1`, [userId]);
 }

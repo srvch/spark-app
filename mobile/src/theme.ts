@@ -1,5 +1,9 @@
+import { Appearance } from 'react-native';
+
+// Two palettes: the app follows the phone's Light or Dark setting. Read once at launch, so a change
+// made while the app is open takes effect the next time it opens.
 // Design tokens from the approved "Spark mobile" design: mint-grey surfaces, deep ink, one green accent.
-export const colors = {
+const light = {
   bg: '#F4F6F3',
   surface: '#FFFFFF',
   chip: '#EEF3F0',
@@ -15,7 +19,28 @@ export const colors = {
   danger: '#B3261E',
   onPrimary: '#FFFFFF',
   dark: '#0E1714',
-} as const;
+};
+
+const dark = {
+  bg: '#0E1714',
+  surface: '#17221E',
+  chip: '#1E2B26',
+  border: '#243029',
+  ink: '#F4F6F3',
+  inkSoft: '#C5D0CA',
+  muted: '#9AA8A1',
+  faint: '#6F7F77',
+  primary: '#2BB08A',
+  primarySoft: '#18302A',
+  accent: '#F07A4F',
+  accentSoft: '#3A241B',
+  danger: '#F2857D',
+  onPrimary: '#0E1714',
+  dark: '#0A0F0D',
+};
+
+export const isDark = Appearance.getColorScheme() === 'dark';
+export const colors: Record<keyof typeof light, string> = isDark ? dark : light;
 
 export const radius = { sm: 12, md: 16, lg: 22, xl: 28, pill: 999 } as const;
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, View, TextInput} from 'react-native';
 import MapView from 'react-native-maps';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
@@ -82,6 +82,8 @@ export function AreaPickerScreen({ route, navigation }: RootProps<'AreaPicker'>)
     if (target === 'browse') {
       setBrowsePlace(p);
       navigation.goBack();
+    } else if (target === 'trip') {
+      navigation.navigate({ name: 'TravelPlan', params: { place: p }, merge: true });
     } else {
       navigation.navigate({ name: 'Create', params: { place: p }, merge: true });
     }

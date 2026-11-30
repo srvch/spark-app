@@ -16,18 +16,30 @@ export function signSession(userId: string): string {
   return jwt.sign({ sub: userId }, config.jwtSecret, { expiresIn: '30d' });
 }
 
+/** The database used to check each signed-in request, so a deleted account's token stops working everywhere. */
+let sessionDb: Db | null = null;
+export function setSessionDb(db: Db): void {
+  sessionDb = db;
+}
+
 export async function requireAuth(req: FastifyRequest, _reply: FastifyReply): Promise<void> {
   // Web sends the session cookie; the mobile app sends the same token as a Bearer header.
   const header = req.headers.authorization;
   const bearer = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
   const token = req.cookies[SESSION_COOKIE] ?? bearer;
   if (!token) throw new AppError(401, 'unauthenticated', 'Sign in required');
+  let sub: string;
   try {
-    const payload = jwt.verify(token, config.jwtSecret) as { sub: string };
-    req.userId = payload.sub;
+    sub = (jwt.verify(token, config.jwtSecret) as { sub: string }).sub;
   } catch {
     throw new AppError(401, 'unauthenticated', 'Sign in required');
   }
+  // A deleted account keeps its old token, so check the account itself.
+  if (sessionDb) {
+    const { rows } = await sessionDb.query('SELECT deleted_at FROM users WHERE id = $1', [sub]);
+    if (!rows[0] || rows[0].deleted_at) throw new AppError(401, 'unauthenticated', 'Sign in required');
+  }
+  req.userId = sub;
 }
 
 export function requireAdmin(db: Db) {

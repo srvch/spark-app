@@ -9,6 +9,7 @@ import { buildIcs } from './calendar';
 import { endSeries } from './series';
 import { cancelSpark, createSpark, getSpark, listMine, listNearby, updateSpark } from './service';
 import { feedSchema, listFeed } from './feed';
+import { checkPassport } from '../../lib/passport';
 
 const nearbySchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
@@ -28,11 +29,23 @@ export function registerSparkRoutes(app: FastifyInstance, deps: Deps): void {
   // Cursor-paged list for the Starting soon screen: { items, nextCursor, total }.
   app.get('/sparks/feed', { preHandler: requireAuth }, async (req) => {
     const q = feedSchema.parse(req.query);
+    await checkPassport(deps, req.userId, { lat: q.lat, lng: q.lng });
     return listFeed(deps, req.userId, q);
+  });
+
+  // A Spark's cover picture. Public like the share page, since it is only shown on a Spark people can see.
+  app.get('/sparks/:id/cover', async (req, reply) => {
+    const id = (req.params as { id: string }).id;
+    const { rows } = await deps.db.query('SELECT cover FROM sparks WHERE id = $1', [id]);
+    const match = typeof rows[0]?.cover === 'string' ? /^data:(image\/(?:jpeg|png));base64,(.*)$/.exec(rows[0].cover) : null;
+    if (!match) return reply.status(404).send({ code: 'not_found', message: 'No cover picture' });
+    reply.header('content-type', match[1]).header('cache-control', 'public, max-age=3600');
+    return reply.send(Buffer.from(match[2], 'base64'));
   });
 
   app.get('/sparks', { preHandler: requireAuth }, async (req) => {
     const q = nearbySchema.parse(req.query);
+    await checkPassport(deps, req.userId, { lat: q.lat, lng: q.lng });
     return listNearby(deps, req.userId, q);
   });
 

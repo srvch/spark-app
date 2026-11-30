@@ -49,3 +49,38 @@ export async function runReminders(deps: Deps, now = new Date()): Promise<number
   }
   return sent;
 }
+
+/**
+ * Asks people who went to a Spark to rate it, once it has ended. Only people who joined and did not no-show,
+ * who have not reviewed it yet, and who have reminders on. Looks back a day so a late run still catches them.
+ * Sent once per person and Spark, using the same record as the reminders above.
+ */
+export async function runRatingPrompts(deps: Deps, now = new Date()): Promise<number> {
+  const due = await deps.db.query(
+    `SELECT s.id AS spark_id, s.title, j.user_id
+     FROM sparks s
+     JOIN joins j ON j.spark_id = s.id AND j.status = 'joined' AND j.no_show_at IS NULL AND j.user_id <> s.host_id
+     JOIN users u ON u.id = j.user_id AND u.notify_reminders
+     WHERE s.status = 'active'
+       AND s.ends_at <= $1::timestamptz
+       AND s.ends_at > $1::timestamptz - interval '24 hours'
+       AND NOT EXISTS (SELECT 1 FROM reviews rv WHERE rv.spark_id = s.id AND rv.reviewer_id = j.user_id)
+       AND NOT EXISTS (SELECT 1 FROM reminders_sent r WHERE r.spark_id = s.id AND r.user_id = j.user_id AND r.kind = 'rate_spark')`,
+    [now],
+  );
+  if (due.rows.length === 0) return 0;
+  let sent = 0;
+  await withNotifications(deps, async (c, notify) => {
+    for (const r of due.rows) {
+      const ins = await c.query(
+        "INSERT INTO reminders_sent (spark_id, user_id, kind) VALUES ($1, $2, 'rate_spark') ON CONFLICT DO NOTHING",
+        [r.spark_id, r.user_id],
+      );
+      if (ins.rowCount === 1) {
+        notify({ userId: r.user_id, type: 'rate_spark', sparkId: r.spark_id, sparkTitle: r.title });
+        sent++;
+      }
+    }
+  });
+  return sent;
+}

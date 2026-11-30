@@ -1,7 +1,7 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CATEGORY_LABEL, type Category } from '../config';
 import { CATEGORY_IMAGE } from '../categoryImages';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, isDark } from '../theme';
 import type { SparkSummary } from '../types';
 
 export function formatWhen(iso: string, now = new Date()): string {
@@ -58,7 +58,7 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.985 }] },
   art: { height: 124, borderRadius: 20, backgroundColor: colors.primarySoft, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   image: { width: 88, height: 88 },
-  when: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.8)', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
+  when: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: isDark ? 'rgba(14,23,20,0.92)' : 'rgba(255,255,255,0.92)', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   whenText: { fontSize: 12, fontWeight: '700', color: colors.ink },
   body: { padding: space.md, gap: 4 },

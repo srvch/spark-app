@@ -1,5 +1,9 @@
+import { PushSetup } from './src/components/PushSetup';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { installGlobalErrorReporting } from './src/errorReporting';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { NavigationContainer, useNavigation, type LinkingOptions } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, useNavigation, type LinkingOptions } from '@react-navigation/native';
+import { colors as palette, isDark } from './src/theme';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -8,6 +12,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { SessionProvider, useSession } from './src/session';
 import type { RootStackParamList } from './src/navigation';
 import { InterestsScreen } from './src/screens/InterestsScreen';
+import { EditPromptsScreen } from './src/screens/EditPromptsScreen';
+import { InterestedScreen } from './src/screens/InterestedScreen';
+import { SwipeScreen } from './src/screens/SwipeScreen';
 import { colors, radius } from './src/theme';
 import { BrowseScreen } from './src/screens/BrowseScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
@@ -27,6 +34,7 @@ import { FirstRunTour } from './src/components/FirstRunTour';
 import { setTarget } from './src/tour/targets';
 import { AdminReportsScreen } from './src/screens/AdminReportsScreen';
 import { AreaPickerScreen } from './src/screens/AreaPickerScreen';
+import { TravelPlanScreen } from './src/screens/TravelPlanScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator();
@@ -52,16 +60,20 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
               key={item.route}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={item.label}
+              accessibilityLabel={item.route === 'Host' ? 'Host a Spark' : item.label}
               ref={(v) => setTarget(item.route === 'Host' ? 'create' : item.route === 'Chats' ? 'chats' : `tab-${item.route}`, v)}
               onPress={() => {
                 if (item.route === 'Host') navigation.navigate('Create' as never);
                 else navigation.navigate(item.route as never);
               }}
-              style={[styles.tabItem, active && styles.tabItemOn]}
+              style={[styles.tabItem, active && styles.tabItemOn, item.route === 'Host' && styles.tabHost]}
             >
-              <Ionicons name={active ? item.iconOn : item.icon} size={20} color={active ? colors.ink : colors.faint} />
-              {active && <Text style={styles.tabLabel}>{item.label}</Text>}
+              <Ionicons
+                name={item.route === 'Host' ? 'add' : active ? item.iconOn : item.icon}
+                size={item.route === 'Host' ? 22 : 20}
+                color={item.route === 'Host' ? colors.onPrimary : active ? colors.ink : colors.faint}
+              />
+              {active && item.route !== 'Host' && <Text style={styles.tabLabel}>{item.label}</Text>}
             </Pressable>
           );
         })}
@@ -114,11 +126,15 @@ function Root() {
       <Stack.Screen name="MySparks" component={MySparksScreen} options={{ headerShown: false }} />
       <Stack.Screen name="HostProfile" component={HostProfileScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AreaPicker" component={AreaPickerScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="TravelPlan" component={TravelPlanScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Interests" component={InterestsRoute} options={{ headerShown: false }} />
+      <Stack.Screen name="EditPrompts" component={EditPromptsRoute} options={{ headerShown: false }} />
+      <Stack.Screen name="Interested" component={InterestedScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="SwipeSparks" component={SwipeScreen} options={{ headerShown: false, animation: 'slide_from_bottom', gestureEnabled: false }} />
       <Stack.Screen
         name="Create"
         component={CreateScreen}
-        options={{ title: 'New Spark' }}
+        options={{ title: 'New Spark', gestureEnabled: false }}
       />
     </Stack.Navigator>
     <FirstRunTour ready />
@@ -126,27 +142,43 @@ function Root() {
   );
 }
 
+const base = isDark ? DarkTheme : DefaultTheme;
+const navTheme = {
+  ...base,
+  colors: { ...base.colors, background: palette.bg, card: palette.surface, text: palette.ink, border: palette.border, primary: palette.primary },
+};
+
 /** Deep links: spark://spark/<id> opens a Spark, spark://chat/<id> its chat, spark://host/<id> a host. */
 const linking: LinkingOptions<RootStackParamList> = {
   prefixes: ['spark://'],
   config: { screens: { Spark: 'spark/:id', Chat: 'chat/:id', HostProfile: 'host/:id' } },
 };
 
+function EditPromptsRoute() {
+  const nav = useNavigation();
+  return <EditPromptsScreen navigation={{ goBack: () => nav.goBack() }} />;
+}
+
 function InterestsRoute() {
   const nav = useNavigation();
   return <InterestsScreen editing onDone={() => nav.goBack()} />;
 }
 
+installGlobalErrorReporting();
+
 export default function App() {
   return (
+    <ErrorBoundary>
     <SafeAreaProvider>
       <SessionProvider>
-        <NavigationContainer linking={linking}>
+        <PushSetup />
+        <NavigationContainer linking={linking} theme={navTheme}>
           <Root />
         </NavigationContainer>
-        <StatusBar style="dark" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
       </SessionProvider>
     </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 
@@ -170,6 +202,7 @@ const styles = StyleSheet.create({
   tabBar: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.dark, borderRadius: 32, padding: 6, shadowColor: colors.dark, shadowOpacity: 0.35, shadowRadius: 20, shadowOffset: { width: 0, height: 14 }, elevation: 10 },
   tabItem: { height: 52, minWidth: 52, borderRadius: 26, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   tabItemOn: { backgroundColor: colors.surface, paddingHorizontal: 18 },
+  tabHost: { backgroundColor: colors.primary, width: 52, paddingHorizontal: 0 },
   tabLabel: { fontSize: 14, fontWeight: '700', color: colors.ink },
   close: { color: colors.primary, fontSize: 16, fontWeight: '600', borderRadius: radius.pill },
 });

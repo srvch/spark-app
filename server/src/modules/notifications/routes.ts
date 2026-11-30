@@ -69,4 +69,21 @@ export function registerNotificationRoutes(app: FastifyInstance, deps: Deps): vo
   });
 
   app.get('/push/public-key', async () => ({ key: config.vapidPublicKey }));
+
+  // The phone app's native push token. Only tokens in Expo's format are accepted.
+  const deviceSchema = z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[[^\]]{1,180}\]$/) });
+  app.post('/push/device', { preHandler: requireAuth }, async (req) => {
+    const { token } = deviceSchema.parse(req.body);
+    await deps.db.query(
+      `INSERT INTO device_tokens (token, user_id) VALUES ($1, $2)
+       ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id`,
+      [token, req.userId],
+    );
+    return { ok: true };
+  });
+  app.delete('/push/device', { preHandler: requireAuth }, async (req) => {
+    const { token } = deviceSchema.parse(req.body);
+    await deps.db.query('DELETE FROM device_tokens WHERE token = $1 AND user_id = $2', [token, req.userId]);
+    return { ok: true };
+  });
 }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View, TextInput } from 'react-native';
 import { useFocusEffect, useNavigation, type NavigationProp } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { api, ApiError } from '../api';
+import { usePlan } from '../plan';
 import { useSession } from '../session';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ConfirmSheet } from '../components/ConfirmSheet';
@@ -22,8 +23,11 @@ type Me = {
   notifyChat: boolean;
   notifyFollows: boolean;
   interests?: string[];
+  prompts?: { key: string; answer: string }[];
 };
-type Stats = { hosted: number; joined: number; checkedIn: number; upcoming: number; memberSince: string };
+type Stats = { hosted: number; joined: number; checkedIn: number; upcoming: number; memberSince: string; badges?: { key: string; label: string }[] };
+type Insights = { sparks: number; joined: number; checkedIn: number; noShows: number; attendanceRate: number | null; noShowRate: number | null; repeatAttendees: number };
+const PROMPT_COUNT = 3;
 type Blocked = { userId: string; displayName: string | null };
 
 /** Your profile: photo, name and bio, what you have done on Spark, notification settings, blocked people, feedback and sign out. */
@@ -37,6 +41,9 @@ export function ProfileScreen() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const planState = usePlan();
+  const [insights, setInsights] = useState<Insights | null>(null);
+  const isPro = planState.info?.plan === 'pro';
   const [draftName, setDraftName] = useState('');
   const [draftBio, setDraftBio] = useState('');
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -61,8 +68,34 @@ export function ProfileScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
+      void planState.refresh();
     }, [load]),
   );
+
+  useEffect(() => {
+    if (!isPro) return;
+    void api<Insights>('/me/insights').then(setInsights).catch(() => setInsights(null));
+  }, [isPro]);
+
+  async function startTrial() {
+    try {
+      await api('/me/plan/trial', { method: 'POST' });
+      await planState.refresh();
+      Alert.alert('Host Pro is on', 'Your 14-day free trial has started.');
+    } catch (e) {
+      Alert.alert('Could not start the trial', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    }
+  }
+
+  // Opens Razorpay's payment page in the browser. Host Pro switches on once the payment is confirmed.
+  async function buyPro() {
+    try {
+      const { payUrl } = await api<{ payUrl: string }>('/me/plan/checkout', { method: 'POST' });
+      await Linking.openURL(payUrl);
+    } catch (e) {
+      Alert.alert('Could not start payment', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    }
+  }
 
   /** Saves part of the profile; the server returns the updated values, which we merge in. */
   async function save(patch: Partial<Me> & { avatar?: string | null }) {
@@ -241,12 +274,61 @@ export function ProfileScreen() {
           </View>
         )}
 
+        {stats.badges && stats.badges.length > 0 && (
+          <View style={styles.badgeRow}>
+            {stats.badges.map((b) => (
+              <View key={b.key} style={styles.badge}>
+                <Text style={styles.badgeText}>{b.label}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
         <View style={styles.stats}>
           <Stat label="Joined" value={stats.joined} />
           <Stat label="Hosted" value={stats.hosted} />
           <Stat label="Checked in" value={stats.checkedIn} />
           <Stat label="Upcoming" value={stats.upcoming} />
         </View>
+
+        <Section label="Host Pro">
+          <View style={styles.proCard}>
+            <Text style={styles.proTitle}>{isPro ? 'Host Pro is on' : planState.info?.trialAvailable || planState.info?.paymentsReady ? 'Host Pro' : 'Host Pro · coming soon'}</Text>
+            <Text style={styles.proBody}>
+              {isPro
+                ? `Plan a week ahead, host up to ${planState.limits.capacity} people, run weekly Sparks, and feature one Spark a month.`
+                : 'Plan a week ahead, host up to 30 people, run weekly Sparks, and feature one Spark a month.'}
+            </Text>
+            {!isPro && planState.info?.paymentsReady && (
+              <Pressable onPress={() => void buyPro()} accessibilityRole="button" style={styles.proButton}>
+                <Text style={styles.proButtonText}>
+                  Get Host Pro · ₹{planState.info.priceRupees ?? 299} for {planState.info.periodDays ?? 30} days
+                </Text>
+              </Pressable>
+            )}
+            {!isPro && !planState.info?.paymentsReady && planState.info?.trialAvailable && (
+              <Pressable onPress={() => void startTrial()} accessibilityRole="button" style={styles.proButton}>
+                <Text style={styles.proButtonText}>Start 14-day free trial</Text>
+              </Pressable>
+            )}
+            {isPro && insights && (
+              <View style={styles.insights}>
+                <Stat label="Attendance" value={insights.attendanceRate === null ? 0 : insights.attendanceRate} />
+                <Stat label="No-shows" value={insights.noShowRate === null ? 0 : insights.noShowRate} />
+                <Stat label="Repeat" value={insights.repeatAttendees} />
+              </View>
+            )}
+          </View>
+        </Section>
+
+        <Section label="Travel mode">
+          <Row
+            label="Plan a trip"
+            value={isPro ? 'Open' : 'Host Pro'}
+            onPress={() => (isPro ? nav.navigate('TravelPlan') : Alert.alert('Travel mode is part of Host Pro', 'Plan a trip and look at the Sparks in the city you are going to.'))}
+            first
+          />
+        </Section>
 
         <Section label="Your Sparks">
           <Row label="Your chats" value="Open" onPress={() => nav.navigate('Tabs', { screen: 'Chats' } as never)} first />
@@ -260,6 +342,10 @@ export function ProfileScreen() {
             onPress={() => nav.navigate('Interests')}
             first
           />
+        </Section>
+
+        <Section label="About you">
+          <Row label="Profile prompts" value={`${me.prompts?.length ?? 0} of ${PROMPT_COUNT}`} onPress={() => nav.navigate('EditPrompts')} first />
         </Section>
 
         <Section label="Notifications">
@@ -443,4 +529,15 @@ const styles = StyleSheet.create({
   nudgeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   nudgeRowText: { fontSize: 15, fontWeight: '600', color: colors.ink },
   nudgeGo: { fontSize: 20, color: colors.primary, fontWeight: '700' },
+  viewPick: { backgroundColor: colors.surface, borderRadius: 22, padding: space.lg, gap: space.sm },
+  viewHint: { fontSize: 14, color: colors.muted },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },
+  badge: { backgroundColor: colors.primarySoft, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
+  badgeText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  proCard: { backgroundColor: colors.surface, borderRadius: 22, padding: space.lg, gap: space.sm },
+  proTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  proBody: { fontSize: 14, color: colors.muted, lineHeight: 20 },
+  proButton: { height: 46, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: space.xs },
+  proButtonText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
+  insights: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
 });

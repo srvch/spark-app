@@ -1,15 +1,19 @@
 import { Children, cloneElement, isValidElement, useEffect, useMemo, useRef, useState, type ElementRef, type ReactElement, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Location from 'expo-location';
 import { api, ApiError } from '../api';
 import { CATEGORIES, CATEGORY_LABEL, FALLBACK_LOCATION, type Category } from '../config';
 import { isAllowed } from '../components/StartPicker';
+import { usePlan } from '../plan';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Toggle } from '../components/Toggle';
 import type { RootProps } from '../navigation';
+import { DurationSlider } from '../components/DurationSlider';
+import { SlideToCreate } from '../components/SlideToCreate';
 import { colors, radius, space } from '../theme';
 
-const DURATIONS = [30, 60, 90] as const;
 
 /** Field rules from docs/mobile-features-design.md section 3. */
 const NAME_MIN = 3;
@@ -26,6 +30,15 @@ type Problem = { key: 'name' | 'venue' | 'area' | 'when'; message: string };
  * Start a Spark on one scroll. Compact cards: label on the left, the value or control on the right.
  * Start time keeps its own page, so the picker has room.
  */
+/** Shows a length as "2 h 30 min", "1 h", or "45 min". */
+function formatDuration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h && m) return `${h} h ${m} min`;
+  if (h) return `${h} h`;
+  return `${minutes} min`;
+}
+
 export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<Category>(route.params?.category ?? 'study');
@@ -49,6 +62,10 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [cover, setCover] = useState<string | null>(null);
+  const { limits, isPro } = usePlan();
+  const [nameFocused, setNameFocused] = useState(false);
+  const [noteFocused, setNoteFocused] = useState(false);
 
   const nameRef = useRef<ElementRef<typeof TextInput>>(null);
   const scrollRef = useRef<ElementRef<typeof ScrollView>>(null);
@@ -98,7 +115,9 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
     if (title.trim().length < NAME_MIN) out.push({ key: 'name', message: `Name needs at least ${NAME_MIN} characters` });
     if (area.trim().length === 0) out.push({ key: 'area', message: 'Add the area' });
     if (venue.trim().length < VENUE_MIN) out.push({ key: 'venue', message: `Exact venue needs at least ${VENUE_MIN} characters` });
-    if (!isAllowed(startsAt, new Date())) out.push({ key: 'when', message: 'Pick a start time within the next 24 hours' });
+    if (!isAllowed(startsAt, new Date(), limits.leadMs)) {
+      out.push({ key: 'when', message: `Pick a start time within the next ${limits.leadMs > 24 * 3_600_000 ? '7 days' : '24 hours'}` });
+    }
     return out;
   }, [title, area, venue, startsAt]);
 
@@ -113,6 +132,23 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
     if (first.key === 'name') nameRef.current?.focus();
     if (first.key === 'area') navigation.navigate('AreaPicker', { target: 'create', current: area });
     if (first.key === 'venue') venueRef.current?.focus();
+  }
+
+  // Host Pro: a cover picture, shrunk to a small JPEG so it stays light to send and show.
+  async function pickCover() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Photos are off', 'Allow photo access in Settings to choose a cover picture.');
+      return;
+    }
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [16, 9], quality: 1 });
+    if (picked.canceled || !picked.assets[0]) return;
+    const small = await ImageManipulator.manipulateAsync(picked.assets[0].uri, [{ resize: { width: 720 } }], {
+      compress: 0.6,
+      format: ImageManipulator.SaveFormat.JPEG,
+      base64: true,
+    });
+    if (small.base64) setCover(`data:image/jpeg;base64,${small.base64}`);
   }
 
   async function submit() {
@@ -137,6 +173,7 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
           capacity,
           joinMode: approval ? 'approval' : 'instant',
           audience: verifiedOnly ? 'verified' : 'everyone',
+          ...(cover ? { cover } : {}),
           ...(repeatWeeks === 0 ? {} : { repeat: repeatWeeks === -1 ? { every: 'week' } : { every: 'week', times: repeatWeeks } }),
         },
       });
@@ -155,13 +192,17 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
     <View style={styles.screen}>
       <ScreenHeader title="New Spark" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Card error={shown('name')?.message} hint={nameCount > 60 ? `${nameCount}/${NAME_MAX}` : undefined}>
+        <Card focused={nameFocused} error={shown('name')?.message} hint={nameCount > 60 ? `${nameCount}/${NAME_MAX}` : undefined}>
           <TextInput
             ref={nameRef}
             style={styles.nameInput}
             value={title}
             onChangeText={setTitle}
-            onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+            onFocus={() => setNameFocused(true)}
+            onBlur={() => {
+              setNameFocused(false);
+              setTouched((t) => ({ ...t, name: true }));
+            }}
             placeholder="Name your Spark"
             placeholderTextColor={colors.faint}
             maxLength={NAME_MAX}
@@ -183,12 +224,14 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
           ))}
         </View>
 
-        <Card hint={`${note.length}/${NOTE_MAX} · Optional`}>
+        <Card focused={noteFocused} hint={`${note.length}/${NOTE_MAX} · Optional`}>
           <Text style={styles.noteLabel}>Note</Text>
           <TextInput
             style={styles.noteInput}
             value={note}
             onChangeText={setNote}
+            onFocus={() => setNoteFocused(true)}
+            onBlur={() => setNoteFocused(false)}
             placeholder="What to bring, or what the plan is"
             placeholderTextColor={colors.faint}
             multiline
@@ -198,6 +241,15 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
         </Card>
 
         <View onLayout={(e) => (whereY.current = e.nativeEvent.layout.y)}>
+        {isPro && (
+          <Section label="Cover">
+            <Pressable onPress={() => void pickCover()} accessibilityRole="button" style={styles.coverRow}>
+              <Text style={styles.rowLabel}>{cover ? 'Change cover picture' : 'Add a cover picture'}</Text>
+              <Text style={styles.valueText}>{cover ? 'Added' : 'Optional'}</Text>
+            </Pressable>
+          </Section>
+        )}
+
         <Section label="Where">
           <Row label="Area" error={shown('area') ? 'Add the area' : undefined}>
             <Pressable onPress={() => navigation.navigate('AreaPicker', { target: 'create', current: area })} accessibilityRole="button" accessibilityLabel="Choose area" style={styles.startBtn}>
@@ -220,7 +272,7 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
           </Row>
           <Row label="Address">
             <TextInput
-              style={styles.valueInput}
+              style={[styles.valueInput, styles.inlineBox]}
               value={address}
               onChangeText={setAddress}
               placeholder="Optional"
@@ -239,32 +291,10 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
               <Text style={styles.chevron}>›</Text>
             </Pressable>
           </Row>
-          <Row label="Length">
-            <View style={styles.segment}>
-              {DURATIONS.map((d) => (
-                <Pressable key={d} onPress={() => setDuration(d)} accessibilityRole="button" accessibilityState={{ selected: d === duration }} style={[styles.seg, d === duration && styles.segOn]}>
-                  <Text style={[styles.segText, d === duration && styles.segTextOn]}>{d}</Text>
-                </Pressable>
-              ))}
-              <Pressable onPress={() => setDuration((d) => (DURATIONS.includes(d as (typeof DURATIONS)[number]) ? 120 : d))} accessibilityRole="button" accessibilityState={{ selected: !DURATIONS.includes(duration as (typeof DURATIONS)[number]) }} style={[styles.seg, !DURATIONS.includes(duration as (typeof DURATIONS)[number]) && styles.segOn]}>
-                <Text style={[styles.segText, !DURATIONS.includes(duration as (typeof DURATIONS)[number]) && styles.segTextOn]}>{DURATIONS.includes(duration as (typeof DURATIONS)[number]) ? 'Custom' : `${duration}`}</Text>
-              </Pressable>
-            </View>
-            {!DURATIONS.includes(duration as (typeof DURATIONS)[number]) && (
-              <View style={styles.lengthRow}>
-                <Text style={styles.rowLabel}>Length in 15-minute steps</Text>
-                <View style={styles.stepper}>
-                  <Pressable onPress={() => setDuration((d) => Math.max(30, d - 15))} accessibilityRole="button" accessibilityLabel="Shorter" style={styles.stepBtn}>
-                    <Text style={styles.stepText}>−</Text>
-                  </Pressable>
-                  <Text style={styles.stepValue}>{duration}m</Text>
-                  <Pressable onPress={() => setDuration((d) => Math.min(240, d + 15))} accessibilityRole="button" accessibilityLabel="Longer" style={styles.stepBtn}>
-                    <Text style={styles.stepText}>+</Text>
-                  </Pressable>
-                </View>
-              </View>
-            )}
+          <Row label="Duration">
+            <Text style={styles.valueText}>{formatDuration(duration)}</Text>
           </Row>
+          <DurationSlider value={duration} onChange={setDuration} />
         </Section>
 
         <Section label="How many">
@@ -274,7 +304,7 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
                 <Text style={styles.stepText}>−</Text>
               </Pressable>
               <Text style={styles.stepValue}>{capacity}</Text>
-              <Pressable onPress={() => setCapacity((c) => Math.min(20, c + 1))} accessibilityRole="button" accessibilityLabel="More people" style={styles.stepBtn}>
+              <Pressable onPress={() => setCapacity((c) => Math.min(limits.capacity, c + 1))} accessibilityRole="button" accessibilityLabel="More people" style={styles.stepBtn}>
                 <Text style={styles.stepText}>+</Text>
               </Pressable>
             </View>
@@ -282,15 +312,13 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
           <Row label="I approve who joins">
             <Toggle value={approval} onChange={setApproval} />
           </Row>
-          <Row label="Repeat">
-            <View style={styles.segment}>
-              {([[0, 'Once'], [4, '4 wk'], [8, '8 wk'], [-1, 'Weekly']] as const).map(([v, l]) => (
-                <Pressable key={v} onPress={() => setRepeatWeeks(v)} accessibilityRole="button" accessibilityState={{ selected: repeatWeeks === v }} style={[styles.seg, repeatWeeks === v && styles.segOn]}>
-                  <Text style={[styles.segText, repeatWeeks === v && styles.segTextOn]}>{l}</Text>
-                </Pressable>
-              ))}
-            </View>
+        </Section>
+
+        <Section label="Options">
+          <Row label="Repeat every week">
+            <Toggle value={repeatWeeks !== 0} onChange={(on) => setRepeatWeeks(on ? -1 : 0)} />
           </Row>
+          {repeatWeeks !== 0 && <Text style={styles.stepHint}>Keeps going every week until you cancel it.</Text>}
           <Row label="Verified only">
             <Toggle value={verifiedOnly} onChange={setVerifiedOnly} />
           </Row>
@@ -309,26 +337,25 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
             <Text style={styles.summaryText}>{problems.length === 1 ? '1 thing to fix' : `${problems.length} things to fix`} · Tap to fix</Text>
           </Pressable>
         )}
-        <Pressable
-          onPress={submit}
-          disabled={!ready || busy}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.cta, (!ready || busy) && styles.ctaOff, pressed && styles.pressed]}
-        >
-          <Text style={styles.ctaText}>{busy ? 'Creating…' : 'Create Spark'}</Text>
-        </Pressable>
+        <SlideToCreate label="Slide to create Spark" busyLabel="Creating…" successLabel="Spark created" disabled={!ready} busy={busy} onConfirm={() => void submit()} />
       </View>
     </View>
   );
 }
 
 /** A white card. Errors and hints sit under its content. */
-function Card({ children, error, hint }: { children: ReactNode; error?: string; hint?: string }) {
+function Card({ children, error, hint, focused = false }: { children: ReactNode; error?: string; hint?: string; focused?: boolean }) {
+  // The border fades to green while the field is focused, and back when it isn't.
+  const focus = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(focus, { toValue: focused ? 1 : 0, duration: 180, useNativeDriver: false }).start();
+  }, [focused]);
+  const borderColor = focus.interpolate({ inputRange: [0, 1], outputRange: ['rgba(14,140,106,0)', colors.primary] });
   return (
-    <View style={[styles.card, error ? styles.cardError : undefined]}>
+    <Animated.View style={[styles.card, styles.focusBox, { borderColor }, error ? styles.cardError : undefined]}>
       {children}
       {error ? <Text style={styles.fieldError}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -363,6 +390,8 @@ const styles = StyleSheet.create({
   section: { gap: space.xs },
   sectionLabel: { fontSize: 12, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.5, marginLeft: 4 },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.xs, gap: space.xs },
+  focusBox: { borderWidth: 1.5 },
+  inlineBox: { borderRadius: radius.md, paddingHorizontal: space.sm, paddingVertical: 4 },
   cardError: { borderWidth: 1, borderColor: colors.danger },
   nameInput: { fontSize: 17, fontWeight: '600', color: colors.ink, minHeight: 44, paddingVertical: 10, letterSpacing: -0.2 },
   fieldError: { fontSize: 13, fontWeight: '600', color: colors.danger, paddingBottom: space.sm },
@@ -376,10 +405,11 @@ const styles = StyleSheet.create({
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 50, paddingVertical: 10 },
   rowLabel: { fontSize: 16, color: colors.ink },
+  coverRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 },
   rowControl: { flex: 1, alignItems: 'flex-end', justifyContent: 'center' },
   rowError: { fontSize: 13, fontWeight: '600', color: colors.danger, textAlign: 'right', paddingBottom: space.sm },
-  noteLabel: { fontSize: 16, color: colors.ink, paddingTop: 10 },
-  noteInput: { fontSize: 16, color: colors.ink, minHeight: 72, width: '100%', textAlignVertical: 'top', paddingTop: 6, paddingBottom: 4 },
+  noteLabel: { fontSize: 16, color: colors.ink, paddingTop: 6 },
+  noteInput: { fontSize: 16, color: colors.ink, minHeight: 44, width: '100%', textAlignVertical: 'top', paddingTop: 4, paddingBottom: 2 },
   valueInput: { fontSize: 16, fontWeight: '600', color: colors.ink, textAlign: 'right', width: '100%', paddingVertical: 6 },
   valueText: { fontSize: 16, fontWeight: '600', color: colors.ink, flexShrink: 1 },
   emptyText: { fontSize: 16, color: colors.faint, flexShrink: 1 },
@@ -390,10 +420,14 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: colors.surface },
   segText: { fontSize: 13, fontWeight: '600', color: colors.muted },
   segTextOn: { color: colors.ink },
-  lengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.sm },
+  lengthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  stepHint: { flex: 1, fontSize: 14, color: colors.muted, paddingRight: space.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.chip, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontSize: 18, fontWeight: '600', color: colors.ink },
+  stepValueWrap: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
+  stepInput: { minWidth: 56, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 10, backgroundColor: colors.bg, textAlign: 'center', fontSize: 17, fontWeight: '800', color: colors.ink },
+  stepUnit: { fontSize: 13, fontWeight: '700', color: colors.muted },
   stepValue: { fontSize: 17, fontWeight: '800', color: colors.ink, minWidth: 22, textAlign: 'center' },
   toggle: { width: 51, height: 31, borderRadius: 16, padding: 2, backgroundColor: colors.chip, justifyContent: 'center' },
   toggleOn: { backgroundColor: colors.primary },

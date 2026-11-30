@@ -4,6 +4,7 @@ export const CATEGORIES = ['study', 'fitness', 'cowork', 'hobby', 'gaming', 'vol
 export type Category = (typeof CATEGORIES)[number];
 
 export interface SparkInput {
+  cover?: string | null;
   title: string;
   description: string;
   category: Category;
@@ -33,9 +34,11 @@ export const createSparkSchema = z.object({
   areaLabel: z.string().trim().min(1).max(80),
   venueText: z.string().trim().min(1).max(200),
   address: z.string().trim().max(200).default(''),
+  // Host Pro: a cover picture, as a small JPEG or PNG data URL.
+  cover: z.string().max(300_000).regex(/^data:image\/(jpeg|png);base64,/).nullable().optional(),
   startsAt: z.coerce.date(),
   durationMin: z.number().int().min(30).max(240),
-  capacity: z.number().int().min(2).max(20).default(6),
+  capacity: z.number().int().min(2).max(30).default(6),
   joinMode: z.enum(['instant', 'approval']),
   skill: z.enum(['any', 'beginner', 'intermediate']).default('any'),
   audience: z.enum(['everyone', 'verified']).default('everyone'),

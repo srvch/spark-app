@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { buildTestApp, insertSpark, type TestCtx } from './helpers';
+import { buildTestApp, insertSpark, makePro, type TestCtx } from './helpers';
 
 let t: TestCtx;
 beforeAll(async () => (t = await buildTestApp()));
@@ -13,6 +13,7 @@ describe('nearby Sparks paging and search', () => {
   it('pages through all Sparks, 20 at a time, without repeats', async () => {
     const host = await t.login('+919876543210', 'Host');
     const viewer = await t.login('+919876543211', 'Viewer');
+    await makePro(t.deps.db, viewer.userId);
     for (let i = 0; i < 25; i++) {
       await insertSpark(t.deps.db, { hostId: host.userId, title: `Spark ${i}`, startsAt: new Date(Date.now() + (i + 1) * 3_600_000) });
     }
@@ -29,6 +30,7 @@ describe('nearby Sparks paging and search', () => {
   it('searches every Spark nearby, not just one page', async () => {
     const host = await t.login('+919876543210', 'Host');
     const viewer = await t.login('+919876543211', 'Viewer');
+    await makePro(t.deps.db, viewer.userId);
     for (let i = 0; i < 24; i++) {
       await insertSpark(t.deps.db, { hostId: host.userId, title: `Board night ${i}`, startsAt: new Date(Date.now() + (i + 1) * 3_600_000) });
     }

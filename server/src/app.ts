@@ -1,3 +1,8 @@
+import { registerPaymentPage } from './modules/pro/paymentPage';
+import { registerPaymentRoutes } from './modules/pro/payments';
+import { registerPlanPage } from './modules/engage/planPage';
+import { registerDiagnosticsRoutes } from './modules/diagnostics/routes';
+import { setSessionDb } from './lib/auth';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
 import websocket from '@fastify/websocket';
@@ -17,6 +22,9 @@ import { registerFeedbackRoutes } from './modules/feedback/routes';
 import { registerUserRoutes } from './modules/users/routes';
 import { registerReviewRoutes } from './modules/reviews/routes';
 import { registerSafetyRoutes } from './modules/safety/routes';
+import { registerProRoutes } from './modules/pro/routes';
+import { registerTravelRoutes } from './modules/pro/travel';
+import { registerEngageRoutes } from './modules/engage/routes';
 import type { Deps } from './deps';
 
 export function errorHandler(err: Error, _req: FastifyRequest, reply: FastifyReply) {
@@ -43,6 +51,7 @@ export interface AppOptions {
 }
 
 export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<FastifyInstance> {
+  setSessionDb(deps.db);
   const app = Fastify({ logger: false, trustProxy: config.trustProxy });
   await app.register(cookie);
   await app.register(websocket);
@@ -50,6 +59,8 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
   app.setErrorHandler(errorHandler);
 
   registerSharePage(app, deps);
+  registerPlanPage(app, deps);
+  registerPaymentPage(app, deps);
 
   await app.register(
     async (api) => {
@@ -66,6 +77,11 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
       registerFeedbackRoutes(api, deps);
       registerGeoRoutes(api, deps);
       registerChatRoutes(api, deps);
+      registerProRoutes(api, deps);
+      registerTravelRoutes(api, deps);
+      registerPaymentRoutes(api, deps);
+      registerDiagnosticsRoutes(api, deps);
+      registerEngageRoutes(api, deps);
       registerPublicApiRoutes(api, deps);
     },
     { prefix: '/api' },

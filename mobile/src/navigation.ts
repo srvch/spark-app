@@ -9,12 +9,16 @@ export type RootStackParamList = {
   ChatInfo: { id: string };
   Inbox: undefined;
   Interests: undefined;
+  EditPrompts: undefined;
+  Interested: { id: string };
+  SwipeSparks: undefined;
   MySparks: undefined;
   EditSpark: { id: string };
   AdminReports: undefined;
   HostProfile: { id: string; name?: string };
   Create: { startsAt?: string; place?: Place; category?: Category } | undefined;
-  AreaPicker: { target: 'browse' | 'create'; current?: string };
+  AreaPicker: { target: 'browse' | 'create' | 'trip'; current?: string };
+  TravelPlan: { place?: Place } | undefined;
   StartTime: { value: string };
   AllSparks: { lat: number; lng: number };
 };
@@ -22,3 +26,6 @@ export type RootStackParamList = {
 export type RootProps<T extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, T>;
 
 export type { Category };
+
+/** The part of navigation the swipe view needs: going back to the list. */
+export type NavigationLike = { goBack: () => void };

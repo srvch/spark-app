@@ -22,6 +22,8 @@ type PublicProfile = {
   followerCount: number;
   iFollow: boolean;
   upcoming: SparkSummary[];
+  badges?: { key: string; label: string }[];
+  prompts?: { key: string; label: string; answer: string }[];
 };
 
 /** A host's public profile: who they are, how reliable they are, and what they're hosting next. */
@@ -113,7 +115,27 @@ export function HostProfileScreen({ route }: RootProps<'HostProfile'>) {
             <Text style={styles.since}>Member since {since}</Text>
           </View>
           {profile.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+          {profile.badges && profile.badges.length > 0 && (
+            <View style={styles.badgeRow}>
+              {profile.badges.map((b) => (
+                <View key={b.key} style={styles.badge}>
+                  <Text style={styles.badgeText}>{b.label}</Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
+
+        {profile.prompts && profile.prompts.length > 0 && (
+          <View style={styles.card}>
+            {profile.prompts.map((p, i) => (
+              <View key={p.key} style={[styles.promptRow, i > 0 && styles.promptDivider]}>
+                <Text style={styles.promptLabel}>{p.label}</Text>
+                <Text style={styles.promptAnswer}>{p.answer}</Text>
+              </View>
+            ))}
+          </View>
+        )}
 
         <View style={styles.stats}>
           <Stat label="Hosted" value={profile.hostedCount} />
@@ -202,5 +224,12 @@ const styles = StyleSheet.create({
   danger: { color: colors.danger },
   sectionLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, color: colors.muted, textTransform: 'uppercase', marginTop: space.sm, marginLeft: 4 },
   empty: { fontSize: 14, color: colors.muted, paddingVertical: 16 },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center', marginTop: space.sm },
+  badge: { backgroundColor: colors.primarySoft, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5 },
+  badgeText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  promptRow: { paddingVertical: 12, gap: 4 },
+  promptDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  promptLabel: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  promptAnswer: { fontSize: 15, color: colors.ink, lineHeight: 21 },
   error: { color: colors.danger, fontSize: 13, marginLeft: 4 },
 });

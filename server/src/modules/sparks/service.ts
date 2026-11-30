@@ -1,3 +1,4 @@
+import { PLAN_LIMITS, planFor } from '../../lib/plans';
 import type { PoolClient } from 'pg';
 import { tx } from '../../db';
 import { AppError } from '../../errors';
@@ -8,14 +9,12 @@ import { withNotifications } from '../notifications/service';
 import { promoteWaitlist } from '../joins/service';
 import type { Category, Repeat, SparkInput } from './schema';
 
-const MAX_ACTIVE_HOSTED = 5;
-const MAX_ACTIVE_SERIES = 3;
-const MAX_LEAD_MS = 7 * 24 * 3_600_000;
 
-function assertStartWindow(startsAt: Date, now: Date): void {
+function assertStartWindow(startsAt: Date, now: Date, leadMs: number): void {
   if (startsAt.getTime() <= now.getTime()) throw new AppError(422, 'start_in_past', 'Start time must be in the future');
-  if (startsAt.getTime() - now.getTime() > MAX_LEAD_MS) {
-    throw new AppError(422, 'start_too_far', 'Start time must be within 7 days');
+  if (startsAt.getTime() - now.getTime() > leadMs) {
+    const window = leadMs > 24 * 3_600_000 ? 'within 7 days' : 'within the next 24 hours';
+    throw new AppError(422, 'start_too_far', `Start time must be ${window}. Host Pro lets you plan up to 7 days ahead.`);
   }
 }
 
@@ -23,34 +22,45 @@ function assertStartWindow(startsAt: Date, now: Date): void {
 const point = (lat: number, lng: number) => `ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography`;
 
 export async function createSpark(deps: Deps, hostId: string, input: SparkInput, now = new Date(), repeat?: Repeat): Promise<string> {
-  assertStartWindow(input.startsAt, now);
   const f = fuzzPoint(input.lat, input.lng);
   const endsAt = new Date(input.startsAt.getTime() + input.durationMin * 60_000);
 
   return tx(deps.db, async (c) => {
-    await c.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [hostId]);
+    const { rows: me } = await c.query('SELECT plan, plan_until FROM users WHERE id = $1 FOR UPDATE', [hostId]);
+    const plan = planFor(me[0], now);
+    const limits = PLAN_LIMITS[plan];
+    assertStartWindow(input.startsAt, now, limits.leadMs);
+    if (input.capacity > limits.capacity) {
+      throw new AppError(422, 'capacity_over_plan', `Free hosts can set up to ${PLAN_LIMITS.free.capacity} people. Host Pro allows up to ${PLAN_LIMITS.pro.capacity}.`);
+    }
     await assertNotSuspended(c, hostId);
     const { rows: counts } = await c.query(
       `SELECT count(*)::int AS n FROM sparks WHERE host_id = $1 AND status = 'active' AND ends_at > $2`,
       [hostId, now],
     );
-    if (counts[0].n >= MAX_ACTIVE_HOSTED) {
-      throw new AppError(429, 'host_limit', 'You can host up to 5 active Sparks');
+    if (counts[0].n >= limits.activeHosted) {
+      throw new AppError(429, 'host_limit', `You can host up to ${limits.activeHosted} active Sparks on your plan`);
+    }
+    if (input.cover && plan !== 'pro') {
+      throw new AppError(403, 'pro_required', 'Cover pictures are part of Host Pro');
+    }
+    if (repeat && limits.repeatingSeries === 0) {
+      throw new AppError(403, 'pro_required', 'Repeating Sparks are part of Host Pro');
     }
     const { rows } = await c.query(
       `INSERT INTO sparks (host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
-         starts_at, duration_min, ends_at, capacity, join_mode, skill, audience, address)
-       VALUES ($1, $2, $3, $4, ${point(input.lat, input.lng)}, ${point(f.lat, f.lng)}, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         starts_at, duration_min, ends_at, capacity, join_mode, skill, audience, address, cover)
+       VALUES ($1, $2, $3, $4, ${point(input.lat, input.lng)}, ${point(f.lat, f.lng)}, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING id`,
       [
         hostId, input.title, input.description, input.category, input.areaLabel, input.venueText,
-        input.startsAt, input.durationMin, endsAt, input.capacity, input.joinMode, input.skill, input.audience, input.address || null,
+        input.startsAt, input.durationMin, endsAt, input.capacity, input.joinMode, input.skill, input.audience, input.address || null, input.cover ?? null,
       ],
     );
     await c.query(`INSERT INTO joins (spark_id, user_id, status) VALUES ($1, $2, 'joined')`, [rows[0].id, hostId]);
     if (repeat) {
       const { rows: active } = await c.query(`SELECT count(*)::int AS n FROM spark_series WHERE host_id = $1 AND status = 'active'`, [hostId]);
-      if (active[0].n >= MAX_ACTIVE_SERIES) throw new AppError(429, 'series_limit', `You can run up to ${MAX_ACTIVE_SERIES} repeating Sparks`);
+      if (active[0].n >= limits.repeatingSeries) throw new AppError(429, 'series_limit', `You can run up to ${limits.repeatingSeries} repeating Sparks`);
       const next = new Date(input.startsAt.getTime() + 7 * 86_400_000);
       const { rows: series } = await c.query(
         `INSERT INTO spark_series (host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
@@ -88,7 +98,10 @@ export async function updateSpark(
 
     const startsAt = patch.startsAt ?? new Date(spark.starts_at);
     const durationMin = patch.durationMin ?? spark.duration_min;
-    if (patch.startsAt) assertStartWindow(patch.startsAt, now);
+    if (patch.startsAt) {
+      const { rows: me } = await c.query('SELECT plan, plan_until FROM users WHERE id = $1', [hostId]);
+      assertStartWindow(patch.startsAt, now, PLAN_LIMITS[planFor(me[0], now)].leadMs);
+    }
 
     if (patch.capacity !== undefined) {
       const { rows } = await c.query(`SELECT count(*)::int AS n FROM joins WHERE spark_id = $1 AND status = 'joined'`, [sparkId]);
@@ -181,6 +194,8 @@ export interface SparkSummary {
   joinedCount: number;
   /** Display names of the first few people going, for the initials shown on cards. */
   goingNames: (string | null)[];
+  /** True when the Spark has a cover picture, served at /sparks/:id/cover. */
+  hasCover?: boolean;
   lat: number;
   lng: number;
   distanceM: number;
@@ -204,12 +219,14 @@ export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
   myWaitPosition?: number;
   checkedInCount?: number;
   myCheckedIn?: boolean;
+  myInterested?: boolean;
 };
 
 export const SUMMARY_COLS = `
   s.id, s.title, s.category, s.area_label, s.starts_at, s.ends_at, s.capacity, s.join_mode, s.skill, s.audience,
   ST_Y(s.fuzzed_point::geometry) AS lat, ST_X(s.fuzzed_point::geometry) AS lng,
   (SELECT count(*)::int FROM joins j WHERE j.spark_id = s.id AND j.status = 'joined') AS joined_count,
+  (s.cover IS NOT NULL) AS has_cover,
   (SELECT coalesce(json_agg(x.name), '[]'::json) FROM (
      SELECT u.display_name AS name FROM joins j JOIN users u ON u.id = j.user_id
      WHERE j.spark_id = s.id AND j.status = 'joined' ORDER BY j.created_at LIMIT 3) x) AS going_names`;
@@ -233,6 +250,7 @@ export function toDetailBase(r: Record<string, any>): Omit<SparkSummary, 'distan
     audience: r.audience,
     joinedCount: r.joined_count,
     goingNames: Array.isArray(r.going_names) ? r.going_names : [],
+    hasCover: r.has_cover === true,
     lat: r.lat,
     lng: r.lng,
   };
@@ -244,8 +262,12 @@ export function nearbyWhere(q: NearbyQuery, p: (v: unknown) => string): string[]
     "s.status = 'active'", 's.ends_at > now()',
     'ST_DWithin(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)',
     `${notBlockedSql('$4')}`,
+    // Your own Sparks are listed under "Your Sparks", not in the nearby list.
+    's.host_id <> $4',
   ];
   if (q.category) where.push(`s.category = ${p(q.category)}`);
+  // Free accounts see the next 24 hours; Host Pro accounts see a week ahead.
+  where.push(`s.starts_at <= now() + (CASE WHEN (SELECT plan = 'pro' AND (plan_until IS NULL OR plan_until > now()) FROM users WHERE id = $4) THEN interval '7 days' ELSE interval '24 hours' END)`);
   if (q.q) {
     const term = `%${q.q.replace(/[%_]/g, (m) => '\\' + m)}%`;
     where.push(`(s.title ILIKE ${p(term)} OR s.area_label ILIKE ${p(term)} OR hu.display_name ILIKE ${p(term)})`);
@@ -289,7 +311,8 @@ export type MineSummary = Omit<SparkSummary, 'distanceM'> & { myStatus: 'host' |
 export async function listMine(deps: Deps, viewerId: string): Promise<MineSummary[]> {
   const { rows } = await deps.db.query(
     `SELECT ${SUMMARY_COLS},
-       CASE WHEN s.host_id = $1 THEN 'host' ELSE (SELECT j.status FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1) END AS my_status
+       CASE WHEN s.host_id = $1 THEN 'host' ELSE (SELECT j.status FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1) END AS my_status,
+       EXISTS (SELECT 1 FROM interests i WHERE i.spark_id = s.id AND i.user_id = $1) AS my_interested
      FROM sparks s
      WHERE s.status = 'active' AND s.ends_at > now() - interval '7 days'
        AND (s.host_id = $1 OR EXISTS (SELECT 1 FROM joins j WHERE j.spark_id = s.id AND j.user_id = $1 AND j.status IN ('joined','requested','waitlisted')))
@@ -297,7 +320,7 @@ export async function listMine(deps: Deps, viewerId: string): Promise<MineSummar
      LIMIT 100`,
     [viewerId],
   );
-  return rows.map((r) => ({ ...toDetailBase(r), myStatus: r.my_status }));
+  return rows.map((r) => ({ ...toDetailBase(r), myStatus: r.my_status, myInterested: r.my_interested === true }));
 }
 
 export async function isAdminOf(deps: Pick<Deps, 'db'>, sparkId: string, userId: string): Promise<boolean> {

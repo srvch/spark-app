@@ -16,12 +16,26 @@ export function earliestStart(now: Date): Date {
   return d;
 }
 
-export function latestStart(now: Date): Date {
-  return new Date(now.getTime() + WINDOW_MS);
+export function latestStart(now: Date, windowMs = WINDOW_MS): Date {
+  return new Date(now.getTime() + windowMs);
 }
 
-export function isAllowed(d: Date, now: Date): boolean {
-  return d.getTime() >= earliestStart(now).getTime() && d.getTime() <= latestStart(now).getTime();
+export function isAllowed(d: Date, now: Date, windowMs = WINDOW_MS): boolean {
+  return d.getTime() >= earliestStart(now).getTime() && d.getTime() <= latestStart(now, windowMs).getTime();
+}
+
+const DAY_MS = 86_400_000;
+/** Whole calendar days from today to the given date. */
+function dayDiff(value: Date, now: Date): number {
+  const a = new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const b = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  return Math.round((a - b) / DAY_MS);
+}
+function dayName(offset: number, now: Date): string {
+  if (offset === 0) return 'Today';
+  if (offset === 1) return 'Tomorrow';
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+  return d.toLocaleDateString([], { weekday: 'short', day: 'numeric' });
 }
 
 /** Builds a start time from a day (0 = today, 1 = tomorrow), a 12-hour clock reading and a minute. */
@@ -35,16 +49,18 @@ function build(dayOffset: number, hour12: number, period: Period, minute: number
 
 function partsOf(value: Date, now: Date) {
   return {
-    dayOffset: value.toDateString() === now.toDateString() ? 0 : 1,
+    dayOffset: dayDiff(value, now),
     hour12: value.getHours() % 12 || 12,
     period: (value.getHours() >= 12 ? 'PM' : 'AM') as Period,
     minute: value.getMinutes(),
   };
 }
 
-export function StartPicker({ value, onChange, now = new Date() }: { value: Date; onChange: (d: Date) => void; now?: Date }) {
+export function StartPicker({ value, onChange, now = new Date(), windowMs = WINDOW_MS }: { value: Date; onChange: (d: Date) => void; now?: Date; windowMs?: number }) {
   const p = partsOf(value, now);
-  const ok = (dayOffset: number, hour12: number, period: Period, minute: number) => isAllowed(build(dayOffset, hour12, period, minute, now), now);
+  const maxDay = Math.floor(windowMs / DAY_MS) + 1;
+  const dayOffsets = Array.from({ length: maxDay }, (_, i) => i);
+  const ok = (dayOffset: number, hour12: number, period: Period, minute: number) => isAllowed(build(dayOffset, hour12, period, minute, now), now, windowMs);
 
   const dayEnabled = (dayOffset: number) => HOURS.some((h) => (['AM', 'PM'] as Period[]).some((pr) => MINUTES.some((m) => ok(dayOffset, h, pr, m))));
   const hourEnabled = (h: number) => MINUTES.some((m) => ok(p.dayOffset, h, p.period, m));
@@ -61,7 +77,7 @@ export function StartPicker({ value, onChange, now = new Date() }: { value: Date
       minute = firstValid;
     }
     const candidate = build(merged.dayOffset, merged.hour12, merged.period, minute, now);
-    if (isAllowed(candidate, now)) onChange(candidate);
+    if (isAllowed(candidate, now, windowMs)) onChange(candidate);
   }
 
   // Quick choices: the next quarter hour that is at least this many minutes away.
@@ -72,7 +88,7 @@ export function StartPicker({ value, onChange, now = new Date() }: { value: Date
   });
   const isQuickOn = (at: Date) => at.getTime() === value.getTime();
 
-  const dayLabel = p.dayOffset === 0 ? 'Today' : 'Tomorrow';
+  const dayLabel = dayName(p.dayOffset, now);
   const readout = value.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   return (
@@ -96,8 +112,8 @@ export function StartPicker({ value, onChange, now = new Date() }: { value: Date
         {dayLabel}, {readout}
       </Text>
 
-      <View style={styles.dayRow}>
-        {[0, 1].map((off) => {
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayRow}>
+        {dayOffsets.map((off) => {
           const on = p.dayOffset === off;
           const enabled = dayEnabled(off);
           return (
@@ -109,11 +125,11 @@ export function StartPicker({ value, onChange, now = new Date() }: { value: Date
               accessibilityState={{ selected: on, disabled: !enabled }}
               style={[styles.dayPill, on && styles.dayPillOn, !enabled && styles.off]}
             >
-              <Text style={[styles.dayText, on && styles.dayTextOn]}>{off === 0 ? 'Today' : 'Tomorrow'}</Text>
+              <Text style={[styles.dayText, on && styles.dayTextOn]}>{dayName(off, now)}</Text>
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
       <View style={styles.columns}>
         <Column title="Hour" items={HOURS.map(String)} selected={HOURS.indexOf(p.hour12 as (typeof HOURS)[number])} enabled={HOURS.map(hourEnabled)} onPick={(i) => change({ hour12: HOURS[i] })} />

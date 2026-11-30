@@ -40,20 +40,22 @@ describe('Browse search and filters', () => {
   const near = 'lat=12.9716&lng=77.5946&radiusM=5000';
 
   it('searches by Spark name and area', async () => {
+    const viewer = await t.login('+919800000999', 'Neighbour');
     const { host, sparkId } = await setup();
     await t.deps.db.query(`UPDATE sparks SET area_label = 'Koramangala' WHERE id = $1`, [sparkId]);
-    const byName = (await get(host.cookie, `/api/sparks?${near}&q=morning`)).json();
+    const byName = (await get(viewer.cookie, `/api/sparks?${near}&q=morning`)).json();
     expect(byName.map((s: { id: string }) => s.id)).toEqual([sparkId]);
-    const byArea = (await get(host.cookie, `/api/sparks?${near}&q=koram`)).json();
+    const byArea = (await get(viewer.cookie, `/api/sparks?${near}&q=koram`)).json();
     expect(byArea.length).toBe(1);
-    expect((await get(host.cookie, `/api/sparks?${near}&q=zzz`)).json()).toEqual([]);
+    expect((await get(viewer.cookie, `/api/sparks?${near}&q=zzz`)).json()).toEqual([]);
   });
 
   it('limits "now" to Sparks starting within an hour', async () => {
+    const viewer = await t.login('+919800000999', 'Neighbour');
     const { host, sparkId } = await setup();
-    expect((await get(host.cookie, `/api/sparks?${near}&when=now`)).json()).toEqual([]);
+    expect((await get(viewer.cookie, `/api/sparks?${near}&when=now`)).json()).toEqual([]);
     await t.deps.db.query(`UPDATE sparks SET starts_at = now() + interval '20 minutes', ends_at = now() + interval '80 minutes' WHERE id = $1`, [sparkId]);
-    expect((await get(host.cookie, `/api/sparks?${near}&when=now`)).json().length).toBe(1);
+    expect((await get(viewer.cookie, `/api/sparks?${near}&when=now`)).json().length).toBe(1);
   });
 
   it('hides full Sparks when asked for spots only', async () => {
@@ -64,9 +66,10 @@ describe('Browse search and filters', () => {
   });
 
   it('sorts by spots left', async () => {
+    const viewer = await t.login('+919800000999', 'Neighbour');
     const { host } = await setup();
     await insertSpark(t.deps.db, { hostId: host.userId, title: 'Other', startsAt: soon(200), capacity: 10 });
-    const list = (await get(host.cookie, `/api/sparks?${near}&sort=spots`)).json();
+    const list = (await get(viewer.cookie, `/api/sparks?${near}&sort=spots`)).json();
     expect(list[0].title).toBe('Other');
   });
 });

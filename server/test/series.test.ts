@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { generateDueOccurrences } from '../src/modules/sparks/series';
-import { buildTestApp, type TestCtx } from './helpers';
+import { buildTestApp, type TestCtx, makePro } from './helpers';
 
 let t: TestCtx;
 beforeAll(async () => (t = await buildTestApp()));
@@ -20,6 +20,7 @@ const sparksOf = async (hostId: string) => (await t.deps.db.query('SELECT * FROM
 describe('creating a weekly Spark', () => {
   it('makes the first occurrence now and a series that points one week on', async () => {
     const host = await t.login('+919876543211', 'Host');
+    await makePro(t.deps.db, host.userId);
     const start = inHours(5);
     const res = await req('POST', host.cookie, '/sparks', body(start, { repeat: { every: 'week', times: 4 } }));
     expect(res.statusCode).toBe(201);
@@ -33,6 +34,7 @@ describe('creating a weekly Spark', () => {
 
   it('"until I stop" has no end, and a normal Spark has no series', async () => {
     const host = await t.login('+919876543211', 'Host');
+    await makePro(t.deps.db, host.userId);
     await req('POST', host.cookie, '/sparks', body(inHours(5), { repeat: { every: 'week' } }));
     await req('POST', host.cookie, '/sparks', body(inHours(6), { title: 'One off' }));
     const rows = await sparksOf(host.userId);
@@ -42,6 +44,7 @@ describe('creating a weekly Spark', () => {
 
   it('rejects other repeat values and more than 3 active series', async () => {
     const host = await t.login('+919876543211', 'Host');
+    await makePro(t.deps.db, host.userId);
     expect((await req('POST', host.cookie, '/sparks', body(inHours(5), { repeat: { every: 'day' } }))).statusCode).toBe(400);
     expect((await req('POST', host.cookie, '/sparks', body(inHours(5), { repeat: { every: 'week', times: 5 } }))).statusCode).toBe(400);
     for (let i = 0; i < 3; i++) {
@@ -56,6 +59,7 @@ describe('creating a weekly Spark', () => {
 describe('the job that creates later occurrences', () => {
   async function weekly(times?: number) {
     const host = await t.login('+919876543211', 'Host');
+    await makePro(t.deps.db, host.userId);
     const start = inHours(5);
     await req('POST', host.cookie, '/sparks', body(start, { repeat: { every: 'week', ...(times ? { times } : {}) } }));
     return { host, start };
@@ -123,6 +127,7 @@ describe('the job that creates later occurrences', () => {
 describe('ending a series', () => {
   it('only the host can; it cancels upcoming occurrences, tells members, and stops the job', async () => {
     const host = await t.login('+919876543211', 'Host');
+    await makePro(t.deps.db, host.userId);
     const member = await t.login('+919876543212', 'Member');
     await req('POST', host.cookie, '/sparks', body(inHours(5), { repeat: { every: 'week' } }));
     const first = (await sparksOf(host.userId))[0];
@@ -137,6 +142,7 @@ describe('ending a series', () => {
 
   it('is a 422 for a Spark that is not part of a series', async () => {
     const host = await t.login('+919876543211', 'Host');
+    await makePro(t.deps.db, host.userId);
     await req('POST', host.cookie, '/sparks', body(inHours(5)));
     const id = (await sparksOf(host.userId))[0].id;
     expect((await req('POST', host.cookie, `/sparks/${id}/end-series`, {})).statusCode).toBe(422);
@@ -144,6 +150,7 @@ describe('ending a series', () => {
 
   it('shows on the Spark detail whether it repeats', async () => {
     const host = await t.login('+919876543211', 'Host');
+    await makePro(t.deps.db, host.userId);
     await req('POST', host.cookie, '/sparks', body(inHours(5), { repeat: { every: 'week' } }));
     const id = (await sparksOf(host.userId))[0].id;
     expect((await req('GET', host.cookie, `/sparks/${id}`)).json()).toMatchObject({ recurring: true, seriesActive: true });

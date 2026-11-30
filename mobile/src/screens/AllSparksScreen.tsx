@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, TextInput} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api, ApiError } from '../api';
 import { loadFilters, saveFilters } from '../browsePrefs';

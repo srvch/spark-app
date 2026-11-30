@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { addToCalendar, openDirections } from '../calendar';
 import { api, ApiError } from '../api';
+import { usePlan } from '../plan';
 import { CATEGORY_LABEL, type Category } from '../config';
 import { CATEGORY_IMAGE } from '../categoryImages';
 import type { RootProps } from '../navigation';
@@ -52,6 +54,14 @@ export function fullWhen(startsAt: string, endsAt: string): string {
 }
 
 /** One Spark, top to bottom as docs/mobile-features-design.md section 4 lays it out. */
+/** The reviews for a Spark. `feedback` holds the private issue counts, and is null unless you are the host or an admin. */
+type ReviewsData = {
+  average: number | null;
+  count: number;
+  reviews: { rating: number; comment: string; displayName: string | null; mine: boolean }[];
+  feedback: { total: number; tags: Record<string, number> } | null;
+};
+
 export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
   const { id, justCreated } = route.params;
   const [spark, setSpark] = useState<SparkDetail | null>(null);
@@ -62,18 +72,25 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
   const [showBanner, setShowBanner] = useState(Boolean(justCreated));
   const [celebrate, setCelebrate] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const [reviews, setReviews] = useState<{ average: number | null; count: number; reviews: { rating: number; comment: string; displayName: string | null; mine: boolean }[] } | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [reviews, setReviews] = useState<ReviewsData | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [checking, setChecking] = useState(false);
+  const insets = useSafeAreaInsets();
+  const [interested, setInterested] = useState(false);
+  // The share sheet: the Spark's link and its QR code, made by the server when you share.
+  const [shareQr, setShareQr] = useState<{ link: string; qr: string } | null>(null);
+  const planState = usePlan();
 
   const load = useCallback(async () => {
     try {
       const d = await api<SparkDetail>(`/sparks/${id}`);
       setSpark(d);
+      setInterested(d.myInterested === true);
       setError('');
       if ((d.myStatus === 'host' || d.myStatus === 'joined') && new Date(d.endsAt).getTime() <= Date.now()) {
-        api<{ average: number | null; count: number; reviews: { rating: number; comment: string; displayName: string | null; mine: boolean }[] }>(`/sparks/${id}/reviews`)
+        api<ReviewsData>(`/sparks/${id}/reviews`)
           .then(setReviews)
           .catch(() => setReviews(null));
       }
@@ -114,6 +131,16 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
     setConfirmLeave(true);
   }
 
+  // The host cancels the Spark; the server tells everyone who joined, asked to join, or is waitlisted.
+  function doCancel() {
+    setConfirmCancel(false);
+    setBusy(true);
+    api(`/sparks/${id}/cancel`, { method: 'POST' })
+      .then(() => load())
+      .catch((e) => setNotice(e instanceof ApiError ? e.message : 'Could not cancel this Spark'))
+      .finally(() => setBusy(false));
+  }
+
   function doLeave() {
     setConfirmLeave(false);
     setBusy(true);
@@ -137,10 +164,20 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
     }
   }
 
-  async function submitReview(rating: number, comment: string) {
+  // The host marks who came, or who did not, while or after the Spark.
+  async function markPresence(userId: string, action: 'came' | 'no-show') {
+    try {
+      await api(`/sparks/${id}/members/${userId}/${action}`, { method: 'POST' });
+      await load();
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not update');
+    }
+  }
+
+  async function submitReview(rating: number, comment: string, issues: string[]) {
     setReviewBusy(true);
     try {
-      await api(`/sparks/${id}/review`, { method: 'POST', body: { rating, comment } });
+      await api(`/sparks/${id}/review`, { method: 'POST', body: { rating, comment, issues } });
       setReviewOpen(false);
       setNotice('Thanks for your review');
       await load();
@@ -151,10 +188,37 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
     }
   }
 
-  function share() {
+  async function toggleInterest() {
+    try {
+      if (interested) await api(`/sparks/${id}/interest`, { method: 'DELETE' });
+      else await api(`/sparks/${id}/interest`, { method: 'POST' });
+      setInterested(!interested);
+    } catch (e) {
+      Alert.alert('Could not update', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    }
+  }
+
+  async function featureSpark() {
+    try {
+      await api(`/sparks/${id}/feature`, { method: 'POST' });
+      Alert.alert('Featured', 'Your Spark is featured for the next 24 hours.');
+    } catch (e) {
+      Alert.alert('Could not feature this Spark', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    }
+  }
+
+  async function share() {
     if (!spark) return;
-    const link = `${API_URL.replace(/\/api\/?$/, '')}/s/${id}`;
-    void Share.share({ message: `${spark.title} · ${fullWhen(spark.startsAt, spark.endsAt)} · ${spark.areaLabel}\n${link}` }).catch(() => undefined);
+    try {
+      setShareQr(await api<{ link: string; qr: string }>(`/sparks/${id}/share-qr`));
+    } catch (e) {
+      Alert.alert('Could not share', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    }
+  }
+
+  function sendLink() {
+    if (!spark || !shareQr) return;
+    void Share.share({ message: `${spark.title} · ${fullWhen(spark.startsAt, spark.endsAt)} · ${spark.areaLabel}\n${shareQr.link}` }).catch(() => undefined);
   }
 
   function report() {
@@ -207,6 +271,15 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
 
   return (
     <View style={styles.screen}>
+      <ConfirmSheet
+        visible={confirmCancel}
+        title="Cancel this Spark?"
+        message="Everyone who joined, asked to join, or is on the waitlist will be told. This can't be undone."
+        confirmLabel="Cancel Spark"
+        destructive
+        onConfirm={doCancel}
+        onCancel={() => setConfirmCancel(false)}
+      />
       <ConfirmSheet
         visible={confirmLeave}
         title="Leave this Spark?"
@@ -310,6 +383,41 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
                 <Text style={styles.ticketRowLabel}>Who can join</Text>
                 <Text style={styles.ticketRowValue}>{spark.audience === 'verified' ? 'Verified only' : 'Anyone'}</Text>
               </View>
+              {isHost && spark.status === 'active' && !closed && (
+                <View style={styles.ticketActions}>
+                  <Pressable onPress={() => setConfirmCancel(true)} accessibilityRole="button" style={({ pressed }) => [styles.ticketAction, styles.ticketActionDanger, pressed && styles.pressedSoft]}>
+                    <Ionicons name="close-circle-outline" size={16} color={colors.danger} />
+                    <Text style={[styles.ticketActionText, styles.ticketActionTextDanger]}>Cancel Spark</Text>
+                  </Pressable>
+                </View>
+              )}
+              {isHost && (
+                <View style={styles.ticketActions}>
+                  <Pressable onPress={() => navigation.navigate('Interested', { id })} accessibilityRole="button" style={({ pressed }) => [styles.ticketAction, pressed && styles.pressedSoft]}>
+                    <Ionicons name="people-outline" size={16} color={colors.primary} />
+                    <Text style={styles.ticketActionText}>Who is interested</Text>
+                  </Pressable>
+                  {planState.limits.featuredPerMonth > 0 && (
+                    <Pressable onPress={() => void featureSpark()} accessibilityRole="button" style={({ pressed }) => [styles.ticketAction, pressed && styles.pressedSoft]}>
+                      <Ionicons name="flash-outline" size={16} color={colors.primary} />
+                      <Text style={styles.ticketActionText}>Feature this Spark</Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+              {!isMember && !closed && (
+                <View style={styles.ticketActions}>
+                  <Pressable
+                    onPress={() => void toggleInterest()}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: interested }}
+                    style={({ pressed }) => [styles.ticketAction, interested && styles.ticketActionOn, pressed && styles.pressedSoft]}
+                  >
+                    <Ionicons name={interested ? 'heart' : 'heart-outline'} size={16} color={interested ? colors.onPrimary : colors.primary} />
+                    <Text style={[styles.ticketActionText, interested && styles.ticketActionTextOn]}>{interested ? "You're interested" : "I'm interested"}</Text>
+                  </Pressable>
+                </View>
+              )}
               {isMember && (
                 <View style={styles.ticketActions}>
                   <Pressable
@@ -336,6 +444,30 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
           </View>
 
         </View>
+        {isHost && spark.members && spark.members.some((m) => m.status === 'joined') && Date.now() >= new Date(spark.startsAt).getTime() - 30 * 60_000 && (
+          <View style={styles.reviewsWrap}>
+            <Text style={styles.heading}>Who came</Text>
+            <View style={styles.reviewCard}>
+              {spark.members
+                .filter((m) => m.status === 'joined')
+                .map((m, i) => (
+                  <View key={m.userId} style={[styles.presenceRow, i > 0 && styles.reviewDivider]}>
+                    <Text style={styles.reviewText} numberOfLines={1}>{m.displayName ?? 'Someone'}</Text>
+                    <View style={styles.presenceBtns}>
+                      <Pressable onPress={() => void markPresence(m.userId, 'came')} accessibilityRole="button" accessibilityLabel={`Mark ${m.displayName ?? 'this person'} as here`} style={[styles.presenceBtn, m.checkedIn && styles.presenceBtnOn]}>
+                        <Text style={[styles.presenceText, m.checkedIn && styles.presenceTextOn]}>Here</Text>
+                      </Pressable>
+                      {new Date(spark.endsAt).getTime() <= Date.now() && !m.checkedIn && (
+                        <Pressable onPress={() => void markPresence(m.userId, 'no-show')} accessibilityRole="button" accessibilityLabel={`Mark ${m.displayName ?? 'this person'} as a no-show`} style={[styles.presenceBtn, m.noShow && styles.presenceBtnWarn]}>
+                          <Text style={[styles.presenceText, m.noShow && styles.presenceTextOn]}>No-show</Text>
+                        </Pressable>
+                      )}
+                    </View>
+                  </View>
+                ))}
+            </View>
+          </View>
+        )}
         {reviews !== null && (
           <View style={styles.reviewsWrap}>
             <Text style={styles.heading}>Reviews{reviews.average !== null ? ` · ${reviews.average.toFixed(1)} ★ (${reviews.count})` : ''}</Text>
@@ -352,6 +484,19 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
                 ))
               )}
             </View>
+            {reviews.feedback !== null && reviews.feedback.total > 0 && (
+              <View style={styles.feedbackBox}>
+                <Text style={styles.feedbackTitle}>Private feedback for you · {reviews.feedback.total}</Text>
+                {Object.entries(reviews.feedback.tags)
+                  .filter(([, n]) => n > 0)
+                  .map(([tag, n]) => (
+                    <View key={tag} style={styles.feedbackRow}>
+                      <Text style={styles.feedbackLabel}>{tag.charAt(0).toUpperCase() + tag.slice(1)}</Text>
+                      <Text style={styles.feedbackCount}>{n}</Text>
+                    </View>
+                  ))}
+              </View>
+            )}
             {!reviews.reviews.some((r) => r.mine) && (
               <Pressable onPress={() => setReviewOpen(true)} accessibilityRole="button" style={styles.rateBtn}>
                 <Text style={styles.rateText}>Rate this Spark</Text>
@@ -361,7 +506,7 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
         )}
       </ScrollView>
 
-      <View style={styles.bar}>
+      <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
         <View style={styles.barText}>
           <Text style={styles.barSmall}>
             {closed
@@ -378,7 +523,7 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
           <Action label={spark.status === 'cancelled' ? 'Cancelled' : 'Ended'} disabled />
         ) : isHost ? (
           <>
-            <Action label="Edit" onPress={() => navigation.navigate('EditSpark', { id })} />
+            <Action label="Edit" white onPress={() => navigation.navigate('EditSpark', { id })} />
             <Action label="Open chat" primary onPress={() => navigation.navigate('Chat', { id, title: spark.title })} />
           </>
         ) : isMember ? (
@@ -401,6 +546,22 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
           />
         )}
       </View>
+
+      <Modal visible={shareQr !== null} transparent animationType="fade" onRequestClose={() => setShareQr(null)}>
+        <Pressable style={styles.qrBackdrop} onPress={() => setShareQr(null)}>
+          <Pressable style={styles.qrSheet} onPress={() => undefined}>
+            <Text style={styles.qrTitle}>Share this Spark</Text>
+            {shareQr && <Image source={{ uri: shareQr.qr }} style={styles.qrImage} accessibilityLabel="QR code for this Spark" />}
+            <Text style={styles.qrHint}>Someone can scan this, or you can send the link.</Text>
+            <Pressable onPress={sendLink} accessibilityRole="button" style={styles.qrPrimary}>
+              <Text style={styles.qrPrimaryText}>Send link</Text>
+            </Pressable>
+            <Pressable onPress={() => setShareQr(null)} accessibilityRole="button" style={styles.qrClose}>
+              <Text style={styles.qrCloseText}>Close</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -428,13 +589,13 @@ function Fact({ label, value, sub, accent }: { label: string; value: string; sub
   );
 }
 
-function Action({ label, primary, danger, disabled, busy, onPress }: { label: string; primary?: boolean; danger?: boolean; disabled?: boolean; busy?: boolean; onPress?: () => void }) {
+function Action({ label, primary, white, danger, disabled, busy, onPress }: { label: string; primary?: boolean; white?: boolean; danger?: boolean; disabled?: boolean; busy?: boolean; onPress?: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || busy}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.action, primary ? styles.actionPrimary : styles.actionQuiet, (disabled || busy) && styles.actionOff, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.action, primary ? styles.actionPrimary : white ? styles.actionWhite : styles.actionQuiet, (disabled || busy) && styles.actionOff, pressed && styles.pressed]}
     >
       <Text style={[styles.actionText, primary && styles.actionTextPrimary, danger && styles.actionDanger]}>{busy ? '…' : label}</Text>
     </Pressable>
@@ -500,6 +661,27 @@ const styles = StyleSheet.create({
   bannerText: { flex: 1, gap: 2 },
   bannerTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
   bannerSub: { fontSize: 12, color: colors.muted },
+  qrBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: space.lg },
+  qrSheet: { width: '100%', maxWidth: 360, backgroundColor: colors.surface, borderRadius: radius.xl, padding: space.xl, alignItems: 'center', gap: space.md },
+  qrTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  qrImage: { width: 240, height: 240, borderRadius: radius.md, backgroundColor: '#FFFFFF' },
+  qrHint: { fontSize: 14, color: colors.muted, textAlign: 'center' },
+  qrPrimary: { alignSelf: 'stretch', height: 50, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  qrPrimaryText: { fontSize: 16, fontWeight: '800', color: colors.onPrimary },
+  qrClose: { height: 40, alignItems: 'center', justifyContent: 'center' },
+  qrCloseText: { fontSize: 15, fontWeight: '700', color: colors.muted },
+  presenceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space.sm, gap: space.sm },
+  presenceBtns: { flexDirection: 'row', gap: 6 },
+  presenceBtn: { height: 32, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  presenceBtnOn: { backgroundColor: colors.primary },
+  presenceBtnWarn: { backgroundColor: colors.danger },
+  presenceText: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  presenceTextOn: { color: colors.onPrimary },
+  feedbackBox: { marginTop: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.accentSoft, gap: 6 },
+  feedbackTitle: { fontSize: 13, fontWeight: '800', color: colors.accent, marginBottom: 2 },
+  feedbackRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  feedbackLabel: { fontSize: 14, color: colors.ink },
+  feedbackCount: { fontSize: 14, fontWeight: '700', color: colors.ink },
   bannerBtn: { height: 34, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.primary, justifyContent: 'center' },
   bannerBtnText: { color: colors.onPrimary, fontWeight: '700', fontSize: 13 },
   kicker: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: colors.primary },
@@ -557,6 +739,7 @@ const styles = StyleSheet.create({
   action: { height: 54, minWidth: 64, paddingHorizontal: 20, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   actionPrimary: { backgroundColor: colors.primary },
   actionQuiet: { backgroundColor: colors.chip },
+  actionWhite: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.muted },
   actionOff: { opacity: 0.45 },
   actionText: { fontSize: 16, fontWeight: '700', color: colors.ink },
   actionTextPrimary: { color: colors.onPrimary },
@@ -566,4 +749,8 @@ const styles = StyleSheet.create({
   ticketAction: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
   ticketActionText: { fontSize: 13, fontWeight: '700', color: colors.primary },
   pressedSoft: { opacity: 0.8 },
+  ticketActionOn: { backgroundColor: colors.primary },
+  ticketActionDanger: { backgroundColor: colors.accentSoft },
+  ticketActionTextDanger: { color: colors.danger },
+  ticketActionTextOn: { color: colors.onPrimary },
 });

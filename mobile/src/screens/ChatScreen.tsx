@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api, ApiError } from '../api';
 import { useChatSocket } from '../chatSocket';
@@ -53,6 +53,7 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
   const [closed, setClosed] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
+  const [icebreakers, setIcebreakers] = useState<string[]>([]);
   const [announce, setAnnounce] = useState(false);
   const [error, setError] = useState('');
   const [newBelow, setNewBelow] = useState(false);
@@ -62,6 +63,13 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
   const liveRef = useRef(false);
 
   const canModerate = spark?.myRole === 'host' || spark?.myRole === 'admin';
+
+  // Suggested first messages, shown only while the chat is quiet.
+  useEffect(() => {
+    api<{ suggestions: string[] }>(`/sparks/${id}/icebreakers`)
+      .then((r) => setIcebreakers(r.suggestions))
+      .catch(() => setIcebreakers([]));
+  }, [id]);
 
   useEffect(() => {
     let alive = true;
@@ -241,6 +249,16 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
         </Text>
       )}
 
+      {!closed && messages.length < 3 && icebreakers.length > 0 && (
+        <View style={styles.icebreakers}>
+          {icebreakers.map((line) => (
+            <Pressable key={line} onPress={() => setText(line)} accessibilityRole="button" style={styles.icebreaker}>
+              <Text style={styles.icebreakerText}>{line}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+
       {closed ? (
         <View style={styles.closed}>
           <Text style={styles.closedText}>{closed}</Text>
@@ -323,6 +341,9 @@ const styles = StyleSheet.create({
   announceCard: { backgroundColor: colors.primarySoft, borderRadius: radius.md, borderWidth: 1, borderColor: colors.primary, padding: space.md, gap: 4 },
   announceLabel: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 0.6 },
   announceBody: { fontSize: 15, color: colors.ink, lineHeight: 21 },
+  icebreakers: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm, backgroundColor: colors.surface },
+  icebreaker: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.chip },
+  icebreakerText: { fontSize: 13, color: colors.ink, fontWeight: '600' },
   closed: { padding: space.lg, paddingBottom: 34, backgroundColor: colors.surface, alignItems: 'center' },
   closedText: { color: colors.muted, fontSize: 15, fontWeight: '600' },
 });

@@ -187,6 +187,25 @@ export async function removeMember(deps: Deps, actorId: string, sparkId: string,
 }
 
 /** Host marks a joined member as a no-show. Only after the Spark has ended, and only for people who never checked in. */
+/** The host marks a joined member as having come. Works during the Spark, from when check-in opens. Clears a no-show mark. */
+export async function markCame(deps: Deps, hostId: string, sparkId: string, userId: string, now = new Date()): Promise<void> {
+  await tx(deps.db, async (c) => {
+    const spark = await lockSpark(c, sparkId);
+    if (spark.host_id !== hostId) throw new AppError(403, 'forbidden', 'Only the host can do this');
+    if (spark.status !== 'active') throw new AppError(410, 'spark_closed', 'This Spark is cancelled or has ended');
+    const start = new Date(spark.starts_at).getTime();
+    if (now.getTime() < start - CHECK_IN_LEAD_MS || now.getTime() > new Date(spark.ends_at).getTime()) {
+      throw new AppError(422, 'checkin_closed', 'You can mark people as here from 30 minutes before the start until the Spark ends');
+    }
+    const res = await c.query(
+      `UPDATE joins SET checked_in_at = COALESCE(checked_in_at, now()), no_show_at = NULL, updated_at = now()
+       WHERE spark_id = $1 AND user_id = $2 AND status = 'joined' AND user_id <> $3`,
+      [sparkId, userId, hostId],
+    );
+    if (res.rowCount === 0) throw new AppError(422, 'not_a_member', 'Only joined members can be marked as here');
+  });
+}
+
 export async function markNoShow(deps: Deps, hostId: string, sparkId: string, userId: string, now = new Date()): Promise<void> {
   await tx(deps.db, async (c) => {
     const spark = await lockSpark(c, sparkId);

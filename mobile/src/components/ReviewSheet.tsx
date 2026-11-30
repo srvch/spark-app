@@ -1,12 +1,24 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, space } from '../theme';
 
-/** Rate a Spark after it ends: one to five stars and an optional note. */
-export function ReviewSheet({ visible, busy, onSubmit, onClose }: { visible: boolean; busy: boolean; onSubmit: (rating: number, comment: string) => void; onClose: () => void }) {
+/** What can go wrong. Only the host and admins see these, never the other attendees. */
+export const ISSUE_OPTIONS = [
+  { key: 'venue', label: 'Venue' },
+  { key: 'timing', label: 'Timing' },
+  { key: 'host', label: 'Host' },
+  { key: 'people', label: 'People' },
+  { key: 'safety', label: 'Safety' },
+  { key: 'other', label: 'Other' },
+] as const;
+
+/** Rate a Spark after it ends: one to five stars, an optional note, and any issues (private to the host). */
+export function ReviewSheet({ visible, busy, onSubmit, onClose }: { visible: boolean; busy: boolean; onSubmit: (rating: number, comment: string, issues: string[]) => void; onClose: () => void }) {
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
+  const [issues, setIssues] = useState<string[]>([]);
+  const toggleIssue = (key: string) => setIssues((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
@@ -31,8 +43,20 @@ export function ReviewSheet({ visible, busy, onSubmit, onClose }: { visible: boo
           style={styles.input}
           accessibilityLabel="Your review"
         />
+        <Text style={styles.issueTitle}>Did anything go wrong?</Text>
+        <Text style={styles.issueHint}>Only the host and admins see this, never the other people who came.</Text>
+        <View style={styles.issueRow}>
+          {ISSUE_OPTIONS.map((o) => {
+            const on = issues.includes(o.key);
+            return (
+              <Pressable key={o.key} onPress={() => toggleIssue(o.key)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} style={[styles.issueChip, on && styles.issueChipOn]}>
+                <Text style={[styles.issueText, on && styles.issueTextOn]}>{o.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <Pressable
-          onPress={() => rating > 0 && onSubmit(rating, comment.trim())}
+          onPress={() => rating > 0 && onSubmit(rating, comment.trim(), issues)}
           disabled={rating === 0 || busy}
           accessibilityRole="button"
           style={({ pressed }) => [styles.cta, (rating === 0 || busy) && styles.ctaOff, pressed && styles.pressed]}
@@ -56,4 +80,11 @@ const styles = StyleSheet.create({
   ctaOff: { opacity: 0.4 },
   ctaText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
   pressed: { transform: [{ scale: 0.98 }] },
+  issueTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, marginTop: space.sm },
+  issueHint: { fontSize: 13, color: colors.muted },
+  issueRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.xs },
+  issueChip: { paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
+  issueChipOn: { backgroundColor: colors.primary },
+  issueText: { fontSize: 14, fontWeight: '600', color: colors.ink },
+  issueTextOn: { color: colors.onPrimary },
 });

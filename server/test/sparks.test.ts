@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { buildTestApp, insertSpark, type TestCtx } from './helpers';
+import { buildTestApp, insertSpark, makePro, type TestCtx } from './helpers';
 import { distanceMeters } from '../src/lib/fuzz';
 
 let t: TestCtx;
@@ -62,7 +62,7 @@ describe('create Spark', () => {
     ['duration 20', { durationMin: 20 }],
     ['duration 250', { durationMin: 250 }],
     ['capacity 1', { capacity: 1 }],
-    ['capacity 21', { capacity: 21 }],
+    ['capacity 31', { capacity: 31 }],
     ['bad category', { category: 'karaoke' }],
     ['latitude off the globe', { lat: 91, lng: 77.2 }],
     ['longitude off the globe', { lat: 28.6, lng: 181 }],
@@ -81,7 +81,9 @@ describe('create Spark', () => {
     const a = await t.login('+919876543210', 'Asha');
     const res = await create(a.cookie, { lat, lng });
     expect(res.statusCode).toBe(201);
-    const near = await t.app.inject({ method: 'GET', url: `/api/sparks?lat=${lat}&lng=${lng}&radiusM=2000`, headers: { cookie: a.cookie } });
+    // Your own Sparks are not in the nearby list, so a neighbour looks for it.
+    const neighbour = await t.login('+919800000999', 'Neighbour');
+    const near = await t.app.inject({ method: 'GET', url: `/api/sparks?lat=${lat}&lng=${lng}&radiusM=2000`, headers: { cookie: neighbour.cookie } });
     expect(near.json().map((s: { id: string }) => s.id)).toEqual([res.json().id]);
   });
 
@@ -94,12 +96,16 @@ describe('create Spark', () => {
     expect(rows[0].capacity).toBe(6);
   });
 
-  it('limits a host to 5 active Sparks', async () => {
+  it('limits a free host to 2 active Sparks, and a Pro host to 10', async () => {
     const a = await t.login('+919876543210', 'Asha');
-    for (let i = 0; i < 5; i++) expect((await create(a.cookie)).statusCode).toBe(201);
-    const sixth = await create(a.cookie);
-    expect(sixth.statusCode).toBe(429);
-    expect(sixth.json().code).toBe('host_limit');
+    for (let i = 0; i < 2; i++) expect((await create(a.cookie)).statusCode).toBe(201);
+    const third = await create(a.cookie);
+    expect(third.statusCode).toBe(429);
+    expect(third.json().code).toBe('host_limit');
+    const pro = await t.login('+919876543211', 'Pro Host');
+    await makePro(t.deps.db, pro.userId);
+    for (let i = 0; i < 10; i++) expect((await create(pro.cookie)).statusCode).toBe(201);
+    expect((await create(pro.cookie)).json().code).toBe('host_limit');
   });
 
   it('requires sign-in', async () => {

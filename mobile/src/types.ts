@@ -4,6 +4,8 @@ export interface SparkSummary {
   id: string;
   title: string;
   category: string;
+  /** True when the host added a cover picture (Host Pro). Fetch it from /sparks/:id/cover. */
+  hasCover?: boolean;
   areaLabel: string;
   startsAt: string;
   endsAt: string;
@@ -23,6 +25,8 @@ export type MyRole = 'host' | 'admin' | 'member' | null;
 export interface SparkDetail extends Omit<SparkSummary, 'distanceM'> {
   /** The host's note. The server stores it in the description field. */
   description: string;
+  /** Only the host gets this: who is joined or asking to join, and whether they came. */
+  members?: { userId: string; displayName: string | null; status: string; checkedIn: boolean; noShow: boolean }[];
   address?: string;
   hostId: string;
   hostName: string | null;
@@ -34,6 +38,7 @@ export interface SparkDetail extends Omit<SparkSummary, 'distanceM'> {
   myWaitPosition?: number;
   checkedInCount?: number;
   myCheckedIn?: boolean;
+  myInterested?: boolean;
 }
 
 export interface ChatMessage {

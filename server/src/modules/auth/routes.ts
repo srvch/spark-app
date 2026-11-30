@@ -8,6 +8,9 @@ import { SESSION_COOKIE, requireAuth, signSession } from '../../lib/auth';
 import type { Deps } from '../../deps';
 import { checkOtp, consumeOtp, requestOtp } from './otp';
 import { CATEGORIES } from '../sparks/schema';
+import { PROMPT_KEYS } from '../../lib/prompts';
+import { badgesFor } from '../../lib/badges';
+import { planFor } from '../../lib/plans';
 
 const requestSchema = z.object({ phone: z.string() });
 const verifySchema = z.object({
@@ -27,6 +30,7 @@ const patchSchema = z
     onboarded: z.literal(true),
     avatar: z.union([z.null(), z.string().max(300_000).regex(/^data:image\/(jpeg|png);base64,/)]),
     interests: z.array(z.enum(CATEGORIES)).max(CATEGORIES.length),
+    prompts: z.array(z.object({ key: z.enum(PROMPT_KEYS), answer: z.string().trim().min(1).max(140) })).max(3),
   })
   .partial()
   .strict()
@@ -111,7 +115,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
   });
 
   app.get('/me', { preHandler: requireAuth }, async (req) => {
-    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone, avatar, deleted_at, interests FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT id, phone, display_name, is_guest, notify_reminders, notify_chat, notify_follows, bio, suspended_at, onboarded_at, quiet_hours, timezone, avatar, deleted_at, interests, prompts, plan, plan_until FROM users WHERE id = $1', [req.userId]);
     if (!rows[0] || rows[0].deleted_at) throw new AppError(401, 'unauthenticated', 'Sign in required');
     return {
       userId: rows[0].id,
@@ -124,6 +128,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       bio: rows[0].bio,
       avatar: rows[0].avatar,
       interests: rows[0].interests ?? [],
+      prompts: rows[0].prompts ?? [],
+      plan: planFor(rows[0]),
       quietHours: rows[0].quiet_hours,
       timezone: rows[0].timezone,
       suspended: rows[0].suspended_at !== null,
@@ -155,6 +161,8 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
             WHERE j.user_id = u.id AND j.status = 'joined' AND s.host_id <> u.id AND s.status <> 'cancelled') AS joined,
          (SELECT count(*)::int FROM joins j JOIN sparks s ON s.id = j.spark_id
             WHERE j.user_id = u.id AND j.status = 'joined' AND j.checked_in_at IS NOT NULL) AS checked_in,
+         (SELECT count(*)::int FROM joins j JOIN sparks s ON s.id = j.spark_id
+            WHERE j.user_id = u.id AND j.no_show_at IS NOT NULL AND s.ends_at <= now()) AS no_shows,
          (SELECT count(*)::int FROM sparks s WHERE s.status = 'active' AND s.starts_at > now() AND (s.host_id = u.id OR EXISTS (SELECT 1 FROM joins j WHERE j.spark_id = s.id AND j.user_id = u.id AND j.status = 'joined'))) AS upcoming
        FROM users u WHERE u.id = $1`,
       [req.userId],
@@ -164,6 +172,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       hosted: rows[0].hosted,
       joined: rows[0].joined,
       checkedIn: rows[0].checked_in,
+      badges: badgesFor({ joined: rows[0].joined, hosted: rows[0].hosted, checkedIn: rows[0].checked_in, noShows: rows[0].no_shows }),
       upcoming: rows[0].upcoming,
       memberSince: new Date(rows[0].member_since).toISOString(),
     };
@@ -182,11 +191,12 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
          timezone = COALESCE($9, timezone),
          onboarded_at = CASE WHEN $5::boolean THEN COALESCE(onboarded_at, now()) ELSE onboarded_at END,
          avatar = CASE WHEN $10::boolean THEN $11 ELSE avatar END,
-         interests = COALESCE($12::text[], interests)
+         interests = COALESCE($12::text[], interests),
+         prompts = COALESCE($13::jsonb, prompts)
        WHERE id = $1`,
-      [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true, p.notifyFollows ?? null, p.bio ?? null, p.quietHours ?? null, p.timezone ?? null, p.avatar !== undefined, p.avatar ?? null, p.interests ?? null],
+      [req.userId, p.displayName ?? null, p.notifyReminders ?? null, p.notifyChat ?? null, p.onboarded === true, p.notifyFollows ?? null, p.bio ?? null, p.quietHours ?? null, p.timezone ?? null, p.avatar !== undefined, p.avatar ?? null, p.interests ?? null, p.prompts ? JSON.stringify(p.prompts) : null],
     );
-    const { rows } = await deps.db.query('SELECT display_name, notify_reminders, notify_chat, notify_follows, bio, quiet_hours, timezone, onboarded_at, interests FROM users WHERE id = $1', [req.userId]);
+    const { rows } = await deps.db.query('SELECT display_name, notify_reminders, notify_chat, notify_follows, bio, quiet_hours, timezone, onboarded_at, interests, prompts FROM users WHERE id = $1', [req.userId]);
     return {
       quietHours: rows[0].quiet_hours,
       timezone: rows[0].timezone,
@@ -196,6 +206,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       notifyFollows: rows[0].notify_follows,
       bio: rows[0].bio,
       interests: rows[0].interests ?? [],
+      prompts: rows[0].prompts ?? [],
       onboarded: rows[0].onboarded_at !== null,
     };
   });

@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors';
+import { badgesFor } from '../../lib/badges';
+import { PROMPT_LABELS, type PromptKey } from '../../lib/prompts';
 import { requireAuth } from '../../lib/auth';
 import type { Deps } from '../../deps';
 import { SUMMARY_COLS, toDetailBase } from '../sparks/service';
@@ -16,7 +18,7 @@ export function registerUserRoutes(app: FastifyInstance, deps: Deps): void {
     const viewer = req.userId;
 
     const { rows } = await deps.db.query(
-      `SELECT u.id, u.display_name, u.bio, u.created_at, (u.phone IS NOT NULL AND NOT u.is_guest) AS verified,
+      `SELECT u.id, u.display_name, u.bio, u.created_at, u.prompts, (u.phone IS NOT NULL AND NOT u.is_guest) AS verified,
          (SELECT count(*)::int FROM sparks s WHERE s.host_id = u.id AND s.status = 'active' AND s.ends_at <= now()) AS hosted,
          (SELECT count(*)::int FROM joins j JOIN sparks s ON s.id = j.spark_id
             WHERE j.user_id = u.id AND j.status = 'joined' AND j.no_show_at IS NULL AND s.status = 'active' AND s.ends_at <= now()) AS attended,
@@ -51,6 +53,12 @@ export function registerUserRoutes(app: FastifyInstance, deps: Deps): void {
       followerCount: u.followers,
       iFollow: u.i_follow,
       iBlocked: false,
+      badges: badgesFor({ joined: u.attended, hosted: u.hosted, checkedIn: u.attended, noShows: u.no_shows }),
+      prompts: (Array.isArray(u.prompts) ? u.prompts : []).map((p: { key: PromptKey; answer: string }) => ({
+        key: p.key,
+        label: PROMPT_LABELS[p.key] ?? p.key,
+        answer: p.answer,
+      })),
       upcoming: upcoming.rows.map(toDetailBase),
     };
   });

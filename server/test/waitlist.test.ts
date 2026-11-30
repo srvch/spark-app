@@ -62,7 +62,6 @@ describe('promotion when a place opens', () => {
     expect(await statusOf(id, c.userId)).toBe('waitlisted');
     expect(await notified(b.userId, 'waitlist_promoted')).toBe(true);
     expect(await notified(c.userId, 'waitlist_promoted')).toBe(false);
-    expect(t.push.sent.length).toBeGreaterThanOrEqual(0);
   });
 
   it('the host removing a member also promotes', async () => {

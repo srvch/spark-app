@@ -38,8 +38,8 @@ export function MySparksScreen() {
           keyExtractor={(s) => s.id}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => <SparkCard spark={item} onPress={() => nav.navigate('Spark', { id: item.id, title: item.title })} />}
-          ListHeaderComponent={error ? <Text style={styles.error}>{error}</Text> : <Text style={styles.sub}>Next 7 days</Text>}
-          ListEmptyComponent={error ? undefined : <Text style={styles.empty}>You have no Sparks in the next 7 days.</Text>}
+          ListHeaderComponent={error ? <Text style={styles.error}>{error}</Text> : undefined}
+          ListEmptyComponent={error ? undefined : <Text style={styles.empty}>You have no Sparks yet.</Text>}
         />
       )}
     </View>

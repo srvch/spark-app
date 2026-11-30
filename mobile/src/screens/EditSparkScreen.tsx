@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, TextInput } from 'react-native';
 import { api, ApiError } from '../api';
+import { usePlan } from '../plan';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootProps } from '../navigation';
 import { colors, radius, space } from '../theme';
@@ -8,6 +9,7 @@ import type { SparkDetail } from '../types';
 
 /** Host edits a Spark's details. Time and length stay fixed so people who joined aren't surprised. */
 export function EditSparkScreen({ route, navigation }: RootProps<'EditSpark'>) {
+  const { limits } = usePlan();
   const { id } = route.params;
   const [loaded, setLoaded] = useState(false);
   const [title, setTitle] = useState('');
@@ -75,7 +77,7 @@ export function EditSparkScreen({ route, navigation }: RootProps<'EditSpark'>) {
                     <Text style={styles.stepText}>−</Text>
                   </Pressable>
                   <Text style={styles.stepValue}>{capacity}</Text>
-                  <Pressable onPress={() => setCapacity((c) => Math.min(20, c + 1))} accessibilityRole="button" accessibilityLabel="More people" style={styles.stepBtn}>
+                  <Pressable onPress={() => setCapacity((c) => Math.min(limits.capacity, c + 1))} accessibilityRole="button" accessibilityLabel="More people" style={styles.stepBtn}>
                     <Text style={styles.stepText}>+</Text>
                   </Pressable>
                 </View>

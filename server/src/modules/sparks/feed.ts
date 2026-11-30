@@ -36,8 +36,8 @@ const KEY_CASTS: Record<FeedQuery['sort'], string[]> = {
 };
 
 function keyExprs(sort: FeedQuery['sort'], distance: string, interest: string, freeSpots: string): string[] {
-  if (sort === 'nearest') return [distance, 's.starts_at', '0', '0', 's.id::text'];
-  if (sort === 'spots') return [`-${freeSpots}`, 's.starts_at', '0', '0', 's.id::text'];
+  if (sort === 'nearest') return [distance, 's.starts_at', '0::int', '0::int', 's.id::text'];
+  if (sort === 'spots') return [`-${freeSpots}`, 's.starts_at', '0::int', '0::int', 's.id::text'];
   // Soonest day first; within a day, the viewer's interests first; then start time and distance.
   return [`date_trunc('day', s.starts_at)`, interest, 's.starts_at', distance, 's.id::text'];
 }

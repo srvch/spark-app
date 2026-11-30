@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError } from '../api';
 import { useSession } from '../session';
+import { SparkLogo } from '../components/SparkLogo';
 import { colors, radius, space, type } from '../theme';
 
 type Step = 'phone' | 'code' | 'name';
@@ -49,8 +50,8 @@ export function SignInScreen() {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.hero}>
-        <View style={styles.logo}>
-          <Text style={styles.logoGlyph}>S</Text>
+        <View style={styles.logoRow}>
+          <SparkLogo size={60} wordmark />
         </View>
         <Text style={type.display}>{copy.title}</Text>
         <Text style={styles.sub}>{copy.sub}</Text>
@@ -140,6 +141,7 @@ function Field({ label, prefix, children }: { label: string; prefix?: string; ch
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.xl, paddingTop: 96, paddingBottom: 40, justifyContent: 'space-between' },
   hero: { gap: space.sm },
+  logoRow: { marginBottom: space.md },
   logo: { width: 56, height: 56, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: space.md },
   logoGlyph: { color: colors.onPrimary, fontSize: 26, fontWeight: '800' },
   sub: { ...type.body, color: colors.muted, marginTop: space.xs },
