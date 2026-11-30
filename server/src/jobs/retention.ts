@@ -52,9 +52,19 @@ export async function purgeStaleGuests(db: Db, now = new Date()): Promise<number
   return res.rowCount ?? 0;
 }
 
+/** Deleted accounts keep their phone number for 30 days (so they can be restored), then the number is freed. */
+export async function freeDeletedPhones(db: Db, now = new Date()): Promise<number> {
+  const res = await db.query(
+    `UPDATE users SET phone = 'deleted:' || id::text
+     WHERE deleted_at IS NOT NULL AND deleted_at < $1::timestamptz - interval '30 days' AND phone IS NOT NULL AND phone NOT LIKE 'deleted:%'`,
+    [now],
+  );
+  return res.rowCount ?? 0;
+}
+
 export function startRetentionJob(db: Db): NodeJS.Timeout {
   const run = () =>
-    Promise.all([purgeExactLocations(db), purgeOldMessages(db), purgeLiveLocations(db), purgeStaleGuests(db)]).catch((err) => console.error('retention job failed', err));
+    Promise.all([purgeExactLocations(db), purgeOldMessages(db), purgeLiveLocations(db), purgeStaleGuests(db), freeDeletedPhones(db)]).catch((err) => console.error('retention job failed', err));
   void run();
   return setInterval(run, 24 * 3_600_000);
 }

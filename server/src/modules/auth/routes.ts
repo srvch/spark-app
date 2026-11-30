@@ -77,7 +77,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
     const { phone, code, displayName } = verifySchema.parse(req.body);
     await checkOtp(deps, phone, code);
 
-    const existing = await deps.db.query('SELECT id, display_name FROM users WHERE phone = $1', [phone]);
+    const existing = await deps.db.query('SELECT id, display_name, deleted_at FROM users WHERE phone = $1', [phone]);
     if (!existing.rows[0] && !displayName) {
       throw new AppError(400, 'name_required', 'Choose a display name to continue');
     }
@@ -86,6 +86,10 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
     let userId: string;
     if (existing.rows[0]) {
       userId = existing.rows[0].id;
+      // Signing in again within 30 days of deleting brings the account back.
+      if (existing.rows[0].deleted_at) {
+        await deps.db.query('UPDATE users SET deleted_at = NULL WHERE id = $1', [userId]);
+      }
       if (displayName && !existing.rows[0].display_name) {
         await deps.db.query('UPDATE users SET display_name = $1 WHERE id = $2', [displayName, userId]);
       }
@@ -174,8 +178,9 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
     await deps.db.query(`UPDATE sparks SET status = 'cancelled' WHERE host_id = $1 AND status = 'active' AND ends_at > now()`, [req.userId]);
     await deps.db.query('DELETE FROM push_subscriptions WHERE user_id = $1', [req.userId]);
     await deps.db.query('DELETE FROM notifications WHERE user_id = $1', [req.userId]);
+    // The phone number stays for 30 days, so signing in again restores the account. After that it is freed.
     await deps.db.query(
-      `UPDATE users SET phone = 'deleted:' || id::text, display_name = NULL, bio = '', avatar = NULL,
+      `UPDATE users SET display_name = NULL, bio = '', avatar = NULL,
          notify_reminders = false, notify_chat = false, notify_follows = false, deleted_at = now()
        WHERE id = $1`,
       [req.userId],
