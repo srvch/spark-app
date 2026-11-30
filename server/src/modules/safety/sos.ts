@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../../errors';
-import { requireAuth } from '../../lib/auth';
+import { requireAdmin, requireAuth } from '../../lib/auth';
 import type { Deps } from '../../deps';
 import { withNotifications } from '../notifications/service';
 
@@ -18,6 +18,32 @@ const sosSchema = z.object({
  * this alert reaches a person, not the police.
  */
 export function registerSosRoutes(app: FastifyInstance, deps: Deps): void {
+  // Admins see every alert that is still open, newest first, with the place to look at.
+  app.get('/admin/sos', { preHandler: requireAdmin(deps.db) }, async () => {
+    const { rows } = await deps.db.query(
+      `SELECT a.id, a.created_at, a.lat, a.lng, u.display_name AS sender, s.title AS spark_title, s.id AS spark_id, hu.display_name AS host_name
+       FROM sos_alerts a
+       JOIN users u ON u.id = a.user_id
+       JOIN sparks s ON s.id = a.spark_id
+       JOIN users hu ON hu.id = s.host_id
+       WHERE a.resolved_at IS NULL
+       ORDER BY a.created_at DESC
+       LIMIT 200`,
+    );
+    return {
+      alerts: rows.map((r) => ({
+        id: r.id,
+        createdAt: new Date(r.created_at).toISOString(),
+        lat: r.lat,
+        lng: r.lng,
+        sender: r.sender,
+        sparkId: r.spark_id,
+        sparkTitle: r.spark_title,
+        hostName: r.host_name,
+      })),
+    };
+  });
+
   app.post('/sparks/:id/sos', { preHandler: requireAuth }, async (req) => {
     const sparkId = (req.params as { id: string }).id;
     const p = sosSchema.parse(req.body ?? {});
