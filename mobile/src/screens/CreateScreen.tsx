@@ -9,9 +9,11 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Toggle } from '../components/Toggle';
+import { useSession } from '../session';
 import type { RootProps } from '../navigation';
 import { DurationSlider } from '../components/DurationSlider';
 import { SlideToCreate } from '../components/SlideToCreate';
+import { CreateProgress } from '../components/CreateProgress';
 import { colors, radius, space } from '../theme';
 
 
@@ -20,11 +22,13 @@ const NAME_MIN = 3;
 const NAME_MAX = 80;
 const NOTE_MAX = 500;
 const VENUE_MIN = 2;
+// The four things that must be right before a Spark can be created: name, area, venue, start time.
+const REQUIRED_COUNT = 4;
 const VENUE_MAX = 200;
 const ADDRESS_MAX = 200;
 const AREA_MAX = 80;
 
-type Problem = { key: 'name' | 'venue' | 'area' | 'when'; message: string };
+type Problem = { key: 'name' | 'venue' | 'area' | 'when' | 'link' | 'audience'; message: string };
 
 /**
  * Start a Spark on one scroll. Compact cards: label on the left, the value or control on the right.
@@ -45,11 +49,16 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
   const [note, setNote] = useState('');
   const [area, setArea] = useState('');
   const [venue, setVenue] = useState('');
+  // An online Spark is a video call: no area or venue, just a meeting link.
+  const [online, setOnline] = useState(false);
+  const [meetingUrl, setMeetingUrl] = useState('');
   const [address, setAddress] = useState('');
   const [duration, setDuration] = useState(60);
   const [capacity, setCapacity] = useState(5);
   const [approval, setApproval] = useState(false);
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  // Who can join: everyone, verified members only, or women only (hosted by a woman, shown to women).
+  const [audience, setAudience] = useState<'everyone' | 'verified' | 'women_only'>('everyone');
+  const { me } = useSession();
   // 0 = once; 4, 8, 12 = repeat weekly for that many weeks; -1 = weekly until the host stops it
   const [repeatWeeks, setRepeatWeeks] = useState(0);
   const [point, setPoint] = useState(FALLBACK_LOCATION);
@@ -113,13 +122,20 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
   const problems = useMemo<Problem[]>(() => {
     const out: Problem[] = [];
     if (title.trim().length < NAME_MIN) out.push({ key: 'name', message: `Name needs at least ${NAME_MIN} characters` });
-    if (area.trim().length === 0) out.push({ key: 'area', message: 'Add the area' });
-    if (venue.trim().length < VENUE_MIN) out.push({ key: 'venue', message: `Exact venue needs at least ${VENUE_MIN} characters` });
+    if (online) {
+      if (!/^https:\/\/\S+/.test(meetingUrl.trim())) out.push({ key: 'link', message: 'Paste a Google Meet, Zoom or Teams link' });
+    } else {
+      if (area.trim().length === 0) out.push({ key: 'area', message: 'Add the area' });
+      if (venue.trim().length < VENUE_MIN) out.push({ key: 'venue', message: `Exact venue needs at least ${VENUE_MIN} characters` });
+    }
+    if (audience === 'women_only' && me?.gender !== 'woman') {
+      out.push({ key: 'audience', message: 'Only women can host a women-only Spark' });
+    }
     if (!isAllowed(startsAt, new Date(), limits.leadMs)) {
       out.push({ key: 'when', message: `Pick a start time within the next ${limits.leadMs > 24 * 3_600_000 ? '7 days' : '24 hours'}` });
     }
     return out;
-  }, [title, area, venue, startsAt]);
+  }, [title, area, venue, startsAt, online, meetingUrl, audience, me?.gender]);
 
   /** Show a field's message once the field was left, or after a submit attempt. */
   const shown = (key: Problem['key']) => problems.find((p) => p.key === key && (touched[key] || submitted));
@@ -163,16 +179,18 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
           title: title.trim(),
           description: note.trim(),
           category,
-          areaLabel: area.trim(),
-          venueText: venue.trim(),
-          address: address.trim(),
+          format: online ? 'online' : 'in_person',
+          areaLabel: online ? 'Online' : area.trim(),
+          venueText: online ? '' : venue.trim(),
+          address: online ? '' : address.trim(),
+          ...(online ? { meetingUrl: meetingUrl.trim() } : {}),
           lat: point.lat,
           lng: point.lng,
           startsAt: startsAt.toISOString(),
           durationMin: duration,
           capacity,
           joinMode: approval ? 'approval' : 'instant',
-          audience: verifiedOnly ? 'verified' : 'everyone',
+          audience,
           ...(cover ? { cover } : {}),
           ...(repeatWeeks === 0 ? {} : { repeat: repeatWeeks === -1 ? { every: 'week' } : { every: 'week', times: repeatWeeks } }),
         },
@@ -191,6 +209,7 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
   return (
     <View style={styles.screen}>
       <ScreenHeader title="New Spark" />
+      <CreateProgress done={(online ? 3 : REQUIRED_COUNT) - problems.length} total={online ? 3 : REQUIRED_COUNT} label="Ready to create" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Card focused={nameFocused} error={shown('name')?.message} hint={nameCount > 60 ? `${nameCount}/${NAME_MAX}` : undefined}>
           <TextInput
@@ -250,6 +269,18 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
           </Section>
         )}
 
+        <Section label="Format">
+          <View style={styles.formatRow}>
+            <Pressable onPress={() => setOnline(false)} accessibilityRole="button" accessibilityState={{ selected: !online }} style={[styles.formatChip, !online && styles.formatChipOn]}>
+              <Text style={[styles.formatText, !online && styles.formatTextOn]}>In person</Text>
+            </Pressable>
+            <Pressable onPress={() => setOnline(true)} accessibilityRole="button" accessibilityState={{ selected: online }} style={[styles.formatChip, online && styles.formatChipOn]}>
+              <Text style={[styles.formatText, online && styles.formatTextOn]}>Online</Text>
+            </Pressable>
+          </View>
+        </Section>
+
+        {!online && (
         <Section label="Where">
           <Row label="Area" error={shown('area') ? 'Add the area' : undefined}>
             <Pressable onPress={() => navigation.navigate('AreaPicker', { target: 'create', current: area })} accessibilityRole="button" accessibilityLabel="Choose area" style={styles.startBtn}>
@@ -282,6 +313,27 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
             />
           </Row>
         </Section>
+        )}
+
+        {online && (
+        <Section label="Meeting">
+          <Row label="Link" error={shown('link')?.message}>
+            <TextInput
+              style={styles.valueInput}
+              value={meetingUrl}
+              onChangeText={setMeetingUrl}
+              onBlur={() => setTouched((t) => ({ ...t, link: true }))}
+              placeholder="Paste a Meet or Zoom link"
+              placeholderTextColor={colors.faint}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              accessibilityLabel="Meeting link"
+            />
+          </Row>
+          <Text style={styles.placeNote}>The link is shown to people who join, close to the start time.</Text>
+        </Section>
+        )}
         </View>
 
         <Section label="When">
@@ -319,9 +371,17 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
             <Toggle value={repeatWeeks !== 0} onChange={(on) => setRepeatWeeks(on ? -1 : 0)} />
           </Row>
           {repeatWeeks !== 0 && <Text style={styles.stepHint}>Keeps going every week until you cancel it.</Text>}
-          <Row label="Verified only">
-            <Toggle value={verifiedOnly} onChange={setVerifiedOnly} />
-          </Row>
+          <View style={styles.audienceBlock}>
+            <Text style={styles.audienceLabel}>Who can join</Text>
+            <View style={styles.formatRow}>
+              {(me?.gender === 'woman' ? (['everyone', 'verified', 'women_only'] as const) : (['everyone', 'verified'] as const)).map((a) => (
+                <Pressable key={a} onPress={() => setAudience(a)} accessibilityRole="button" accessibilityState={{ selected: audience === a }} style={[styles.formatChip, audience === a && styles.formatChipOn]}>
+                  <Text style={[styles.formatText, audience === a && styles.formatTextOn]}>{a === 'everyone' ? 'Everyone' : a === 'verified' ? 'Verified' : 'Women only'}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {audience === 'women_only' && <Text style={styles.stepHint}>Joiners need a profile photo.</Text>}
+          </View>
         </Section>
 
         {error !== '' && (
@@ -408,6 +468,13 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.xs, gap: space.xs },
   focusBox: { borderWidth: 1.5 },
   inlineBox: { borderRadius: radius.md, paddingHorizontal: space.sm, paddingVertical: 4 },
+  formatRow: { flexDirection: 'row', gap: space.sm, paddingVertical: space.sm },
+  formatChip: { flex: 1, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.chip },
+  formatChipOn: { backgroundColor: colors.primary },
+  formatText: { fontSize: 15, fontWeight: '700', color: colors.inkSoft },
+  formatTextOn: { color: colors.onPrimary },
+  audienceBlock: { paddingVertical: space.sm, gap: space.xs },
+  audienceLabel: { fontSize: 15, fontWeight: '600', color: colors.ink },
   cardError: { borderWidth: 1, borderColor: colors.danger },
   nameInput: { fontSize: 17, fontWeight: '600', color: colors.ink, minHeight: 44, paddingVertical: 10, letterSpacing: -0.2 },
   fieldError: { fontSize: 13, fontWeight: '600', color: colors.danger, paddingBottom: space.sm },

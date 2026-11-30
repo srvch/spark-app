@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
@@ -8,7 +8,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { api, ApiError } from '../api';
 import { useSession } from '../session';
 import { InterestPicker } from '../components/InterestPicker';
-import type { Category } from '../config';
+import { WEB_URL, type Category } from '../config';
 import { colors, radius, space } from '../theme';
 
 const MIN_AGE = 18;
@@ -238,7 +238,12 @@ export function ProfileSetupScreen() {
         {current.key === 'terms' && (
           <Pressable onPress={() => setTerms((t) => !t)} accessibilityRole="checkbox" accessibilityState={{ checked: terms }} style={styles.terms}>
             <Ionicons name={terms ? 'checkbox' : 'square-outline'} size={24} color={terms ? colors.primary : colors.muted} />
-            <Text style={styles.termsText}>I am 18 or older, and I agree to the Spark terms and privacy policy.</Text>
+            <Text style={styles.termsText}>
+              I am 18 or older, and I agree to the{' '}
+              <Text style={styles.termsLink} onPress={() => void Linking.openURL(`${WEB_URL}/terms`)} accessibilityRole="link">Spark terms</Text>
+              {' '}and{' '}
+              <Text style={styles.termsLink} onPress={() => void Linking.openURL(`${WEB_URL}/privacy`)} accessibilityRole="link">privacy policy</Text>.
+            </Text>
           </Pressable>
         )}
       </ScrollView>
@@ -283,6 +288,7 @@ const styles = StyleSheet.create({
   chipTextOn: { color: colors.onPrimary },
   terms: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, marginTop: space.sm },
   termsText: { flex: 1, fontSize: 15, color: colors.ink, lineHeight: 21 },
+  termsLink: { color: colors.primary, fontWeight: '700', textDecorationLine: 'underline' },
   error: { fontSize: 14, color: colors.danger, textAlign: 'center', paddingHorizontal: space.xl, paddingBottom: space.sm },
   footer: { paddingHorizontal: space.xl, paddingTop: space.sm },
   next: { height: 56, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },

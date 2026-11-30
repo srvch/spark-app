@@ -1,8 +1,11 @@
 import { ACCESS_OPTIONS } from './CreateScreen';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ElementRef } from 'react';
+import { ActivityIndicator, Alert, Image, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as Sharing from 'expo-sharing';
+import { captureRef } from 'react-native-view-shot';
+import { SparkShareCard } from '../components/SparkShareCard';
 import { addToCalendar, openDirections } from '../calendar';
 import { api, ApiError } from '../api';
 import { currentPoint } from '../location';
@@ -131,6 +134,10 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
   const [showBanner, setShowBanner] = useState(Boolean(justCreated));
   const [celebrate, setCelebrate] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // SOS: asked for with a confirm sheet, then the host is alerted. "I'm safe" closes it.
+  const [confirmSos, setConfirmSos] = useState(false);
+  const [sosOpen, setSosOpen] = useState(false);
+  const [sosBusy, setSosBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [reviews, setReviews] = useState<ReviewsData | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -190,6 +197,10 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
     if (route.params?.cancelPrompt) setConfirmCancel(true);
   }, [route.params?.cancelPrompt]);
   const [shareQr, setShareQr] = useState<{ link: string; qr: string } | null>(null);
+  // The picture version of the share: a styled card, captured to a PNG and passed to the share sheet.
+  const [cardOpen, setCardOpen] = useState(false);
+  const [cardBusy, setCardBusy] = useState(false);
+  const cardRef = useRef<ElementRef<typeof View>>(null);
   // What you have done on this Spark: saved, on your way, and whether you asked about its next time.
   const [extras, setExtras] = useState<{ saved: boolean; onMyWay: boolean; onMyWayCount: number; isSeries: boolean; seriesSubscribed: boolean; accessNeeds?: string[] } | null>(null);
 
@@ -230,6 +241,49 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
   useEffect(() => {
     if (spark?.myStatus === 'host') void api<{ going: number; maybe: number; no: number }>(`/sparks/${id}/rsvps`).then(setRsvps).catch(() => setRsvps(null));
   }, [id, spark?.myStatus]);
+
+  // Whether an SOS is still open for you here, so "I'm safe" is offered after a restart too.
+  useEffect(() => {
+    if (spark?.myStatus === 'joined') void api<{ open: boolean }>(`/sparks/${id}/sos`).then((r) => setSosOpen(r.open)).catch(() => undefined);
+  }, [id, spark?.myStatus]);
+
+  async function sendSos() {
+    setConfirmSos(false);
+    setSosBusy(true);
+    try {
+      // If location is off, the alert still goes; the host just gets no map pin.
+      let body: { lat?: number; lng?: number } = {};
+      try {
+        const { point, denied } = await currentPoint();
+        if (!denied) body = { lat: point.lat, lng: point.lng };
+      } catch {
+        // No fix yet: send without a location.
+      }
+      await api(`/sparks/${id}/sos`, { method: 'POST', body });
+      setSosOpen(true);
+      Alert.alert('SOS sent', 'Your host has been alerted. If you are in danger, call 112 now.', [
+        { text: 'Call 112', onPress: () => void Linking.openURL('tel:112') },
+        { text: 'Close', style: 'cancel' },
+      ]);
+    } catch (e) {
+      Alert.alert('Could not send SOS', e instanceof ApiError ? e.message : 'Try again, or call 112 now.');
+    } finally {
+      setSosBusy(false);
+    }
+  }
+
+  async function markSafe() {
+    setSosBusy(true);
+    try {
+      await api(`/sparks/${id}/sos/resolve`, { method: 'POST' });
+      setSosOpen(false);
+      Alert.alert('Glad you are safe', 'Your host has been told.');
+    } catch (e) {
+      Alert.alert('Could not update', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    } finally {
+      setSosBusy(false);
+    }
+  }
 
   async function sendInvitation() {
     if (!spark) return;
@@ -449,6 +503,37 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
     }
   }
 
+  // Closing the picture ends the whole share, so the link sheet does not pop back up.
+  function closeCard() {
+    setCardOpen(false);
+    setShareQr(null);
+  }
+
+  async function shareCard() {
+    if (!cardRef.current) {
+      Alert.alert('Could not make the picture', 'Close this and try again.');
+      return;
+    }
+    setCardBusy(true);
+    try {
+      const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile' });
+      if (!(await Sharing.isAvailableAsync())) {
+        Alert.alert('Sharing is not available', 'Try sending the link instead.');
+        return;
+      }
+      if (Platform.OS === 'ios' && shareQr) {
+        // On iPhone the picture and a real, tappable link go together in one share.
+        await Share.share({ url: uri, message: `Join me at ${spark?.title ?? 'this Spark'}, ${spark?.areaLabel ?? ''}: ${shareQr.link}` });
+      } else {
+        await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Share this Spark' });
+      }
+    } catch {
+      Alert.alert('Could not make the picture', 'Try again in a moment.');
+    } finally {
+      setCardBusy(false);
+    }
+  }
+
   function sendLink() {
     if (!spark || !shareQr) return;
     void Share.share({ message: `${spark.title} · ${fullWhen(spark.startsAt, spark.endsAt)} · ${spark.areaLabel}\n${shareQr.link}` }).catch(() => undefined);
@@ -521,6 +606,15 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
         destructive
         onConfirm={doLeave}
         onCancel={() => setConfirmLeave(false)}
+      />
+      <ConfirmSheet
+        visible={confirmSos}
+        title="Send an SOS?"
+        message="Your host is alerted now, with your location if your phone shares it. If someone is in danger, call 112 first."
+        confirmLabel="Send SOS"
+        destructive
+        onConfirm={() => void sendSos()}
+        onCancel={() => setConfirmSos(false)}
       />
       <ReviewSheet visible={reviewOpen} busy={reviewBusy} onSubmit={submitReview} onClose={() => setReviewOpen(false)} />
       <Celebration
@@ -600,8 +694,12 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
 
             <View style={styles.ticketBody}>
               <View style={styles.ticketRow}>
-                <Text style={styles.ticketRowLabel}>Venue</Text>
-                <Text style={styles.ticketRowValue}>{isMember && spark.venueText ? spark.venueText : 'Shared after you join'}</Text>
+                <Text style={styles.ticketRowLabel}>{spark.format === 'online' ? 'Meeting' : 'Venue'}</Text>
+                <Text style={styles.ticketRowValue}>
+                  {spark.format === 'online'
+                    ? isMember ? 'Video call' : 'Link shared after you join'
+                    : isMember && spark.venueText ? spark.venueText : 'Shared after you join'}
+                </Text>
               </View>
               <View style={styles.ticketRow}>
                 <Text style={styles.ticketRowLabel}>Host</Text>
@@ -630,7 +728,7 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
                   ))}
                 </View>
               )}
-              {walk && !isHost && (
+              {walk && !isHost && spark.format !== 'online' && (
                 <View style={styles.ticketRow}>
                   <Text style={styles.ticketRowLabel}>Walk from you</Text>
                   <Text style={styles.ticketRowValue}>
@@ -640,13 +738,13 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
                 </View>
               )}
               <View style={styles.actionGrid}>
-                {isMember && !isHost && !closed && !spark.myCheckedIn && checkInOpen && (
+                {isMember && !isHost && !closed && !spark.myCheckedIn && checkInOpen && spark.format !== 'online' && (
                   <ActionTile icon="location-outline" label={checking ? 'Checking in…' : 'Check in'} primary onPress={() => void checkIn()} />
                 )}
-                {extras && isMember && !isHost && !closed && Date.now() >= new Date(spark.startsAt).getTime() - 2 * 3_600_000 && Date.now() < new Date(spark.endsAt).getTime() && (
+                {extras && isMember && !isHost && !closed && spark.format !== 'online' && Date.now() >= new Date(spark.startsAt).getTime() - 2 * 3_600_000 && Date.now() < new Date(spark.endsAt).getTime() && (
                   <ActionTile icon={extras.onMyWay ? 'navigate' : 'navigate-outline'} label={extras.onMyWay ? 'On my way' : 'I’m on my way'} active={extras.onMyWay} onPress={() => void toggleOnWay()} />
                 )}
-                {extras && isMember && !isHost && !closed && Date.now() >= new Date(spark.startsAt).getTime() - 2 * 3_600_000 && Date.now() < new Date(spark.endsAt).getTime() + 3_600_000 && (
+                {extras && isMember && !isHost && !closed && spark.format !== 'online' && Date.now() >= new Date(spark.startsAt).getTime() - 2 * 3_600_000 && Date.now() < new Date(spark.endsAt).getTime() + 3_600_000 && (
                   <ActionTile icon={safety ? 'shield-checkmark' : 'shield-outline'} label={safety ? 'Stop sharing' : 'Share location'} active={!!safety} onPress={() => void (safety ? stopSafety() : startSafety())} />
                 )}
                 {extras && isMember && !isHost && !closed && extras.isSeries && (
@@ -658,6 +756,26 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
                 {!isMember && !closed && (
                   <ActionTile icon={interested ? 'heart' : 'heart-outline'} label={interested ? 'Interested' : 'I’m interested'} active={interested} onPress={() => void toggleInterest()} />
                 )}
+                {isMember && !isHost && !closed && Date.now() >= new Date(spark.startsAt).getTime() - 2 * 3_600_000 && Date.now() < new Date(spark.endsAt).getTime() + 3_600_000 && (
+                  <ActionTile
+                    icon={sosOpen ? 'checkmark-circle' : 'alert-circle-outline'}
+                    label={sosOpen ? 'I’m safe' : 'SOS'}
+                    active={sosOpen}
+                    onPress={() => {
+                      if (sosBusy) return;
+                      if (sosOpen) void markSafe();
+                      else setConfirmSos(true);
+                    }}
+                  />
+                )}
+                {isMember && spark.meetingUrl ? (
+                  <ActionTile
+                    icon="videocam-outline"
+                    label="Join call"
+                    primary
+                    onPress={() => void Linking.openURL(spark.meetingUrl as string).catch(() => Alert.alert('Could not open the call', 'Copy the link from the Spark and try again.'))}
+                  />
+                ) : null}
                 {isMember && (
                   <ActionTile icon="calendar-outline" label="Calendar" onPress={() => void addToCalendar({ id, title: spark.title, startsAt: spark.startsAt, endsAt: spark.endsAt, location: spark.venueText ?? spark.areaLabel, description: spark.description ?? '' })} />
                 )}
@@ -797,7 +915,7 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
         )}
       </View>
 
-      <Modal visible={shareQr !== null} transparent animationType="fade" onRequestClose={() => setShareQr(null)}>
+      <Modal visible={shareQr !== null && !cardOpen} transparent animationType="fade" onRequestClose={() => setShareQr(null)}>
         <Pressable style={styles.qrBackdrop} onPress={() => setShareQr(null)}>
           <Pressable style={styles.qrSheet} onPress={() => undefined}>
             <Text style={styles.qrTitle}>Share this Spark</Text>
@@ -806,7 +924,38 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
             <Pressable onPress={sendLink} accessibilityRole="button" style={styles.qrPrimary}>
               <Text style={styles.qrPrimaryText}>Send link</Text>
             </Pressable>
+            <Pressable onPress={() => setCardOpen(true)} accessibilityRole="button" style={styles.qrClose}>
+              <Text style={styles.qrCloseText}>Share as a picture</Text>
+            </Pressable>
             <Pressable onPress={() => setShareQr(null)} accessibilityRole="button" style={styles.qrClose}>
+              <Text style={styles.qrCloseText}>Close</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={cardOpen} transparent animationType="fade" onRequestClose={closeCard}>
+        <Pressable style={styles.qrBackdrop} onPress={closeCard}>
+          <Pressable style={styles.qrSheet} onPress={() => undefined}>
+            <Text style={styles.qrTitle}>Share as a picture</Text>
+            {spark && shareQr && (
+              <SparkShareCard
+                viewRef={cardRef}
+                title={spark.title}
+                category={spark.category as Category}
+                when={fullWhen(spark.startsAt, spark.endsAt)}
+                area={spark.areaLabel}
+                hostName={spark.hostName}
+                spotsLeft={Math.max(0, spark.capacity - spark.joinedCount)}
+                link={shareQr.link}
+                qr={shareQr.qr}
+                style={styles.cardPreview}
+              />
+            )}
+            <Pressable onPress={() => void shareCard()} accessibilityRole="button" style={styles.qrPrimary} disabled={cardBusy}>
+              <Text style={styles.qrPrimaryText}>{cardBusy ? 'Making the picture…' : 'Share picture'}</Text>
+            </Pressable>
+            <Pressable onPress={closeCard} accessibilityRole="button" style={styles.qrClose}>
               <Text style={styles.qrCloseText}>Close</Text>
             </Pressable>
           </Pressable>
@@ -943,6 +1092,7 @@ const styles = StyleSheet.create({
   qrBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: space.lg },
   qrSheet: { width: '100%', maxWidth: 360, backgroundColor: colors.surface, borderRadius: radius.xl, padding: space.xl, alignItems: 'center', gap: space.md },
   qrTitle: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  cardPreview: { alignSelf: 'center' },
   qrImage: { width: 240, height: 240, borderRadius: radius.md, backgroundColor: '#FFFFFF' },
   qrHint: { fontSize: 14, color: colors.muted, textAlign: 'center' },
   qrPrimary: { alignSelf: 'stretch', height: 50, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },

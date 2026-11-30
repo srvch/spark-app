@@ -17,6 +17,7 @@ export type RootStackParamList = {
   AdminReports: undefined;
   AdminCrashes: undefined;
   Saved: undefined;
+  Passport: undefined;
   People: { id: string };
   HostTools: { id: string; title?: string };
   FreeTime: undefined;

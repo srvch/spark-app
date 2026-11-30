@@ -50,12 +50,13 @@ export function registerAvailabilityRoutes(app: FastifyInstance, deps: Deps): vo
   app.post('/sparks/:id/safety-share', { preHandler: requireAuth }, async (req) => {
     const sparkId = (req.params as { id: string }).id;
     const { rows } = await deps.db.query(
-      `SELECT s.starts_at, s.ends_at, j.status
+      `SELECT s.starts_at, s.ends_at, s.format, j.status
        FROM sparks s LEFT JOIN joins j ON j.spark_id = s.id AND j.user_id = $2 WHERE s.id = $1`,
       [sparkId, req.userId],
     );
     if (!rows[0]) throw new AppError(404, 'not_found', 'Spark not found');
     if (rows[0].status !== 'joined') throw new AppError(403, 'not_member', 'Only people in this Spark can share their location');
+    if (rows[0].format === 'online') throw new AppError(422, 'online_spark', 'Online Sparks have no place to share a location from');
     const now = Date.now();
     if (now < new Date(rows[0].starts_at).getTime() - 2 * HOUR_MS || now > new Date(rows[0].ends_at).getTime() + HOUR_MS) {
       throw new AppError(422, 'not_now', 'You can share your location from two hours before the Spark until an hour after it ends');
@@ -115,7 +116,7 @@ function esc(v: unknown): string {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 }
 
-function page(title: string, body: string): string {
+export function page(title: string, body: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
 <style>body{margin:0;font-family:-apple-system,Inter,"Helvetica Neue",Arial,sans-serif;background:#F4F6F3;color:#0E1714;padding:24px 16px}
 .card{max-width:420px;margin:0 auto;background:#fff;border-radius:22px;padding:24px}.kicker{font-size:12px;font-weight:700;color:#0E8C6A;text-transform:uppercase;margin:0}

@@ -73,7 +73,7 @@ export function registerFeatureRoutes(app: FastifyInstance, deps: Deps): void {
     const sparkId = (req.params as { id: string }).id;
     const p = arriveSchema.parse(req.body);
     const { rows } = await deps.db.query(
-      `SELECT s.starts_at, s.ends_at, s.status,
+      `SELECT s.starts_at, s.ends_at, s.status, s.format,
          ST_Distance(s.exact_point, ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography) AS metres
        FROM sparks s JOIN joins j ON j.spark_id = s.id AND j.user_id = $4 AND j.status = 'joined'
        WHERE s.id = $1`,
@@ -81,6 +81,7 @@ export function registerFeatureRoutes(app: FastifyInstance, deps: Deps): void {
     );
     const r = rows[0];
     if (!r) throw new AppError(403, 'not_member', 'Only people in this Spark can check in here');
+    if (r.format === 'online') throw new AppError(422, 'online_spark', 'Online Sparks have no venue to check in at');
     const now = Date.now();
     if (r.status !== 'active' || now < new Date(r.starts_at).getTime() - 30 * 60_000 || now > new Date(r.ends_at).getTime()) {
       throw new AppError(422, 'checkin_closed', 'You can check in from 30 minutes before the start until the Spark ends');

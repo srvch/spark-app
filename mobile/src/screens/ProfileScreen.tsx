@@ -10,6 +10,8 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { Toggle } from '../components/Toggle';
 import type { RootStackParamList } from '../navigation';
+import { WEB_URL } from '../config';
+import { currentPoint } from '../location';
 import { colors, radius, space } from '../theme';
 
 type Me = {
@@ -165,6 +167,50 @@ export function ProfileScreen() {
       setBlocked((list) => list.filter((x) => x.userId !== p.userId));
     } catch (e) {
       Alert.alert('Could not unblock', e instanceof ApiError ? e.message : 'Try again in a moment.');
+    }
+  }
+
+  // SOS from the profile: works for the Spark you have joined that is on now. Same window as on the Spark screen.
+  async function sendProfileSos() {
+    try {
+      const mine = await api<Array<{ id: string; title: string; startsAt: string; endsAt: string; myStatus: string }>>('/sparks/mine');
+      const now = Date.now();
+      const current = mine.find(
+        (s) => s.myStatus === 'joined' && now >= new Date(s.startsAt).getTime() - 2 * 3_600_000 && now < new Date(s.endsAt).getTime() + 3_600_000,
+      );
+      if (!current) {
+        Alert.alert('No Spark on right now', 'SOS works at a Spark you have joined, from two hours before it starts until an hour after it ends.');
+        return;
+      }
+      Alert.alert('Send an SOS?', `Your host at ${current.title} is alerted now, with your location if your phone shares it. If someone is in danger, call 112 first.`, [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Send SOS',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              let body: { lat?: number; lng?: number } = {};
+              try {
+                const { point, denied } = await currentPoint();
+                if (!denied) body = { lat: point.lat, lng: point.lng };
+              } catch {
+                // No fix yet: send without a location.
+              }
+              try {
+                await api(`/sparks/${current.id}/sos`, { method: 'POST', body });
+                Alert.alert('SOS sent', 'Your host has been alerted. If you are in danger, call 112 now.', [
+                  { text: 'Call 112', onPress: () => void Linking.openURL('tel:112') },
+                  { text: 'Close', style: 'cancel' },
+                ]);
+              } catch (e) {
+                Alert.alert('Could not send SOS', e instanceof ApiError ? e.message : 'Try again, or call 112 now.');
+              }
+            })();
+          },
+        },
+      ]);
+    } catch (e) {
+      Alert.alert('Could not check your Sparks', e instanceof ApiError ? e.message : 'Try again in a moment.');
     }
   }
 
@@ -370,11 +416,16 @@ export function ProfileScreen() {
           <Row label="Profile prompts" value={`${me.prompts?.length ?? 0} of ${PROMPT_COUNT}`} onPress={() => nav.navigate('EditPrompts')} first />
         </Section>
 
+        <Section label="Spark passport">
+          <Row label="Your stamps" value="Open" onPress={() => nav.navigate('Passport')} first />
+        </Section>
+
         <Section label="Notifications">
           <Row label="Choose what reaches your phone" value="Open" onPress={() => nav.navigate('NotificationSettings')} first />
         </Section>
 
         <Section label="Safety">
+          <Row label="SOS at a Spark" value="Send" onPress={() => void sendProfileSos()} first />
           {blocked.length === 0 ? (
             <Row label="Blocked people" value="None" first />
           ) : (
@@ -384,6 +435,8 @@ export function ProfileScreen() {
 
         <Section label="Help">
           <Row label="Send feedback" value="Open" onPress={() => setFeedbackOpen(true)} first />
+          <Row label="Terms of use" value="Open" onPress={() => void Linking.openURL(`${WEB_URL}/terms`)} />
+          <Row label="Privacy policy" value="Open" onPress={() => void Linking.openURL(`${WEB_URL}/privacy`)} />
         </Section>
 
         {me.isAdmin && (

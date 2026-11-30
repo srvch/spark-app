@@ -91,6 +91,11 @@ export async function joinSpark(
     await assertCanTakePart(c, userId);
     const spark = await lockSpark(c, sparkId);
     if (await isBlockedEitherWay(c, userId, spark.host_id)) throw new AppError(404, 'not_found', 'Spark not found');
+    if (spark.audience === 'women_only') {
+      const me = (await c.query('SELECT gender, avatar IS NULL AS no_photo FROM users WHERE id = $1', [userId])).rows[0];
+      if (me?.gender !== 'woman') throw new AppError(403, 'women_only', 'This Spark is for women only');
+      if (me.no_photo) throw new AppError(403, 'photo_required', 'Add a profile photo to join women-only Sparks');
+    }
     if (spark.audience === 'verified') {
       const me = (await c.query('SELECT (phone IS NULL OR is_guest) AS unverified FROM users WHERE id = $1', [userId])).rows[0];
       if (me?.unverified) throw new AppError(403, 'verified_only', 'Only verified members can join this Spark');

@@ -35,6 +35,7 @@ import { setTarget } from './src/tour/targets';
 import { AdminReportsScreen } from './src/screens/AdminReportsScreen';
 import { AdminCrashesScreen } from './src/screens/AdminCrashesScreen';
 import { SavedSparksScreen } from './src/screens/SavedSparksScreen';
+import { PassportScreen } from './src/screens/PassportScreen';
 import { PeopleScreen } from './src/screens/PeopleScreen';
 import { HostToolsScreen } from './src/screens/HostToolsScreen';
 import { FreeTimeScreen } from './src/screens/FreeTimeScreen';
@@ -134,6 +135,7 @@ function Root() {
       <Stack.Screen name="AdminReports" component={AdminReportsScreen} options={{ headerShown: false }} />
       <Stack.Screen name="AdminCrashes" component={AdminCrashesScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Saved" component={SavedSparksScreen} options={{ headerShown: false }} />
+      <Stack.Screen name="Passport" component={PassportScreen} options={{ headerShown: false }} />
       <Stack.Screen name="People" component={PeopleScreen} options={{ headerShown: false }} />
       <Stack.Screen name="FreeTime" component={FreeTimeScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Plans" component={PlansScreen} options={{ headerShown: false }} />

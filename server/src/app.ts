@@ -28,6 +28,9 @@ import { registerFeedbackRoutes } from './modules/feedback/routes';
 import { registerUserRoutes } from './modules/users/routes';
 import { registerReviewRoutes } from './modules/reviews/routes';
 import { registerSafetyRoutes } from './modules/safety/routes';
+import { registerSosRoutes } from './modules/safety/sos';
+import { registerPassportRoutes } from './modules/passport/routes';
+import { registerLegalPages } from './modules/legal/pages';
 import { registerProRoutes } from './modules/pro/routes';
 import { registerTravelRoutes } from './modules/pro/travel';
 import { registerEngageRoutes } from './modules/engage/routes';
@@ -69,6 +72,7 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
   registerPaymentPage(app, deps);
   registerInvitePage(app, deps);
   registerSafetyPage(app, deps);
+  registerLegalPages(app);
 
   await app.register(
     async (api) => {
@@ -78,6 +82,8 @@ export async function buildApp(deps: Deps, opts: AppOptions = {}): Promise<Fasti
       registerSparkRoutes(api, deps);
       registerJoinRoutes(api, deps);
       registerSafetyRoutes(api, deps);
+      registerSosRoutes(api, deps);
+      registerPassportRoutes(api, deps);
       registerUserRoutes(api, deps);
       registerReviewRoutes(api, deps);
       registerFeatureRoutes(api, deps);

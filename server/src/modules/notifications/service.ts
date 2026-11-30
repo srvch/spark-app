@@ -19,7 +19,9 @@ export type NotificationType =
   | 'waitlist_promoted'
   | 'spark_invite'
   | 'rate_spark'
-  | 'reminder_day';
+  | 'reminder_day'
+  | 'sos'
+  | 'sos_resolved';
 
 export interface NotificationInput {
   userId: string;
@@ -46,6 +48,8 @@ const TITLES: Record<NotificationType, string> = {
   waitlist_promoted: 'A place opened up: you are in',
   spark_invite: 'A host invited you to a Spark',
   rate_spark: 'A Spark you went to has ended',
+  sos: 'Someone at your Spark sent an SOS',
+  sos_resolved: 'Someone at your Spark says they are safe',
 };
 
 /** Types whose text names the Spark ('Starts in 1 hour: Board games'). */
@@ -59,6 +63,8 @@ const TITLE_WITH_SPARK: Partial<Record<NotificationType, (sparkTitle: string) =>
   waitlist_promoted: (t) => `You're in: ${t}`,
   spark_invite: (t) => `Invitation: ${t}`,
   rate_spark: (t) => `How was ${t}?`,
+  sos: (t) => `SOS at ${t}`,
+  sos_resolved: (t) => `Safe now at ${t}`,
 };
 
 /** Where tapping the push should land. Chat goes straight to the chat screen. */
@@ -97,6 +103,10 @@ export const PREF_COLUMNS = 'quiet_hours, timezone, notify_reminders, notify_cha
 /** Whether a person wants a push for this kind of notification. The Inbox always keeps every notification. */
 export function wantsPush(p: PushPrefs, type: NotificationType): boolean {
   switch (type) {
+    case 'sos':
+    case 'sos_resolved':
+      // Safety news is never switched off by a preference. Quiet hours still apply to the push itself.
+      return true;
     case 'chat_message':
       return p.notify_chat;
     case 'reminder_60':

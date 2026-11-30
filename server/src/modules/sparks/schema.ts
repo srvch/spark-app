@@ -10,15 +10,17 @@ export interface SparkInput {
   category: Category;
   lat: number;
   lng: number;
-  areaLabel: string;
-  venueText: string;
+  areaLabel?: string;
+  venueText?: string;
+  format?: 'in_person' | 'online';
+  meetingUrl?: string;
   address: string;
   startsAt: Date;
   durationMin: number;
   capacity: number;
   joinMode: 'instant' | 'approval';
   skill: 'any' | 'beginner' | 'intermediate';
-  audience: 'everyone' | 'verified';
+  audience: 'everyone' | 'verified' | 'women_only';
 }
 
 // Sparks can be anywhere on Earth; only reject coordinates that are not on it.
@@ -34,8 +36,11 @@ export const createSparkSchema = z.object({
   category: z.enum(CATEGORIES),
   lat,
   lng,
-  areaLabel: z.string().trim().min(1).max(80),
-  venueText: z.string().trim().min(1).max(200),
+  // Required for an in-person Spark (checked in the service). An online Spark uses its meeting link instead.
+  areaLabel: z.string().trim().max(80).optional(),
+  venueText: z.string().trim().max(200).optional(),
+  format: z.enum(['in_person', 'online']).optional(),
+  meetingUrl: z.string().trim().max(300).optional(),
   address: z.string().trim().max(200).default(''),
   // Host Pro: a cover picture, as a small JPEG or PNG data URL.
   cover: z.string().max(300_000).regex(/^data:image\/(jpeg|png);base64,/).nullable().optional(),
@@ -44,7 +49,7 @@ export const createSparkSchema = z.object({
   capacity: z.number().int().min(2).max(30).default(5),
   joinMode: z.enum(['instant', 'approval']),
   skill: z.enum(['any', 'beginner', 'intermediate']).default('any'),
-  audience: z.enum(['everyone', 'verified']).default('everyone'),
+  audience: z.enum(['everyone', 'verified', 'women_only']).default('everyone'),
 });
 
 export const updateSparkSchema = createSparkSchema.partial().refine(

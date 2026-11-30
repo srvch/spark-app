@@ -31,6 +31,10 @@ export interface SparkDetail extends Omit<SparkSummary, 'distanceM'> {
   hostId: string;
   hostName: string | null;
   venueText?: string;
+  /** Set for an online Spark: a video call. */
+  format?: 'online';
+  /** The video call link. Only sent to people who have joined, close to the start. */
+  meetingUrl?: string;
   myStatus: 'host' | 'joined' | 'requested' | 'waitlisted' | null;
   myRole?: MyRole;
   status: 'active' | 'cancelled';

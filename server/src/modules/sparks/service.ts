@@ -9,6 +9,9 @@ import type { Deps } from '../../deps';
 import { withNotifications } from '../notifications/service';
 import { promoteWaitlist } from '../joins/service';
 import type { Category, Repeat, SparkInput } from './schema';
+import { placeFor } from './place';
+
+const HOUR_MS = 3_600_000;
 
 
 function assertStartWindow(startsAt: Date, now: Date, leadMs: number): void {
@@ -44,20 +47,26 @@ export async function createSpark(deps: Deps, hostId: string, input: SparkInput,
     if (counts[0].n >= limits.createdPerDay) {
       throw new AppError(429, 'host_limit', `You can create ${limits.createdPerDay} Spark${limits.createdPerDay === 1 ? '' : 's'} in 24 hours on your plan`);
     }
+    if (input.audience === 'women_only') {
+      const host = await c.query('SELECT gender FROM users WHERE id = $1', [hostId]);
+      if (host.rows[0]?.gender !== 'woman') throw new AppError(403, 'host_not_woman', 'Only women can host a women-only Spark');
+    }
     if (input.cover && plan !== 'pro') {
       throw new AppError(403, 'pro_required', 'Cover pictures are part of Host Pro');
     }
     if (repeat && limits.repeatingSeries === 0) {
       throw new AppError(403, 'pro_required', 'Repeating Sparks are part of Host Pro');
     }
+    const place = placeFor(input);
     const { rows } = await c.query(
       `INSERT INTO sparks (host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
-         starts_at, duration_min, ends_at, capacity, join_mode, skill, audience, address, cover)
-       VALUES ($1, $2, $3, $4, ${point(input.lat, input.lng)}, ${point(f.lat, f.lng)}, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         starts_at, duration_min, ends_at, capacity, join_mode, skill, audience, address, cover, format, meeting_url)
+       VALUES ($1, $2, $3, $4, ${point(input.lat, input.lng)}, ${point(f.lat, f.lng)}, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        RETURNING id`,
       [
-        hostId, input.title, input.description, input.category, input.areaLabel, input.venueText,
+        hostId, input.title, input.description, input.category, place.areaLabel, place.venueText,
         input.startsAt, input.durationMin, endsAt, input.capacity, input.joinMode, input.skill, input.audience, input.address || null, input.cover ?? null,
+        place.format, place.meetingUrl,
       ],
     );
     await c.query(`INSERT INTO joins (spark_id, user_id, status) VALUES ($1, $2, 'joined')`, [rows[0].id, hostId]);
@@ -67,9 +76,9 @@ export async function createSpark(deps: Deps, hostId: string, input: SparkInput,
       const next = new Date(input.startsAt.getTime() + 7 * 86_400_000);
       const { rows: series } = await c.query(
         `INSERT INTO spark_series (host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
-           duration_min, capacity, join_mode, skill, audience, next_starts_at, remaining)
+           duration_min, capacity, join_mode, skill, audience, next_starts_at, remaining, format, meeting_url)
          SELECT host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
-           duration_min, capacity, join_mode, skill, audience, $2, $3 FROM sparks WHERE id = $1 RETURNING id`,
+           duration_min, capacity, join_mode, skill, audience, $2, $3, format, meeting_url FROM sparks WHERE id = $1 RETURNING id`,
         [rows[0].id, next, repeat.times ? repeat.times - 1 : null],
       );
       await c.query('UPDATE sparks SET series_id = $1 WHERE id = $2', [series[0].id, rows[0].id]);
@@ -212,6 +221,10 @@ export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
   hostName: string | null;
   status: string;
   myStatus: string | null;
+  /** Set for an online Spark: a video call rather than a place. */
+  format?: 'online';
+  /** The video call link. Shown only to people who have joined, around the start time. */
+  meetingUrl?: string;
   venueText?: string;
   exactLat?: number;
   exactLng?: number;
@@ -263,7 +276,10 @@ export function toDetailBase(r: Record<string, any>): Omit<SparkSummary, 'distan
 export function nearbyWhere(q: NearbyQuery, p: (v: unknown) => string): string[] {
   const where: string[] = [
     "s.status = 'active'", 's.ends_at > now()',
-    'ST_DWithin(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)',
+    // Online Sparks have no place, so they show for everyone; in-person ones are limited to the radius.
+    "(s.format = 'online' OR ST_DWithin(s.fuzzed_point, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3))",
+    // Women-only Sparks are listed only for women.
+    "(s.audience <> 'women_only' OR (SELECT gender FROM users WHERE id = $4) = 'woman')",
     `${notBlockedSql('$4')}`,
     // Your own Sparks are listed under "Your Sparks", not in the nearby list.
     's.host_id <> $4',
@@ -333,7 +349,7 @@ export async function isAdminOf(deps: Pick<Deps, 'db'>, sparkId: string, userId:
 
 export async function getSpark(deps: Deps, viewerId: string, sparkId: string): Promise<SparkDetail> {
   const { rows } = await deps.db.query(
-    `SELECT ${SUMMARY_COLS}, s.description, s.host_id, s.status, s.venue_text, s.address,
+    `SELECT ${SUMMARY_COLS}, s.description, s.host_id, s.status, s.venue_text, s.address, s.format, s.meeting_url,
        ST_Y(s.exact_point::geometry) AS exact_lat, ST_X(s.exact_point::geometry) AS exact_lng,
        u.display_name AS host_name, s.series_id,
        (SELECT sr.status = 'active' FROM spark_series sr WHERE sr.id = s.series_id) AS series_active,
@@ -378,6 +394,12 @@ export async function getSpark(deps: Deps, viewerId: string, sparkId: string): P
     );
     detail.waitlistCount = counts.rows[0].waiting;
     detail.checkedInCount = counts.rows[0].checked_in;
+  }
+  if (r.format === 'online') detail.format = 'online';
+  // The meeting link is for people who have joined, and only from an hour before the start until the end.
+  if ((isHost || r.my_join === 'joined') && r.meeting_url) {
+    const now = Date.now();
+    if (now >= new Date(r.starts_at).getTime() - HOUR_MS && now <= new Date(r.ends_at).getTime()) detail.meetingUrl = r.meeting_url;
   }
   if (isHost || r.my_join === 'joined') {
     if (r.venue_text !== null) detail.venueText = r.venue_text;
