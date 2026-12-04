@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation, type NavigationProp } from '@react-navig
 import { api, ApiError } from '../api';
 import { groupNotifications, notifyNotificationsChanged, useNotifications } from '../notifications';
 import type { RootStackParamList } from '../navigation';
-import { colors, radius, space, type } from '../theme';
+import { colors, radius, space, type, themedStyles } from '../theme';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { NotificationItem } from '../types';
 
@@ -138,7 +138,7 @@ function timeLabel(iso: string): string {
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1, paddingHorizontal: space.xl },
   header: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md },
@@ -170,4 +170,4 @@ const styles = StyleSheet.create({
   rowTitleRead: { fontWeight: '400', color: colors.muted },
   rowTime: { fontSize: 12, color: colors.faint },
   pressed: { opacity: 0.85 },
-});
+}));

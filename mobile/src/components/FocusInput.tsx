@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, StyleSheet, TextInput, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
-import { colors } from '../theme';
+import { colors, themedStyles } from '../theme';
 
 const REST = 'rgba(14,140,106,0)';
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
@@ -53,6 +53,6 @@ export const FocusInput = forwardRef<ComponentRef<typeof AnimatedTextInput>, Tex
   );
 });
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   ring: { borderWidth: 1.5 },
-});
+}));

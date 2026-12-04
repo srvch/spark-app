@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme';
+import { colors, themedStyles } from '../theme';
 
 /** The one back button in the app: a white round button with a chevron, as on the Spark page. */
 export function BackButton({ style, onPress }: { style?: StyleProp<ViewStyle>; onPress?: () => void }) {
@@ -19,7 +19,7 @@ export function BackButton({ style, onPress }: { style?: StyleProp<ViewStyle>; o
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   circle: {
     width: 42,
     height: 42,
@@ -32,4 +32,4 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },
-});
+}));

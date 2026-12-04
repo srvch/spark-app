@@ -21,6 +21,7 @@ export interface SparkInput {
   joinMode: 'instant' | 'approval';
   skill: 'any' | 'beginner' | 'intermediate';
   audience: 'everyone' | 'verified' | 'women_only';
+  icebreaker?: string;
 }
 
 // Sparks can be anywhere on Earth; only reject coordinates that are not on it.
@@ -50,6 +51,8 @@ export const createSparkSchema = z.object({
   joinMode: z.enum(['instant', 'approval']),
   skill: z.enum(['any', 'beginner', 'intermediate']).default('any'),
   audience: z.enum(['everyone', 'verified', 'women_only']).default('everyone'),
+  // Optional opening question shown to the Spark's members. Blank means the app picks one for the category.
+  icebreaker: z.string().trim().max(140).optional(),
 });
 
 export const updateSparkSchema = createSparkSchema.partial().refine(

@@ -9,7 +9,7 @@ import { api, ApiError } from '../api';
 import { useSession } from '../session';
 import { InterestPicker } from '../components/InterestPicker';
 import { WEB_URL, type Category } from '../config';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 const MIN_AGE = 18;
 const GENDERS = [
@@ -259,7 +259,7 @@ export function ProfileSetupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg },
   iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
@@ -294,4 +294,4 @@ const styles = StyleSheet.create({
   next: { height: 56, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   nextText: { fontSize: 17, fontWeight: '800', color: colors.onPrimary },
   disabled: { opacity: 0.5 },
-});
+}));

@@ -7,7 +7,7 @@ import { api, ApiError } from '../api';
 import type { RootProps } from '../navigation';
 import { currentPoint } from '../location';
 import { formatWhen } from '../components/SparkCard';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 type Pick = {
   id: string;
@@ -80,7 +80,7 @@ export function MysterySparkScreen({ navigation }: RootProps<'Mystery'>) {
       if (!res.spark) setPhase('none');
     } catch (e) {
       Alert.alert('Could not pick a Spark', e instanceof ApiError ? e.message : 'Try again in a moment.');
-      navigation.goBack();
+      if (navigation.canGoBack()) navigation.goBack();
     }
   }, [navigation]);
 
@@ -346,7 +346,7 @@ export function MysterySparkScreen({ navigation }: RootProps<'Mystery'>) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.lg },
   flex: { flex: 1, width: '100%', alignItems: 'center', gap: space.sm, paddingTop: space.md },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -392,4 +392,4 @@ const styles = StyleSheet.create({
   secondary: { height: 50, borderRadius: radius.lg, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { fontSize: 15, fontWeight: '700', color: colors.ink },
   noneIcon: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-});
+}));

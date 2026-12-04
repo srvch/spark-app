@@ -5,7 +5,7 @@ import { api, ApiError } from '../api';
 import { SparkCard } from '../components/SparkCard';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootStackParamList } from '../navigation';
-import { colors, space } from '../theme';
+import { colors, space, themedStyles } from '../theme';
 import type { SparkSummary } from '../types';
 
 /** Every Spark you host or have joined in the next week. Opened from "See all" on Browse. */
@@ -46,11 +46,11 @@ export function MySparksScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { paddingHorizontal: space.xl, paddingBottom: 40, gap: space.md },
   sub: { fontSize: 13, color: colors.muted, fontWeight: '600', marginBottom: space.sm },
   empty: { fontSize: 15, color: colors.muted, textAlign: 'center', marginTop: 60 },
   error: { color: colors.danger, fontSize: 14, marginBottom: space.sm },
-});
+}));

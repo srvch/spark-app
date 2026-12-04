@@ -9,7 +9,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { formatWhen } from '../components/SparkCard';
 import type { RootProps, RootStackParamList } from '../navigation';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 import type { BlockedPerson, ChatMember, SparkDetail } from '../types';
 
 /** Chat info: the Spark at a glance, the people in it, and what you can do about each person. */
@@ -280,7 +280,7 @@ function Badge({ label, tone }: { label: string; tone: 'solid' | 'dark' | 'soft'
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   content: { paddingHorizontal: space.lg, paddingBottom: 60, gap: space.md },
@@ -328,4 +328,4 @@ const styles = StyleSheet.create({
   error: { color: colors.danger, fontSize: 13, marginTop: space.sm, marginLeft: 4 },
   dangerBtn: { height: 52, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
   dangerText: { color: colors.danger, fontSize: 16, fontWeight: '700' },
-});
+}));

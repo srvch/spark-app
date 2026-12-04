@@ -4,7 +4,7 @@ import { api, ApiError } from '../api';
 import { useSession } from '../session';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { Toggle } from '../components/Toggle';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 type Choice = 'notifySparkUpdates' | 'notifyInvites' | 'notifyReminders' | 'notifyChat' | 'notifyFollows' | 'quietHours';
 
@@ -88,7 +88,7 @@ export function NotificationSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.lg, gap: space.lg, paddingBottom: space.xl },
   lead: { fontSize: 15, color: colors.muted, lineHeight: 21 },
@@ -101,4 +101,4 @@ const styles = StyleSheet.create({
   label: { fontSize: 16, fontWeight: '600', color: colors.ink },
   hint: { fontSize: 13, color: colors.muted, lineHeight: 18 },
   saving: { alignSelf: 'center' },
-});
+}));

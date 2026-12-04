@@ -25,6 +25,8 @@ export type MyRole = 'host' | 'admin' | 'member' | null;
 export interface SparkDetail extends Omit<SparkSummary, 'distanceM'> {
   /** The host's note. The server stores it in the description field. */
   description: string;
+  /** An opening question for the members only (the host's, or one picked for the category). */
+  icebreaker?: string;
   /** Only the host gets this: who is joined or asking to join, and whether they came. */
   members?: { userId: string; displayName: string | null; status: string; checkedIn: boolean; noShow: boolean }[];
   address?: string;

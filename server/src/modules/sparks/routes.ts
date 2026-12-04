@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { requireAuth } from '../../lib/auth';
+import { audit, track } from '../../lib/telemetry';
 import type { Deps } from '../../deps';
 import { z } from 'zod';
 import { CATEGORIES, createSparkRequestSchema, updateSparkSchema } from './schema';
@@ -87,7 +88,10 @@ export function registerSparkRoutes(app: FastifyInstance, deps: Deps): void {
   });
 
   app.post('/sparks/:id/cancel', { preHandler: requireAuth }, async (req) => {
-    await cancelSpark(deps, req.userId, (req.params as { id: string }).id);
+    const sparkId = (req.params as { id: string }).id;
+    await cancelSpark(deps, req.userId, sparkId);
+    await track(deps.db, 'spark_cancelled', req.userId);
+    await audit(deps.db, req.userId, 'spark_cancelled', { type: 'spark', id: sparkId });
     return { ok: true };
   });
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { colors, space } from '../theme';
+import { colors, space, themedStyles } from '../theme';
 
 const MIN = 30;
 const MAX = 240;
@@ -73,7 +73,7 @@ export function DurationSlider({ value, onChange }: { value: number; onChange: (
 }
 
 const KNOB = 26;
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   wrap: { paddingHorizontal: space.sm, paddingTop: space.sm, paddingBottom: space.md, gap: space.sm },
   touch: { height: 40, justifyContent: 'center' },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.chip },
@@ -96,4 +96,4 @@ const styles = StyleSheet.create({
   mark: { position: 'absolute', transform: [{ translateX: -16 }], width: 32, alignItems: 'center' },
   markText: { fontSize: 12, fontWeight: '600', color: colors.muted },
   markOn: { color: colors.primary, fontWeight: '800' },
-});
+}));

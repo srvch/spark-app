@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput,
 import { ApiError } from '../api';
 import { useSession } from '../session';
 import { SparkLogo } from '../components/SparkLogo';
-import { colors, radius, space, type } from '../theme';
+import { colors, radius, space, type, themedStyles } from '../theme';
 
 type Step = 'phone' | 'code' | 'name';
 
@@ -138,7 +138,7 @@ function Field({ label, prefix, children }: { label: string; prefix?: string; ch
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.xl, paddingTop: 96, paddingBottom: 40, justifyContent: 'space-between' },
   hero: { gap: space.sm },
   logoRow: { marginBottom: space.md },
@@ -159,4 +159,4 @@ const styles = StyleSheet.create({
   guestText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
   ctaText: { color: colors.onPrimary, fontSize: 17, fontWeight: '700' },
   pressed: { transform: [{ scale: 0.98 }] },
-});
+}));

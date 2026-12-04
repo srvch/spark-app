@@ -4,8 +4,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api, ApiError } from '../api';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { Celebration } from '../components/Celebration';
 import { CATEGORY_LABEL, type Category } from '../config';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 type StampKey = Category | 'online';
 
@@ -40,17 +41,30 @@ export function PassportScreen() {
   const [passport, setPassport] = useState<Passport | null>(null);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  // Milestones reached but not yet celebrated. The server remembers which ones were shown.
+  const [unseen, setUnseen] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     try {
       setError('');
       setPassport(await api<Passport>('/me/passport'));
+      const m = await api<{ sparks: number; unseen: string[] }>('/me/milestones');
+      setUnseen(m.unseen);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load your passport');
     } finally {
       setRefreshing(false);
     }
   }, []);
+
+  function celebrated() {
+    const keys = unseen;
+    setUnseen([]);
+    void api('/me/milestones/seen', { method: 'POST', body: { keys } }).catch(() => undefined);
+  }
+
+  /** "sparks_10" → "10 Sparks" */
+  const milestoneTitle = (key: string) => `${key.replace('sparks_', '')} Sparks!`;
 
   useFocusEffect(
     useCallback(() => {
@@ -61,6 +75,12 @@ export function PassportScreen() {
   return (
     <View style={styles.screen}>
       <ScreenHeader title="Spark passport" />
+      <Celebration
+        visible={unseen.length > 0}
+        title={unseen[0] ? milestoneTitle(unseen[0]) : ''}
+        subtitle="A milestone on your Spark journey. Thank you for showing up."
+        onDone={celebrated}
+      />
       {!passport ? (
         error ? (
           <View style={styles.center}>
@@ -116,7 +136,7 @@ export function PassportScreen() {
 
 const STAMP = 112;
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: space.xl, paddingBottom: space.xxl, gap: space.lg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
@@ -135,4 +155,4 @@ const styles = StyleSheet.create({
   labelOff: { color: colors.muted },
   sub: { fontSize: 12, color: colors.faint },
   hint: { fontSize: 13, color: colors.muted, textAlign: 'center', lineHeight: 18 },
-});
+}));

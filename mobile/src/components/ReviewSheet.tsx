@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View, TextInput } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 /** What can go wrong. Only the host and admins see these, never the other attendees. */
 export const ISSUE_OPTIONS = [
@@ -68,7 +68,7 @@ export function ReviewSheet({ visible, busy, onSubmit, onClose }: { visible: boo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(14,23,20,0.35)' },
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: space.xl, paddingBottom: 40, gap: space.sm, alignItems: 'stretch' },
   grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.chip, marginBottom: space.sm },
@@ -87,4 +87,4 @@ const styles = StyleSheet.create({
   issueChipOn: { backgroundColor: colors.primary },
   issueText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   issueTextOn: { color: colors.onPrimary },
-});
+}));

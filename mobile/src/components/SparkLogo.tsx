@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../theme';
+import { colors, themedStyles } from '../theme';
 
 /**
  * The Spark mark: a rounded green tile with a white sparkle, optionally with the wordmark beside it.
@@ -17,8 +17,8 @@ export function SparkLogo({ size = 60, wordmark = false }: { size?: number; word
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   tile: { backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   word: { color: colors.ink, fontWeight: '800', letterSpacing: -0.8 },
-});
+}));

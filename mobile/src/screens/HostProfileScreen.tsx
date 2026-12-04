@@ -7,7 +7,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { SparkCard } from '../components/SparkCard';
 import type { RootProps, RootStackParamList } from '../navigation';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 import type { SparkSummary } from '../types';
 
 type PublicProfile = {
@@ -213,7 +213,7 @@ function TrustRow({ ok, label }: { ok: boolean; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   trustCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.sm, marginTop: space.md },
   trustTitle: { fontSize: 13, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
   trustRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
@@ -257,4 +257,4 @@ const styles = StyleSheet.create({
   promptLabel: { fontSize: 12, fontWeight: '700', color: colors.muted },
   promptAnswer: { fontSize: 15, color: colors.ink, lineHeight: 21 },
   error: { color: colors.danger, fontSize: 13, marginLeft: 4 },
-});
+}));

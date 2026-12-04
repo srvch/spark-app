@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api, ApiError } from '../api';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 const OPTIONS = [
   { key: 'meet_spot', label: 'The best place to meet in my area is' },
@@ -86,7 +86,7 @@ export function EditPromptsScreen({ navigation }: { navigation: { goBack: () => 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { padding: space.lg, gap: space.md, paddingBottom: 40 },
   hint: { color: colors.muted, fontSize: 14 },
@@ -101,4 +101,4 @@ const styles = StyleSheet.create({
   cta: { height: 54, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
   ctaOff: { opacity: 0.5 },
   ctaText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
-});
+}));

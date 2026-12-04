@@ -4,6 +4,8 @@ import { ActivityIndicator, Alert, Image, Linking, Modal, Platform, Pressable, S
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Sharing from 'expo-sharing';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { captureRef } from 'react-native-view-shot';
 import { SparkShareCard } from '../components/SparkShareCard';
 import { addToCalendar, openDirections } from '../calendar';
@@ -13,7 +15,7 @@ import { usePlan } from '../plan';
 import { CATEGORY_LABEL, type Category } from '../config';
 import { CATEGORY_IMAGE } from '../categoryImages';
 import type { RootProps } from '../navigation';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 import type { ChatMember, SparkDetail } from '../types';
 import { formatWhen } from '../components/SparkCard';
 import { Celebration } from '../components/Celebration';
@@ -205,7 +207,7 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
   const [extras, setExtras] = useState<{ saved: boolean; onMyWay: boolean; onMyWayCount: number; isSeries: boolean; seriesSubscribed: boolean; accessNeeds?: string[] } | null>(null);
 
   // The recap after the Spark: who came and kudos. Only shown to people who came.
-  type Recap = { title: string; minutes: number; cameCount: number; yourSparksThisMonth: number; people: { userId: string; displayName: string | null; kudos: number; mine: boolean; touch: 'none' | 'pending' | 'connected' }[] };
+  type Recap = { title: string; minutes: number; cameCount: number; yourSparksThisMonth: number; photo: string | null; canUploadPhoto: boolean; people: { userId: string; displayName: string | null; kudos: number; mine: boolean; touch: 'none' | 'pending' | 'connected' }[] };
   const [recap, setRecap] = useState<Recap | null>(null);
   const loadRecap = useCallback(async () => {
     try {
@@ -232,7 +234,30 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
       await api(`/sparks/${id}/kudos`, { method: mine ? 'DELETE' : 'POST', body: { userId } });
       await loadRecap();
     } catch (e) {
-      setNotice(e instanceof ApiError ? e.message : 'Could not give kudos');
+      setNotice(e instanceof ApiError ? e.message : 'Could not send thanks');
+    }
+  }
+
+  // The host adds one group photo to the recap. Shrunk to a small JPEG, like a cover picture.
+  async function pickRecapPhoto() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert('Photos are off', 'Allow photo access in Settings to add the group photo.');
+      return;
+    }
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [16, 9], quality: 1 });
+    if (picked.canceled || !picked.assets[0]) return;
+    const small = await ImageManipulator.manipulateAsync(picked.assets[0].uri, [{ resize: { width: 900 } }], {
+      compress: 0.6,
+      format: ImageManipulator.SaveFormat.JPEG,
+      base64: true,
+    });
+    if (!small.base64) return;
+    try {
+      await api(`/sparks/${id}/recap/photo`, { method: 'PUT', body: { photo: `data:image/jpeg;base64,${small.base64}` } });
+      await loadRecap();
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : 'Could not add the group photo');
     }
   }
 
@@ -811,20 +836,34 @@ export function SparkScreen({ route, navigation }: RootProps<'Spark'>) {
             </View>
           </View>
         )}
+        {spark.icebreaker && !isEnded(spark.endsAt) && (
+          <View style={styles.reviewsWrap}>
+            <Text style={styles.heading}>Icebreaker</Text>
+            <View style={styles.reviewCard}>
+              <Text style={styles.icebreaker}>{spark.icebreaker}</Text>
+            </View>
+          </View>
+        )}
         {recap && (
           <View style={styles.reviewsWrap}>
             <Text style={styles.heading}>Your recap</Text>
             <View style={styles.reviewCard}>
+              {recap.photo && <Image source={{ uri: recap.photo }} style={styles.recapPhoto} accessibilityLabel="Group photo" />}
+              {recap.canUploadPhoto && (
+                <Pressable onPress={() => void pickRecapPhoto()} accessibilityRole="button" style={styles.presenceBtn}>
+                  <Text style={styles.presenceText}>{recap.photo ? 'Change group photo' : 'Add a group photo'}</Text>
+                </Pressable>
+              )}
               <Text style={styles.reviewText}>
                 {recap.cameCount} came · {recap.minutes} minutes together · {recap.yourSparksThisMonth} Spark{recap.yourSparksThisMonth === 1 ? '' : 's'} this month
               </Text>
               {recap.people.map((p) => (
                 <View key={p.userId} style={styles.presenceRow}>
                   <Text style={styles.reviewText} numberOfLines={1}>
-                    {p.displayName ?? 'Someone'}{p.kudos > 0 ? ` · ${p.kudos} kudos` : ''}
+                    {p.displayName ?? 'Someone'}{p.kudos > 0 ? ` · ${p.kudos} thanks` : ''}
                   </Text>
                   <Pressable onPress={() => void toggleKudos(p.userId, p.mine)} accessibilityRole="button" style={[styles.presenceBtn, p.mine && styles.presenceBtnOn]}>
-                    <Text style={[styles.presenceText, p.mine && styles.presenceTextOn]}>{p.mine ? 'Kudos given' : 'Give kudos'}</Text>
+                    <Text style={[styles.presenceText, p.mine && styles.presenceTextOn]}>{p.mine ? 'Thanked' : 'Say thanks'}</Text>
                   </Pressable>
                   {p.touch === 'connected' ? (
                     <Text style={styles.touchDone}>Connected</Text>
@@ -1001,7 +1040,7 @@ function Action({ label, primary, white, danger, disabled, busy, onPress }: { la
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, backgroundColor: colors.bg },
   scroll: { flex: 1, backgroundColor: colors.surface },
@@ -1070,6 +1109,8 @@ const styles = StyleSheet.create({
   hostLink: { color: colors.primary },
   reviewsWrap: { paddingHorizontal: space.lg, gap: space.sm },
   reviewCard: { backgroundColor: colors.surface, borderRadius: 22, paddingHorizontal: space.lg },
+  recapPhoto: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, marginTop: space.md, marginBottom: space.sm, backgroundColor: colors.bg },
+  icebreaker: { fontSize: 17, fontWeight: '700', color: colors.ink, lineHeight: 24 },
   reviewRow: { paddingVertical: 14, gap: 4 },
   reviewDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   reviewStars: { fontSize: 15, color: colors.primary, letterSpacing: 2 },
@@ -1186,4 +1227,4 @@ const styles = StyleSheet.create({
   ticketActionDanger: { backgroundColor: colors.accentSoft },
   ticketActionTextDanger: { color: colors.danger },
   ticketActionTextOn: { color: colors.onPrimary },
-});
+}));

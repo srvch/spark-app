@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 /** A Spark can only start in the next 24 hours, and not sooner than this lead time. */
 export const WINDOW_MS = 24 * 3_600_000;
@@ -170,7 +170,7 @@ function Column({ title, items, selected, enabled, onPick }: { title: string; it
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   wrap: { gap: space.md },
   quickRow: { flexDirection: 'row', gap: space.sm },
   quick: { flex: 1, paddingVertical: 10, borderRadius: radius.pill, backgroundColor: colors.bg, alignItems: 'center' },
@@ -194,4 +194,4 @@ const styles = StyleSheet.create({
   itemText: { fontSize: 17, fontWeight: '500', color: colors.ink },
   itemTextOn: { fontSize: 22, fontWeight: '800', color: colors.primary },
   itemOff: { color: '#B5BDB9', opacity: 0.5 },
-});
+}));

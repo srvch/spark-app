@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, View, TextInput} from 'react-native';
-import MapView from 'react-native-maps';
+import MapView, { PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -10,7 +10,7 @@ import { addRecent, clearRecent, loadRecent } from '../recentPlaces';
 import { setBrowsePlace, useBrowsePlace } from '../areaStore';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootProps } from '../navigation';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 import type { Place } from '../types';
 
 type Region = { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number };
@@ -147,7 +147,7 @@ export function AreaPickerScreen({ route, navigation }: RootProps<'AreaPicker'>)
       <View style={styles.screen}>
         <ScreenHeader title="Pin your address" onBack={() => setMode('search')} />
         <View style={styles.mapWrap}>
-          <MapView style={StyleSheet.absoluteFill} initialRegion={region} onRegionChangeComplete={onRegionSettled} />
+          <MapView provider={PROVIDER_GOOGLE} style={StyleSheet.absoluteFill} initialRegion={region} onRegionChangeComplete={onRegionSettled} />
           <View pointerEvents="none" style={styles.pin}>
             <Ionicons name="location" size={40} color={colors.primary} />
           </View>
@@ -256,7 +256,7 @@ export function AreaPickerScreen({ route, navigation }: RootProps<'AreaPicker'>)
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: space.xl, paddingBottom: 40, gap: space.md },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xs },
@@ -286,4 +286,4 @@ const styles = StyleSheet.create({
   ctaOff: { opacity: 0.4 },
   ctaText: { color: colors.onPrimary, fontSize: 17, fontWeight: '700' },
   pressed: { transform: [{ scale: 0.98 }] },
-});
+}));

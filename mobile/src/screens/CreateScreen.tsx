@@ -13,8 +13,11 @@ import { useSession } from '../session';
 import type { RootProps } from '../navigation';
 import { DurationSlider } from '../components/DurationSlider';
 import { SlideToCreate } from '../components/SlideToCreate';
-import { CreateProgress } from '../components/CreateProgress';
-import { colors, radius, space } from '../theme';
+import { CoverHeader } from '../components/CoverHeader';
+import { useTypingPlaceholder } from '../useTypingPlaceholder';
+
+const NAME_EXAMPLES = ['Badminton at the club', 'Study group for DSA', 'Sunday morning run', 'Board game night', 'Co-working at a cafe', 'Beach cleanup drive'] as const;
+import { colors, radius, space, themedStyles } from '../theme';
 
 
 /** Field rules from docs/mobile-features-design.md section 3. */
@@ -23,7 +26,6 @@ const NAME_MAX = 80;
 const NOTE_MAX = 500;
 const VENUE_MIN = 2;
 // The four things that must be right before a Spark can be created: name, area, venue, start time.
-const REQUIRED_COUNT = 4;
 const VENUE_MAX = 200;
 const ADDRESS_MAX = 200;
 const AREA_MAX = 80;
@@ -74,6 +76,8 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
   const [cover, setCover] = useState<string | null>(null);
   const { limits, isPro } = usePlan();
   const [nameFocused, setNameFocused] = useState(false);
+  // Example titles typed into the empty name field, so people see what kind of title to write.
+  const typedExample = useTypingPlaceholder(NAME_EXAMPLES, !nameFocused && title === '');
   const [noteFocused, setNoteFocused] = useState(false);
 
   const nameRef = useRef<ElementRef<typeof TextInput>>(null);
@@ -157,7 +161,7 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
       Alert.alert('Photos are off', 'Allow photo access in Settings to choose a cover picture.');
       return;
     }
-    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [16, 9], quality: 1 });
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [8, 3], quality: 1 });
     if (picked.canceled || !picked.assets[0]) return;
     const small = await ImageManipulator.manipulateAsync(picked.assets[0].uri, [{ resize: { width: 720 } }], {
       compress: 0.6,
@@ -209,8 +213,14 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
   return (
     <View style={styles.screen}>
       <ScreenHeader title="New Spark" />
-      <CreateProgress done={(online ? 3 : REQUIRED_COUNT) - problems.length} total={online ? 3 : REQUIRED_COUNT} label="Ready to create" />
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <CoverHeader
+          cover={cover}
+          onEdit={() => {
+            if (isPro) void pickCover();
+            else Alert.alert('Host Pro', 'Cover pictures are part of Host Pro.');
+          }}
+        />
         <Card focused={nameFocused} error={shown('name')?.message} hint={nameCount > 60 ? `${nameCount}/${NAME_MAX}` : undefined}>
           <TextInput
             ref={nameRef}
@@ -222,7 +232,7 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
               setNameFocused(false);
               setTouched((t) => ({ ...t, name: true }));
             }}
-            placeholder="Name your Spark"
+            placeholder={typedExample || 'Name your Spark'}
             placeholderTextColor={colors.faint}
             maxLength={NAME_MAX}
             accessibilityLabel="Spark name"
@@ -260,15 +270,6 @@ export function CreateScreen({ navigation, route }: RootProps<'Create'>) {
         </Card>
 
         <View onLayout={(e) => (whereY.current = e.nativeEvent.layout.y)}>
-        {isPro && (
-          <Section label="Cover">
-            <Pressable onPress={() => void pickCover()} accessibilityRole="button" style={styles.coverRow}>
-              <Text style={styles.rowLabel}>{cover ? 'Change cover picture' : 'Add a cover picture'}</Text>
-              <Text style={styles.valueText}>{cover ? 'Added' : 'Optional'}</Text>
-            </Pressable>
-          </Section>
-        )}
-
         <Section label="Format">
           <View style={styles.formatRow}>
             <Pressable onPress={() => setOnline(false)} accessibilityRole="button" accessibilityState={{ selected: !online }} style={[styles.formatChip, !online && styles.formatChipOn]}>
@@ -455,7 +456,7 @@ export const ACCESS_OPTIONS = [
   { key: 'parking', label: 'Parking nearby' },
 ] as const;
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   accessWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   accessChip: { paddingHorizontal: 12, height: 36, borderRadius: radius.pill, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   accessChipOn: { backgroundColor: colors.primary },
@@ -488,7 +489,6 @@ const styles = StyleSheet.create({
   rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, minHeight: 50, paddingVertical: 10 },
   rowLabel: { fontSize: 16, color: colors.ink },
-  coverRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 14 },
   rowControl: { flex: 1, alignItems: 'flex-end', justifyContent: 'center' },
   rowError: { fontSize: 13, fontWeight: '600', color: colors.danger, textAlign: 'right', paddingBottom: space.sm },
   noteLabel: { fontSize: 16, color: colors.ink, paddingTop: 6 },
@@ -528,4 +528,4 @@ const styles = StyleSheet.create({
   ctaOff: { opacity: 0.4 },
   ctaText: { color: colors.onPrimary, fontSize: 17, fontWeight: '700' },
   pressed: { transform: [{ scale: 0.98 }] },
-});
+}));

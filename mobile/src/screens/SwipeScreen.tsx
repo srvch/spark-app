@@ -4,12 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
 import { api, ApiError } from '../api';
+import { SparkArt } from '../components/SparkArt';
 import { CATEGORY_IMAGE } from '../categoryImages';
 import { API_URL, CATEGORY_LABEL, FALLBACK_LOCATION, type Category } from '../config';
 import { currentPoint, type Point } from '../location';
 import { useBrowsePlace } from '../areaStore';
 import type { NavigationLike } from '../navigation';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 import type { SparkSummary } from '../types';
 import { fullWhen } from './SparkScreen';
 import { formatWhen } from '../components/SparkCard';
@@ -52,7 +53,13 @@ function SparkFace({ spark }: { spark: SparkSummary }) {
               {spark.hasCover ? (
                 <Image source={{ uri: `${API_URL}/sparks/${spark.id}/cover` }} style={styles.artCover} resizeMode="cover" />
               ) : (
-                CATEGORY_IMAGE[spark.category as Category] && <Image source={CATEGORY_IMAGE[spark.category as Category]} style={styles.artImage} resizeMode="contain" />
+                <>
+                  {/* The same category illustration the home screen uses, with the category icon on top. */}
+                  <SparkArt category={spark.category as Category} style={styles.artFill} />
+                  {CATEGORY_IMAGE[spark.category as Category] && (
+                    <Image source={CATEGORY_IMAGE[spark.category as Category]} style={styles.artImage} resizeMode="contain" />
+                  )}
+                </>
               )}
             </View>
             <Text style={styles.kicker}>
@@ -89,6 +96,8 @@ export function SwipeScreen({ navigation }: { navigation: NavigationLike }) {
   // The filters chosen on the Browse list. They shape the deck.
   const [filters, setFilters] = useState<Filters | null>(null);
   const x = useRef(new Animated.Value(0)).current;
+  // Height of the top card, so the cards behind match it.
+  const [cardH, setCardH] = useState(0);
   const decideRef = useRef<(a: Action) => void>(() => undefined);
 
   useEffect(() => {
@@ -211,15 +220,15 @@ export function SwipeScreen({ navigation }: { navigation: NavigationLike }) {
       ) : top ? (
         <View style={styles.stage}>
           <View style={styles.deck}>
+            {/* The cards behind are plain shapes the same height as the top card. Scaling a full copy
+                narrows its text, so the copy wraps taller and its text shows below the top card. */}
             {queue.slice(1, 3).map((s, i) => {
               const depth = i + 1;
               return (
-                <View key={s.id} pointerEvents="none" style={[styles.card, { zIndex: 4 - depth, transform: [{ translateY: depth * 14 }, { scale: 1 - depth * 0.05 }] }]}>
-                  <SparkFace spark={s} />
-                </View>
+                <View key={s.id} pointerEvents="none" style={[styles.card, styles.cardBehind, { height: cardH || undefined, zIndex: 4 - depth, transform: [{ translateY: depth * 12 }, { scale: 1 - depth * 0.04 }] }]} />
               );
             })}
-            <Animated.View {...pan.panHandlers} style={[styles.card, { zIndex: 10 }, { transform: [{ translateX: x }, { rotate }] }]}>
+            <Animated.View onLayout={(e) => setCardH(e.nativeEvent.layout.height)} {...pan.panHandlers} style={[styles.card, { zIndex: 10 }, { transform: [{ translateX: x }, { rotate }] }]}>
               <SparkFace spark={top} />
             </Animated.View>
           </View>
@@ -255,7 +264,7 @@ export function SwipeScreen({ navigation }: { navigation: NavigationLike }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.sm },
   close: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
@@ -272,8 +281,10 @@ const styles = StyleSheet.create({
   deck: { width: '100%', height: 500 },
   cardTitle: { fontSize: 26, fontWeight: '800', color: colors.ink, letterSpacing: -0.5, marginTop: space.xs },
   card: { position: 'absolute', top: 0, left: 20, right: 20, backgroundColor: colors.surface, borderRadius: 28, padding: space.xl, gap: 8, shadowColor: colors.dark, shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 3 },
-  art: { height: 170, borderRadius: radius.lg, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
-  artImage: { width: 84, height: 84 },
+  cardBehind: { opacity: 0.96 },
+  art: { height: 170, borderRadius: radius.lg, backgroundColor: colors.primarySoft, overflow: 'hidden', marginBottom: space.sm },
+  artFill: { borderRadius: radius.lg },
+  artImage: { position: 'absolute', alignSelf: 'center', top: 43, width: 84, height: 84 },
   artCover: { width: '100%', height: '100%', borderRadius: radius.lg },
   kicker: { fontSize: 12, fontWeight: '700', color: colors.primary, letterSpacing: 0.4 },
   meta: { fontSize: 14, color: colors.muted },
@@ -292,4 +303,4 @@ const styles = StyleSheet.create({
   doneBody: { fontSize: 14, color: colors.muted, textAlign: 'center', lineHeight: 20 },
   doneButton: { height: 46, paddingHorizontal: 22, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: space.sm },
   doneButtonText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
-});
+}));

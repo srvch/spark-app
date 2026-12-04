@@ -8,16 +8,18 @@ import { API_URL, CATEGORIES, CATEGORY_LABEL, FALLBACK_LOCATION, type Category }
 import { CATEGORY_IMAGE } from '../categoryImages';
 import { currentPoint, type Point } from '../location';
 import type { RootStackParamList } from '../navigation';
-import { colors, isDark, radius, space } from '../theme';
+import { colors, isDarkMode, radius, space, themedStyles } from '../theme';
 import type { SparkSummary } from '../types';
 import { distanceLabel, formatWhen } from '../components/SparkCard';
 import { SparkArt } from '../components/SparkArt';
+import { SurpriseArt } from '../components/SurpriseArt';
 import { useNotifications } from '../notifications';
 import { setBrowsePlace, useBrowsePlace } from '../areaStore';
 import { tripRange, type Trip } from '../trip';
 import { setTarget } from '../tour/targets';
 import { addSearch, clearSearches, loadFilters, loadSearches, saveFilters } from '../browsePrefs';
 import { Toggle } from '../components/Toggle';
+import MapView, { Callout, Circle, Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 
 type Sort = 'soonest' | 'nearest' | 'spots';
 type Place = { name: string; label: string; lat: number; lng: number };
@@ -37,6 +39,17 @@ const DAY_MS = 24 * 60 * 60 * 1000; // Sparks can be set up to 24 hours ahead
 
 const WHEN_LABEL: Record<When, string> = { any: 'Any time', now: 'Now', today: 'Today', weekend: 'This weekend' };
 const SORT_LABEL: Record<Sort, string> = { soonest: 'Soonest', nearest: 'Nearest', spots: 'Most spots' };
+const SORT_OPTIONS: { key: Sort; label: string; hint: string }[] = [
+  { key: 'soonest', label: 'Soonest', hint: 'Events starting first' },
+  { key: 'nearest', label: 'Nearest', hint: 'Closest Sparks first' },
+  { key: 'spots', label: 'Most spots', hint: 'Events with the most available spots' },
+];
+type ViewKey = 'list' | 'map' | 'swipe';
+const VIEW_TABS: { key: ViewKey; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { key: 'list', label: 'List', icon: 'list-outline' },
+  { key: 'map', label: 'Map', icon: 'map-outline' },
+  { key: 'swipe', label: 'Swipe', icon: 'swap-horizontal-outline' },
+];
 
 /** Opens a Spark from the list. The navigator passes this up to the stack. */
 type BrowseNav = {
@@ -76,6 +89,10 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
   const [searchFocused, setSearchFocused] = useState(false);
   const [prefsReady, setPrefsReady] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [view, setView] = useState<ViewKey>('list');
+  // Map and Swipe open their own screens; coming back lands on List again.
+  useFocusEffect(useCallback(() => setView('list'), []));
   const [pickedName, setPickedName] = useState<string | null>(null);
   const browsePlace = useBrowsePlace();
   const [query, setQuery] = useState('');
@@ -373,6 +390,9 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
 
       {!debouncedQuery && !surpriseUsed && (
         <Pressable onPress={() => navigation.navigate('Mystery')} accessibilityRole="button" accessibilityLabel="Surprise me with a Spark" style={styles.surprise}>
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <SurpriseArt />
+          </View>
           <View style={styles.surpriseText}>
             <Text style={styles.surpriseKicker}>FOR YOU · TODAY</Text>
             <Text style={styles.surpriseTitle}>Not sure what to do?</Text>
@@ -401,36 +421,41 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
 
       <View style={styles.sectionRow}>
         <Text ref={(v) => setTarget('sparks', v)} style={styles.sectionTitle}>{debouncedQuery ? 'Results' : 'Starting soon'}</Text>
-        <Pressable onPress={() => navigation.navigate('AllSparks', point)} accessibilityRole="button" accessibilityLabel="See all Sparks" hitSlop={10}>
-          <Text style={styles.seeAll}>{'See all'}</Text>
-        </Pressable>
+        <View style={styles.sectionRight}>
+          <Pressable onPress={() => setSortOpen(true)} accessibilityRole="button" accessibilityLabel={`Sort by ${SORT_LABEL[filters.sort]}`} hitSlop={8} style={styles.sortBtn}>
+            <Ionicons name="swap-vertical-outline" size={14} color={colors.primary} />
+            <Text style={styles.sortBtnText}>{SORT_LABEL[filters.sort]}</Text>
+            <Ionicons name="chevron-down" size={14} color={colors.primary} />
+          </Pressable>
+          <Pressable onPress={() => navigation.navigate('AllSparks', point)} accessibilityRole="button" accessibilityLabel="See all Sparks" hitSlop={10}>
+            <Text style={styles.seeAll}>{'See all'}</Text>
+          </Pressable>
+        </View>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.sortScroll} contentContainerStyle={styles.sortRow}>
-        {(['soonest', 'nearest', 'spots'] as const).map((s) => {
-          const on = filters.sort === s;
+      <View style={styles.viewSwitch} accessibilityRole="tablist">
+        {VIEW_TABS.map((t) => {
+          const on = view === t.key;
           return (
             <Pressable
-              key={s}
-              onPress={() => setFilters((f) => ({ ...f, sort: s }))}
-              accessibilityRole="button"
+              key={t.key}
+              onPress={() => {
+                if (t.key === 'list') return setView('list');
+                setView(t.key);
+                if (t.key === 'map') navigation.navigate('BrowseMap', { lat: point.lat, lng: point.lng, radiusKm: filters.radiusKm, sparks: sparks ?? [], mineIds: mine.map((m) => m.id) });
+                else navigation.navigate('SwipeSparks');
+              }}
+              accessibilityRole="tab"
               accessibilityState={{ selected: on }}
-              style={[styles.sortPill, on && styles.sortPillOn]}
+              accessibilityLabel={t.label}
+              style={[styles.viewTab, on && styles.viewTabOn]}
             >
-              <Text style={[styles.sortText, on && styles.sortTextOn]}>{SORT_LABEL[s]}</Text>
+              <Ionicons name={t.icon} size={18} color={on ? colors.primary : colors.muted} />
+              <Text style={[styles.viewTabLabel, on && styles.viewTabLabelOn]}>{t.label}</Text>
             </Pressable>
           );
         })}
-        <Pressable
-          onPress={() => navigation.navigate('SwipeSparks')}
-          accessibilityRole="button"
-          accessibilityLabel="Swipe through Sparks full screen"
-          style={({ pressed }) => [styles.swipeChip, pressed && styles.pressed]}
-        >
-          <Ionicons name="albums-outline" size={15} color={colors.onPrimary} />
-          <Text style={styles.swipeChipText}>Swipe</Text>
-        </Pressable>
-      </ScrollView>
+      </View>
 
       {error !== '' && (
         <Pressable onPress={() => void reload()} accessibilityRole="button" style={styles.errorBox}>
@@ -451,7 +476,7 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
       {/* The soft mint glow behind the top-left header, as in the approved design */}
       <LinearGradient
         pointerEvents="none"
-        colors={isDark ? ['rgba(43,176,138,0.35)', 'rgba(43,176,138,0.12)', 'rgba(43,176,138,0)'] : ['rgba(205,239,224,0.95)', 'rgba(205,239,224,0.5)', 'rgba(205,239,224,0)']}
+        colors={isDarkMode() ? ['rgba(43,176,138,0.35)', 'rgba(43,176,138,0.12)', 'rgba(43,176,138,0)'] : ['rgba(205,239,224,0.95)', 'rgba(205,239,224,0.5)', 'rgba(205,239,224,0)']}
         start={{ x: 0.2, y: 0.2 }}
         end={{ x: 1, y: 1 }}
         style={styles.glow}
@@ -494,6 +519,34 @@ export function BrowseScreen({ navigation }: { navigation: BrowseNav }) {
         onClose={() => setSheetOpen(false)}
         onReset={clearFilters}
       />
+
+      <Modal visible={sortOpen} transparent animationType="fade" onRequestClose={() => setSortOpen(false)}>
+        <Pressable style={styles.sortBackdrop} onPress={() => setSortOpen(false)} accessibilityLabel="Close sort options" />
+        <View style={styles.sortSheet}>
+          <Text style={styles.sortSheetTitle}>Sort by</Text>
+          {SORT_OPTIONS.map((o) => {
+            const on = filters.sort === o.key;
+            return (
+              <Pressable
+                key={o.key}
+                onPress={() => {
+                  setFilters((f) => ({ ...f, sort: o.key }));
+                  setSortOpen(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                style={[styles.sortOption, on && styles.sortOptionOn]}
+              >
+                <View style={styles.sortOptionText}>
+                  <Text style={styles.sortOptionTitle}>{o.label}</Text>
+                  <Text style={styles.sortOptionHint}>{o.hint}</Text>
+                </View>
+                {on && <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
+              </Pressable>
+            );
+          })}
+        </View>
+      </Modal>
 
     </View>
   );
@@ -667,10 +720,18 @@ function CompactRow({ spark, onPress }: { spark: SparkSummary; onPress: () => vo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   glow: { position: 'absolute', top: -140, left: -110, width: 380, height: 380, borderRadius: 190 },
   content: { paddingTop: 60, paddingHorizontal: space.xl, paddingBottom: 130, gap: 12 },
+  sectionRight: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  fullMap: { flex: 1, backgroundColor: colors.bg },
+  calloutCard: { width: 220, padding: 10, gap: 4 },
+  calloutTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  calloutMeta: { fontSize: 13, color: colors.muted },
+  calloutBtn: { marginTop: 6, backgroundColor: colors.primary, borderRadius: radius.pill, paddingVertical: 8, alignItems: 'center' },
+  calloutBtnText: { color: colors.onPrimary, fontWeight: '700', fontSize: 14 },
+  mapClose: { position: 'absolute', top: 56, right: space.lg, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logo: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
@@ -679,13 +740,13 @@ const styles = StyleSheet.create({
   place: { fontSize: 16, fontWeight: '700', color: colors.ink },
   bell: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   bellDot: { position: 'absolute', top: 10, right: 11, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent, borderWidth: 2, borderColor: colors.surface },
-  surprise: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.ink, borderRadius: radius.xl, padding: space.lg, marginBottom: space.md },
+  surprise: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: '#0E8C6A', borderRadius: radius.xl, padding: space.lg, marginBottom: space.md, overflow: 'hidden' },
   surpriseText: { flex: 1, gap: 2 },
-  surpriseKicker: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 0.4 },
-  surpriseTitle: { fontSize: 18, fontWeight: '800', color: colors.bg },
-  surpriseSub: { fontSize: 13, color: colors.faint },
-  surpriseBtn: { height: 40, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  surpriseBtnText: { fontSize: 14, fontWeight: '800', color: colors.onPrimary },
+  surpriseKicker: { fontSize: 11, fontWeight: '800', color: '#CFF5E4', letterSpacing: 0.4 },
+  surpriseTitle: { fontSize: 18, fontWeight: '800', color: '#FFFFFF' },
+  surpriseSub: { fontSize: 13, color: 'rgba(255,255,255,0.9)' },
+  surpriseBtn: { height: 40, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  surpriseBtnText: { fontSize: 14, fontWeight: '800', color: '#0E8C6A' },
   freeBlock: { gap: space.sm, marginBottom: space.md },
   freeRow: { gap: space.sm, paddingRight: space.xl },
   freeCard: { width: 190, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, gap: 4 },
@@ -725,7 +786,7 @@ const styles = StyleSheet.create({
   activeBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.primarySoft, borderRadius: radius.md, paddingHorizontal: space.lg, height: 40 },
   activeText: { fontSize: 13, fontWeight: '700', color: colors.primary },
   clear: { fontSize: 13, fontWeight: '700', color: colors.ink },
-  notice: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.md },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.md, marginBottom: space.md },
   noticeText: { flex: 1, gap: 2 },
   noticeTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
   noticeSub: { fontSize: 12, color: colors.muted },
@@ -735,19 +796,26 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 19, fontWeight: '800', letterSpacing: -0.4, color: colors.ink },
   sectionHint: { fontSize: 12, color: colors.muted, fontWeight: '600' },
   seeAll: { fontSize: 13, fontWeight: '600', color: colors.primary },
-  sortScroll: { flexGrow: 0, marginTop: space.md, marginHorizontal: -space.xl },
-  sortRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xl },
-  swipeChip: { height: 32, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  swipeChipText: { color: colors.onPrimary, fontSize: 14, fontWeight: '700' },
+  viewSwitch: { flexDirection: 'row', marginTop: space.md, padding: 4, borderRadius: radius.pill, backgroundColor: colors.surface },
+  viewTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 36, borderRadius: radius.pill },
+  viewTabOn: { backgroundColor: colors.primarySoft },
+  viewTabLabel: { fontSize: 14, fontWeight: '700', color: colors.muted },
+  viewTabLabelOn: { color: colors.primary },
+  sortBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 30, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.primarySoft },
+  sortBtnText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  sortBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
+  sortSheet: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space.xl, paddingBottom: 36, gap: space.sm, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, backgroundColor: colors.surface },
+  sortSheetTitle: { fontSize: 17, fontWeight: '800', color: colors.ink, marginBottom: space.xs },
+  sortOption: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.md, backgroundColor: colors.bg },
+  sortOptionOn: { backgroundColor: colors.primarySoft },
+  sortOptionText: { flex: 1, gap: 2 },
+  sortOptionTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  sortOptionHint: { fontSize: 13, color: colors.muted },
   modeRow: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
   modePill: { height: 32, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.surface, justifyContent: 'center' },
   modePillOn: { backgroundColor: colors.ink },
   modeText: { fontSize: 13, fontWeight: '700', color: colors.muted },
   modeTextOn: { color: colors.onPrimary },
-  sortPill: { height: 32, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: colors.surface, justifyContent: 'center' },
-  sortPillOn: { backgroundColor: colors.primary },
-  sortText: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  sortTextOn: { color: colors.onPrimary, fontWeight: '700' },
   loader: { marginVertical: 30 },
   errorBox: { padding: space.lg, borderRadius: radius.md, backgroundColor: '#FBE9E7' },
   errorText: { fontSize: 13, fontWeight: '600', color: colors.danger },
@@ -755,7 +823,7 @@ const styles = StyleSheet.create({
   featuredArt: { height: 70, borderRadius: 20, backgroundColor: colors.primarySoft, alignItems: 'flex-end', justifyContent: 'center', paddingRight: space.lg, overflow: 'hidden' },
   featuredCover: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 },
   featuredImage: { width: 46, height: 46 },
-  timeBadge: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: isDark ? 'rgba(14,23,20,0.92)' : 'rgba(255,255,255,0.92)', borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 6 },
+  timeBadge: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: isDarkMode() ? 'rgba(14,23,20,0.92)' : 'rgba(255,255,255,0.92)', borderRadius: radius.pill, paddingHorizontal: 11, paddingVertical: 6 },
   liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
   timeBadgeText: { fontSize: 12, fontWeight: '700', color: colors.ink },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
@@ -822,4 +890,4 @@ const styles = StyleSheet.create({
   areaName: { fontSize: 16, fontWeight: '600', color: colors.ink },
   areaLabel: { fontSize: 13, color: colors.muted },
   areaNote: { fontSize: 13, color: colors.muted, paddingVertical: 12 },
-});
+}));

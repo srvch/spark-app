@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 const CONFETTI = [colors.primary, '#7FE0BE', '#E8702A', '#F5B66A', '#5B8DEF', '#B45FD6', '#FFFFFF'];
 const PIECES = 34;
@@ -153,7 +153,7 @@ export function Celebration({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   wrap: { zIndex: 50 },
   dim: { flex: 1, backgroundColor: 'rgba(14,23,20,0.3)' },
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: space.xl },
@@ -168,4 +168,4 @@ const styles = StyleSheet.create({
   chatText: { fontSize: 16, fontWeight: '700', color: colors.onPrimary },
   later: { fontSize: 14, fontWeight: '700', color: colors.muted, paddingVertical: 6 },
   pressed: { opacity: 0.85 },
-});
+}));

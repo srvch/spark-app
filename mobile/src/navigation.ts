@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { Category } from './config';
-import type { Place } from './types';
+import type { Place, SparkSummary } from './types';
 
 export type RootStackParamList = {
   Tabs: undefined;
@@ -30,6 +30,8 @@ export type RootStackParamList = {
   TravelPlan: { place?: Place } | undefined;
   StartTime: { value: string };
   AllSparks: { lat: number; lng: number };
+  /** Full-screen map of the Sparks from Browse, centred on the search point. */
+  BrowseMap: { lat: number; lng: number; radiusKm: number; sparks: SparkSummary[]; mineIds?: string[] };
 };
 
 export type RootProps<T extends keyof RootStackParamList> = NativeStackScreenProps<RootStackParamList, T>;

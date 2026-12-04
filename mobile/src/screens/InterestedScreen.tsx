@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View }
 import { api, ApiError } from '../api';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootProps } from '../navigation';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 type Person = { userId: string; displayName: string | null; verified: boolean; createdAt: string };
 
@@ -66,7 +66,7 @@ export function InterestedScreen({ route }: RootProps<'Interested'>) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { padding: space.lg, gap: space.sm, paddingBottom: 40 },
@@ -82,4 +82,4 @@ const styles = StyleSheet.create({
   inviteTextSent: { color: colors.muted },
   error: { color: colors.danger, fontSize: 13 },
   empty: { color: colors.muted, textAlign: 'center', marginTop: 40, paddingHorizontal: space.xl, lineHeight: 22 },
-});
+}));

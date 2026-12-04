@@ -21,7 +21,8 @@ export type NotificationType =
   | 'rate_spark'
   | 'reminder_day'
   | 'sos'
-  | 'sos_resolved';
+  | 'sos_resolved'
+  | 'thanks';
 
 export interface NotificationInput {
   userId: string;
@@ -50,6 +51,7 @@ const TITLES: Record<NotificationType, string> = {
   rate_spark: 'A Spark you went to has ended',
   sos: 'Someone at your Spark sent an SOS',
   sos_resolved: 'Someone at your Spark says they are safe',
+  thanks: 'Someone said thanks for a Spark you went to',
 };
 
 /** Types whose text names the Spark ('Starts in 1 hour: Board games'). */

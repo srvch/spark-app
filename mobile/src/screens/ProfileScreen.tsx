@@ -12,7 +12,8 @@ import { Toggle } from '../components/Toggle';
 import type { RootStackParamList } from '../navigation';
 import { WEB_URL } from '../config';
 import { currentPoint } from '../location';
-import { colors, radius, space } from '../theme';
+import { colors, radius, setTheme, space, themedStyles } from '../theme';
+import { getThemeChoice, saveThemeChoice, THEME_LABEL, type ThemeChoice } from '../appearance';
 
 type Me = {
   isAdmin?: boolean;
@@ -38,6 +39,22 @@ export function ProfileScreen() {
   const nav = useNavigation<NavigationProp<RootStackParamList>>();
   const { signOut } = useSession();
   const [deleteErr, setDeleteErr] = useState('');
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>(getThemeChoice());
+
+  function chooseTheme() {
+    const options: ThemeChoice[] = ['system', 'light', 'dark'];
+    Alert.alert('Theme', 'Choose how Spark looks.', [
+      ...options.map((c) => ({
+        text: THEME_LABEL[c],
+        onPress: () => {
+          setThemeChoice(c);
+          setTheme(c);
+          void saveThemeChoice(c);
+        },
+      })),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  }
   const [me, setMe] = useState<Me | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [blocked, setBlocked] = useState<Blocked[]>([]);
@@ -420,6 +437,10 @@ export function ProfileScreen() {
           <Row label="Your stamps" value="Open" onPress={() => nav.navigate('Passport')} first />
         </Section>
 
+        <Section label="Appearance">
+          <Row label="Theme" value={THEME_LABEL[themeChoice]} onPress={chooseTheme} first />
+        </Section>
+
         <Section label="Notifications">
           <Row label="Choose what reaches your phone" value="Open" onPress={() => nav.navigate('NotificationSettings')} first />
         </Section>
@@ -543,7 +564,7 @@ function ToggleRow({ label, value, onChange, first }: { label: string; value: bo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   plansBanner: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.primary, borderRadius: radius.lg, padding: space.lg, marginBottom: space.md },
   plansBannerText: { flex: 1, gap: 2 },
   plansBannerTitle: { fontSize: 17, fontWeight: '800', color: colors.onPrimary },
@@ -623,4 +644,4 @@ const styles = StyleSheet.create({
   proButton: { height: 46, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: space.xs },
   proButtonText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
   insights: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
-});
+}));

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Animated, PanResponder, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius } from '../theme';
+import { colors, radius, themedStyles } from '../theme';
 
 const KNOB = 48;
 const PAD = 3;
@@ -125,7 +125,7 @@ export function SlideToCreate({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   track: {
     height: 54,
     borderRadius: radius.lg,
@@ -152,4 +152,4 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   checkWrap: { position: 'absolute' },
-});
+}));

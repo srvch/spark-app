@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, T
 import { api, ApiError } from '../api';
 import { usePlan, type PlanLimits } from '../plan';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 /** One row of the comparison: a label, and what each plan gets. */
 interface Row {
@@ -137,7 +137,7 @@ export function PlansScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: space.lg, gap: space.lg, paddingBottom: space.xl },
@@ -167,4 +167,4 @@ const styles = StyleSheet.create({
   current: { height: 56, borderRadius: radius.lg, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
   currentText: { fontSize: 16, fontWeight: '800', color: colors.primary },
   disabled: { opacity: 0.5 },
-});
+}));

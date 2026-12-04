@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
-import { colors, space } from '../theme';
+import { colors, space, themedStyles } from '../theme';
 
 /**
  * A thin line under the New Spark header that fills as the required parts are done.
@@ -34,11 +34,11 @@ export function CreateProgress({ done, total, label }: { done: number; total: nu
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   wrap: { paddingHorizontal: space.xl, paddingTop: space.xs, paddingBottom: space.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: space.xs },
   label: { fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.2 },
   count: { fontSize: 12, fontWeight: '700', color: colors.primary },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.surface, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
-});
+}));

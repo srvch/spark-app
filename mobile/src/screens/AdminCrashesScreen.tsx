@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Tex
 import { useFocusEffect } from '@react-navigation/native';
 import { api, ApiError } from '../api';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 interface CrashReport {
   id: string;
@@ -86,7 +86,7 @@ export function AdminCrashesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   list: { padding: space.lg, gap: space.sm },
@@ -95,4 +95,4 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, color: colors.muted },
   stack: { fontSize: 11, color: colors.inkSoft, fontFamily: 'Menlo', marginTop: space.xs, lineHeight: 15 },
   empty: { fontSize: 15, color: colors.muted, textAlign: 'center' },
-});
+}));

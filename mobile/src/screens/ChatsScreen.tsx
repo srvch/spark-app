@@ -8,7 +8,7 @@ import { CATEGORY_LABEL, type Category } from '../config';
 import { formatWhen } from '../components/SparkCard';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootStackParamList } from '../navigation';
-import { colors, radius, space, type } from '../theme';
+import { colors, radius, space, type, themedStyles } from '../theme';
 import type { SparkSummary } from '../types';
 
 /** A Spark from /sparks/mine, with the viewer's place in it. */
@@ -114,7 +114,7 @@ export function ChatsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   sub: { ...type.caption, marginTop: 2, paddingHorizontal: space.xl },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -131,4 +131,4 @@ const styles = StyleSheet.create({
   errorBox: { marginHorizontal: space.xl, marginTop: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: '#FBE9E7' },
   errorText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
   pressed: { opacity: 0.85 },
-});
+}));

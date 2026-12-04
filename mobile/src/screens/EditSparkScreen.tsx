@@ -4,7 +4,7 @@ import { api, ApiError } from '../api';
 import { usePlan } from '../plan';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootProps } from '../navigation';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 import type { SparkDetail } from '../types';
 
 /** Host edits a Spark's details. Time and length stay fixed so people who joined aren't surprised. */
@@ -109,7 +109,7 @@ function Field({ label, value, onChange, max, multiline }: { label: string; valu
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   body: { padding: space.xl, gap: space.md, paddingBottom: 140 },
@@ -129,4 +129,4 @@ const styles = StyleSheet.create({
   ctaOff: { opacity: 0.4 },
   ctaText: { color: colors.onPrimary, fontSize: 17, fontWeight: '700' },
   pressed: { transform: [{ scale: 0.98 }] },
-});
+}));

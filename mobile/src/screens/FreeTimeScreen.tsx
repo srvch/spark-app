@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { api, ApiError } from '../api';
 import { useSession } from '../session';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 const DAYS = [
   { key: 'mon', label: 'Mon' },
@@ -77,7 +77,7 @@ export function FreeTimeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: space.lg, gap: space.lg, paddingBottom: space.xl },
   lead: { fontSize: 15, color: colors.muted, lineHeight: 21 },
@@ -92,4 +92,4 @@ const styles = StyleSheet.create({
   save: { height: 54, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   saveText: { fontSize: 16, fontWeight: '800', color: colors.onPrimary },
   disabled: { opacity: 0.5 },
-});
+}));

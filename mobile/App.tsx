@@ -3,7 +3,7 @@ import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { installGlobalErrorReporting } from './src/errorReporting';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DarkTheme, DefaultTheme, NavigationContainer, useNavigation, type LinkingOptions } from '@react-navigation/native';
-import { colors as palette, isDark } from './src/theme';
+import { colors as palette, isDarkMode, themedStyles, useThemeVersion } from './src/theme';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -43,6 +43,7 @@ import { MysterySparkScreen } from './src/screens/MysterySparkScreen';
 import { PlansScreen } from './src/screens/PlansScreen';
 import { NotificationSettingsScreen } from './src/screens/NotificationSettingsScreen';
 import { AreaPickerScreen } from './src/screens/AreaPickerScreen';
+import { BrowseMapScreen } from './src/screens/BrowseMapScreen';
 import { TravelPlanScreen } from './src/screens/TravelPlanScreen';
 import { ProfileSetupScreen } from './src/screens/ProfileSetupScreen';
 
@@ -128,6 +129,7 @@ function Root() {
       <Stack.Screen name="Spark" component={SparkScreen} options={{ headerShown: false }} />
       <Stack.Screen name="StartTime" component={StartTimeScreen} options={{ title: 'Start time' }} />
       <Stack.Screen name="AllSparks" component={AllSparksScreen} options={{ title: 'Starting soon' }} />
+      <Stack.Screen name="BrowseMap" component={BrowseMapScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Chat" component={ChatScreen} options={{ title: 'Chat' }} />
       <Stack.Screen name="ChatInfo" component={ChatInfoScreen} options={{ title: 'Chat info' }} />
       <Stack.Screen name="Inbox" component={InboxScreen} options={{ headerShown: false }} />
@@ -161,11 +163,14 @@ function Root() {
   );
 }
 
-const base = isDark ? DarkTheme : DefaultTheme;
-const navTheme = {
-  ...base,
-  colors: { ...base.colors, background: palette.bg, card: palette.surface, text: palette.ink, border: palette.border, primary: palette.primary },
-};
+/** The navigation colours for the theme in use right now. */
+function navThemeFor() {
+  const base = isDarkMode() ? DarkTheme : DefaultTheme;
+  return {
+    ...base,
+    colors: { ...base.colors, background: palette.bg, card: palette.surface, text: palette.ink, border: palette.border, primary: palette.primary },
+  };
+}
 
 /** Deep links: spark://spark/<id> opens a Spark, spark://chat/<id> its chat, spark://host/<id> a host. */
 const linking: LinkingOptions<RootStackParamList> = {
@@ -186,6 +191,9 @@ function InterestsRoute() {
 installGlobalErrorReporting();
 
 export default function App() {
+  // Re-renders the whole app when the theme changes, so every screen redraws in the new colours.
+  useThemeVersion();
+  const navTheme = navThemeFor();
   return (
     <ErrorBoundary>
     <SafeAreaProvider>
@@ -194,14 +202,14 @@ export default function App() {
         <NavigationContainer linking={linking} theme={navTheme}>
           <Root />
         </NavigationContainer>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <StatusBar style={isDarkMode() ? 'light' : 'dark'} />
       </SessionProvider>
     </SafeAreaProvider>
     </ErrorBoundary>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   headerBack: { marginLeft: 4 },
   badge: {
     position: 'absolute',
@@ -224,4 +232,4 @@ const styles = StyleSheet.create({
   tabHost: { backgroundColor: colors.primary, width: 52, paddingHorizontal: 0 },
   tabLabel: { fontSize: 14, fontWeight: '700', color: colors.ink },
   close: { color: colors.primary, fontSize: 16, fontWeight: '600', borderRadius: radius.pill },
-});
+}));

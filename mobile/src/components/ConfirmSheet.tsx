@@ -1,6 +1,6 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 /**
  * A themed confirmation, as a sheet that slides up from the bottom. The main action sits on top,
@@ -46,7 +46,7 @@ export function ConfirmSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   wrap: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(14,23,20,0.4)' },
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: space.xl, paddingTop: space.sm, gap: space.sm },
@@ -60,4 +60,4 @@ const styles = StyleSheet.create({
   btnDanger: { backgroundColor: colors.danger },
   btnPrimaryText: { fontSize: 16, fontWeight: '800', color: colors.onPrimary },
   pressed: { opacity: 0.85 },
-});
+}));

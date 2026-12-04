@@ -10,6 +10,7 @@ import { isValidTimeZone } from '../../lib/quietHours';
 import { SESSION_COOKIE, requireAuth, signSession } from '../../lib/auth';
 import type { Deps } from '../../deps';
 import { checkOtp, consumeOtp, requestOtp } from './otp';
+import { audit, track } from '../../lib/telemetry';
 import { CATEGORIES } from '../sparks/schema';
 import { PROMPT_KEYS } from '../../lib/prompts';
 import { badgesFor } from '../../lib/badges';
@@ -99,6 +100,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
         [phone, displayName],
       );
       userId = created.rows[0].id;
+      await track(deps.db, 'signup', userId);
     }
 
     startSession(reply, userId);
@@ -132,6 +134,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
       [name, validDevice],
     );
     const userId = created.rows[0].id as string;
+    await track(deps.db, 'guest_signup', userId);
     startSession(reply, userId);
     // The mobile app keeps this token and sends it as "Authorization: Bearer ...". The web app uses the cookie.
     return { userId, token: signSession(userId) };
@@ -185,6 +188,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: Deps, opts: AuthR
        WHERE id = $1`,
       [req.userId],
     );
+    await audit(deps.db, req.userId, 'account_deleted', { type: 'user', id: req.userId });
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
     return { ok: true };
   });

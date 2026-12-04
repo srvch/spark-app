@@ -6,7 +6,7 @@ import { InterestPicker } from '../components/InterestPicker';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useSession } from '../session';
 import type { Category } from '../config';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 /**
  * Asks what the person is into. Shown once after sign-up (onDone moves on), and from the profile
@@ -60,7 +60,7 @@ export function InterestsScreen({ onDone, editing = false }: { onDone: () => voi
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   body: { paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.xl, gap: space.lg },
   title: { fontSize: 28, fontWeight: '800', color: colors.ink, letterSpacing: -0.6 },
@@ -71,4 +71,4 @@ const styles = StyleSheet.create({
   ctaOff: { opacity: 0.6 },
   ctaText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
   skip: { textAlign: 'center', color: colors.muted, fontSize: 14, fontWeight: '700' },
-});
+}));

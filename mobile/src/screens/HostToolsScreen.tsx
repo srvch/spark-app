@@ -5,7 +5,7 @@ import { api, ApiError } from '../api';
 import type { RootProps } from '../navigation';
 import { fullWhen } from './SparkScreen';
 import { usePlan } from '../plan';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 import { ScreenHeader } from '../components/ScreenHeader';
 
 type Counts = { going: number; maybe: number; no: number };
@@ -105,7 +105,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: space.xl },
   sub: { fontSize: 15, color: colors.muted, marginBottom: space.lg },
@@ -118,4 +118,4 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   cancel: { alignSelf: 'center', paddingVertical: space.md, marginTop: space.lg },
   cancelText: { fontSize: 15, fontWeight: '700', color: colors.danger },
-});
+}));

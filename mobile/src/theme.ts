@@ -1,7 +1,9 @@
-import { Appearance } from 'react-native';
+import { useSyncExternalStore } from 'react';
+import { Appearance, StyleSheet } from 'react-native';
+import { getThemeChoice, type ThemeChoice } from './appearance';
 
-// Two palettes: the app follows the phone's Light or Dark setting. Read once at launch, so a change
-// made while the app is open takes effect the next time it opens.
+// Two palettes: Light or Dark. The app uses the choice the user made under You → Theme, or follows
+// the phone when the choice is System. Changing the choice updates every screen straight away.
 // Design tokens from the approved "Spark mobile" design: mint-grey surfaces, deep ink, one green accent.
 const light = {
   bg: '#F4F6F3',
@@ -39,8 +41,78 @@ const dark = {
   dark: '#0A0F0D',
 };
 
-export const isDark = Appearance.getColorScheme() === 'dark';
-export const colors: Record<keyof typeof light, string> = isDark ? dark : light;
+type Palette = typeof light;
+
+let choice: ThemeChoice = getThemeChoice();
+let palette: Palette = resolvePalette();
+// Goes up each time the colours change, so styles built from them know to rebuild.
+let version = 0;
+const listeners = new Set<() => void>();
+
+function isDarkNow(): boolean {
+  return choice === 'dark' || (choice === 'system' && Appearance.getColorScheme() === 'dark');
+}
+
+function resolvePalette(): Palette {
+  return isDarkNow() ? dark : light;
+}
+
+function applyPalette() {
+  palette = resolvePalette();
+  version += 1;
+  listeners.forEach((listener) => listener());
+}
+
+/** Whether the dark look is showing right now. */
+export function isDarkMode(): boolean {
+  return isDarkNow();
+}
+
+/** The colours in use right now. Read them when rendering: after a change, the next read gives the new colour. */
+export const colors: Palette = new Proxy({} as Palette, {
+  get: (_target, key: string) => palette[key as keyof Palette],
+});
+
+/** Switches the look straight away: every screen redraws with the new colours. */
+export function setTheme(next: ThemeChoice) {
+  choice = next;
+  applyPalette();
+}
+
+// When the choice is System, follow the phone if its Light/Dark setting changes.
+Appearance.addChangeListener(() => {
+  if (choice === 'system') applyPalette();
+});
+
+/**
+ * Styles that use the colours. Built with StyleSheet.create, but rebuilt when the theme changes,
+ * so a screen that reads `styles.card` always gets the colours in use now.
+ */
+export function themedStyles<T extends object>(make: () => T): T {
+  let built: T | null = null;
+  let builtVersion = -1;
+  return new Proxy({} as T, {
+    get: (_target, key) => {
+      if (built === null || builtVersion !== version) {
+        built = make();
+        builtVersion = version;
+      }
+      return Reflect.get(built, key);
+    },
+  }) as T;
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Use this in the root component. Re-renders the app whenever the theme changes. */
+export function useThemeVersion(): number {
+  return useSyncExternalStore(subscribe, () => version);
+}
 
 export const radius = { sm: 12, md: 16, lg: 22, xl: 28, pill: 999 } as const;
 
@@ -51,6 +123,8 @@ export const type = {
   title: { fontSize: 22, fontWeight: '800' as const, letterSpacing: -0.5 },
   headline: { fontSize: 17, fontWeight: '700' as const, letterSpacing: -0.2 },
   body: { fontSize: 16, fontWeight: '400' as const, lineHeight: 22 },
-  caption: { fontSize: 14, fontWeight: '500' as const, color: colors.muted },
+  get caption() {
+    return { fontSize: 14, fontWeight: '500' as const, color: colors.muted };
+  },
   label: { fontSize: 12, fontWeight: '700' as const, letterSpacing: 0.2 },
-} as const;
+};

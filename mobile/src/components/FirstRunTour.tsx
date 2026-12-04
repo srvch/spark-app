@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { measureTarget, type Rect } from '../tour/targets';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 const KEY = 'tour_v2_done';
 const { width: W, height: H } = Dimensions.get('window');
@@ -122,7 +122,7 @@ export function FirstRunTour({ ready }: { ready: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   dimRing: { position: 'absolute', borderColor: DIM, backgroundColor: 'transparent' },
   glow: { position: 'absolute', borderWidth: 3, borderColor: colors.onPrimary, shadowColor: colors.primary, shadowOpacity: 0.6, shadowRadius: 14 },
   bubble: { position: 'absolute', left: space.xl, right: space.xl, backgroundColor: colors.surface, borderRadius: 24, padding: space.xl, gap: 6 },
@@ -134,4 +134,4 @@ const styles = StyleSheet.create({
   cta: { marginTop: space.sm, height: 46, borderRadius: radius.lg, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   ctaText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700' },
   pressed: { opacity: 0.85 },
-});
+}));

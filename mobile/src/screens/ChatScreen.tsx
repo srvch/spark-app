@@ -6,7 +6,7 @@ import { useChatSocket } from '../chatSocket';
 import { useSession } from '../session';
 import { ScreenHeader } from '../components/ScreenHeader';
 import type { RootProps } from '../navigation';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 import type { ChatMessage, SparkDetail } from '../types';
 
 const POLL_MS = 2000; // used while the live socket is down
@@ -356,7 +356,7 @@ export function ChatScreen({ route, navigation }: RootProps<'Chat'>) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   subhead: { paddingHorizontal: space.lg, paddingVertical: space.sm, backgroundColor: colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
@@ -407,4 +407,4 @@ const styles = StyleSheet.create({
   icebreakerText: { fontSize: 13, color: colors.ink, fontWeight: '600' },
   closed: { padding: space.lg, paddingBottom: 34, backgroundColor: colors.surface, alignItems: 'center' },
   closedText: { color: colors.muted, fontSize: 15, fontWeight: '600' },
-});
+}));

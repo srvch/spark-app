@@ -5,7 +5,7 @@ import { api, ApiError } from '../api';
 import type { RootProps } from '../navigation';
 import type { SparkDetail } from '../types';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 type Tab = 'going' | 'requests' | 'replies';
 type Reply = { id: string; name: string; answer: 'going' | 'maybe' | 'no'; createdAt: string };
@@ -151,7 +151,7 @@ export function PeopleScreen({ route }: RootProps<'People'>) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   tabs: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.md },
@@ -171,4 +171,4 @@ const styles = StyleSheet.create({
   pillTextOn: { color: colors.onPrimary },
   disabled: { opacity: 0.4 },
   empty: { fontSize: 15, color: colors.muted, textAlign: 'center', marginTop: space.xl, lineHeight: 21 },
-});
+}));

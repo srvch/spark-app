@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Text, View }
 import { useFocusEffect } from '@react-navigation/native';
 import { api, ApiError } from '../api';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 type Report = {
   id: string;
@@ -116,7 +116,7 @@ export function AdminReportsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   list: { padding: space.xl, gap: space.md, paddingBottom: 40 },
@@ -133,4 +133,4 @@ const styles = StyleSheet.create({
   btnQuietText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   empty: { color: colors.muted, textAlign: 'center', marginTop: 60, fontSize: 15 },
   error: { color: colors.danger, fontSize: 14, marginBottom: space.sm },
-});
+}));

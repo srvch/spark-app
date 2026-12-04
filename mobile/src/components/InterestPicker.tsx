@@ -1,7 +1,7 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CATEGORIES, CATEGORY_LABEL, type Category } from '../config';
 import { CATEGORY_IMAGE } from '../categoryImages';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 /** A grid of category tiles; tap to pick as many as you like. */
 export function InterestPicker({ selected, onToggle }: { selected: Category[]; onToggle: (c: Category) => void }) {
@@ -27,7 +27,7 @@ export function InterestPicker({ selected, onToggle }: { selected: Category[]; o
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   tile: { width: '48%', backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', paddingVertical: space.lg, gap: space.sm },
   tileOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
@@ -35,4 +35,4 @@ const styles = StyleSheet.create({
   image: { width: 44, height: 44 },
   label: { fontSize: 15, fontWeight: '700', color: colors.ink },
   labelOn: { color: colors.primary },
-});
+}));

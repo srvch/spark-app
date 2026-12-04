@@ -7,7 +7,7 @@ import type { RootProps } from '../navigation';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { CATEGORY_LABEL, type Category } from '../config';
 import { formatWhen } from '../components/SparkCard';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 
 interface Saved {
   id: string;
@@ -78,7 +78,7 @@ export function SavedSparksScreen({ navigation }: RootProps<'Saved'>) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.sm, marginTop: 80 },
   list: { padding: space.lg, gap: space.sm },
@@ -87,4 +87,4 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '800', color: colors.ink },
   meta: { fontSize: 13, color: colors.muted },
   empty: { fontSize: 15, color: colors.muted, textAlign: 'center' },
-});
+}));

@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, ApiError } from '../api';
 import type { RootProps } from '../navigation';
 import { addDays, daysBetween, dayFromToday, tripRange, type Trip } from '../trip';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 import type { Place } from '../types';
 
 const START_CHOICES = [
@@ -167,7 +167,7 @@ export function TravelPlanScreen({ route, navigation }: RootProps<'TravelPlan'>)
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.sm },
   close: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
@@ -193,4 +193,4 @@ const styles = StyleSheet.create({
   secondary: { height: 46, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { fontSize: 15, fontWeight: '700', color: colors.danger },
   hint: { fontSize: 13, color: colors.faint, marginTop: space.sm, textAlign: 'center' },
-});
+}));

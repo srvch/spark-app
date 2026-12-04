@@ -1,3 +1,4 @@
+import { icebreakerFor } from '../icebreakers/library';
 import { assertCanTakePart } from '../../lib/profile';
 import { PLAN_LIMITS, planFor } from '../../lib/plans';
 import type { PoolClient } from 'pg';
@@ -60,13 +61,13 @@ export async function createSpark(deps: Deps, hostId: string, input: SparkInput,
     const place = placeFor(input);
     const { rows } = await c.query(
       `INSERT INTO sparks (host_id, title, description, category, exact_point, fuzzed_point, area_label, venue_text,
-         starts_at, duration_min, ends_at, capacity, join_mode, skill, audience, address, cover, format, meeting_url)
-       VALUES ($1, $2, $3, $4, ${point(input.lat, input.lng)}, ${point(f.lat, f.lng)}, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         starts_at, duration_min, ends_at, capacity, join_mode, skill, audience, address, cover, format, meeting_url, icebreaker)
+       VALUES ($1, $2, $3, $4, ${point(input.lat, input.lng)}, ${point(f.lat, f.lng)}, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
        RETURNING id`,
       [
         hostId, input.title, input.description, input.category, place.areaLabel, place.venueText,
         input.startsAt, input.durationMin, endsAt, input.capacity, input.joinMode, input.skill, input.audience, input.address || null, input.cover ?? null,
-        place.format, place.meetingUrl,
+        place.format, place.meetingUrl, input.icebreaker?.trim() || null,
       ],
     );
     await c.query(`INSERT INTO joins (spark_id, user_id, status) VALUES ($1, $2, 'joined')`, [rows[0].id, hostId]);
@@ -215,6 +216,8 @@ export interface SparkSummary {
 
 export type SparkDetail = Omit<SparkSummary, 'distanceM'> & {
   description: string;
+  /** An opening question for the members: the host's own, or one picked for the category. */
+  icebreaker?: string;
   address?: string;
   myRole?: 'host' | 'admin' | 'member' | null;
   hostId: string;
@@ -349,7 +352,7 @@ export async function isAdminOf(deps: Pick<Deps, 'db'>, sparkId: string, userId:
 
 export async function getSpark(deps: Deps, viewerId: string, sparkId: string): Promise<SparkDetail> {
   const { rows } = await deps.db.query(
-    `SELECT ${SUMMARY_COLS}, s.description, s.host_id, s.status, s.venue_text, s.address, s.format, s.meeting_url,
+    `SELECT ${SUMMARY_COLS}, s.description, s.host_id, s.status, s.venue_text, s.address, s.format, s.meeting_url, s.icebreaker,
        ST_Y(s.exact_point::geometry) AS exact_lat, ST_X(s.exact_point::geometry) AS exact_lng,
        u.display_name AS host_name, s.series_id,
        (SELECT sr.status = 'active' FROM spark_series sr WHERE sr.id = s.series_id) AS series_active,
@@ -373,6 +376,10 @@ export async function getSpark(deps: Deps, viewerId: string, sparkId: string): P
     recurring: r.series_id !== null,
     seriesActive: r.series_active === true,
   };
+  // The icebreaker is for the Spark's members only, so it stays out of the public view.
+  if (isHost || r.my_join === 'joined') {
+    detail.icebreaker = icebreakerFor(sparkId, r.category, r.icebreaker);
+  }
   if (r.my_join === 'waitlisted') {
     const pos = await deps.db.query(
       `SELECT count(*)::int AS n FROM joins WHERE spark_id = $1 AND status = 'waitlisted'

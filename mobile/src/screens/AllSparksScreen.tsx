@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, ApiError } from '../api';
 import { loadFilters, saveFilters } from '../browsePrefs';
 import type { RootStackParamList } from '../navigation';
-import { colors, radius, space } from '../theme';
+import { colors, radius, space, themedStyles } from '../theme';
 import type { SparkSummary } from '../types';
 import { SparkCard } from '../components/SparkCard';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -161,7 +161,7 @@ export function AllSparksScreen({
 
 const PAGE = 20;
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   list: { padding: space.xl, gap: space.md, paddingBottom: 40 },
@@ -176,4 +176,4 @@ const styles = StyleSheet.create({
   error: { color: colors.danger, fontSize: 13 },
   empty: { color: colors.muted, textAlign: 'center', marginTop: 40 },
   footer: { paddingVertical: space.lg },
-});
+}));
